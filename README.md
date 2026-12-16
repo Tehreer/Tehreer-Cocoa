@@ -1,5 +1,6 @@
 # Tehreer-Cocoa
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
+[![Build](https://github.com/Tehreer/Tehreer-Cocoa/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Tehreer/Tehreer-Cocoa/actions/workflows/ci.yml)
 
 Tehreer is a library which gives full control over following text related technologies.
 
@@ -11,13 +12,52 @@ Tehreer is a library which gives full control over following text related techno
 It is a wrapper over C libraries, [FreeType](https://www.freetype.org), [UniBreak](https://github.com/adah1972/libunibreak), [SheenBidi](https://github.com/mta452/SheenBidi) and [HarfBuzz](https://github.com/harfbuzz/harfbuzz).
 
 ## Screenshots
-<img src="https://github.com/Tehreer/Tehreer-Cocoa/assets/2664112/954439bd-0da5-4df0-9920-cba823e20e6b" width="170"> <img src="https://github.com/Tehreer/Tehreer-Cocoa/assets/2664112/bb1190c7-8dc0-4d2b-8984-0e5f55c67d92" width="170"> <img src="https://github.com/Tehreer/Tehreer-Cocoa/assets/2664112/5cf335a1-b894-4f03-801b-bb498b8b358f" width="170"> <img src="https://github.com/Tehreer/Tehreer-Cocoa/assets/2664112/63fa1274-3a49-4ead-96fb-63441213e2d7" width="170"> <img src="https://github.com/Tehreer/Tehreer-Cocoa/assets/2664112/639e5b77-b568-4049-84cb-63b6b9069815" width="170"> <img src="https://github.com/Tehreer/Tehreer-Cocoa/assets/2664112/46cbfff8-915b-407a-8df1-91475b9a2c85" width="170"> <img src="https://github.com/Tehreer/Tehreer-Cocoa/assets/2664112/7d5b3f16-62a1-47a3-a7d4-55ed0eab288e" width="170">
+<img src="./Screenshots/001.png" width="170"> <img src="./Screenshots/002.png" width="170"> <img src="./Screenshots/003.png" width="170"> <img src="./Screenshots/004.png" width="170"> <img src="./Screenshots/005.png" width="170"> <img src="./Screenshots/006.png" width="170"> <img src="./Screenshots/007.png" width="170"> <img src="./Screenshots/008.png" width="170">
 
-## API Reference
-The [Apidocs](https://tehreer.github.io/Tehreer-Cocoa/apidocs/) are available for online browsing.
+## Requirements
+* iOS 12 or higher
+* iOS 15 or higher, only if you use the SwiftUI components `StyledText` and `ScrollableText`
 
-## Special Thanks
-[@AbdullahRusi](https://github.com/AbdullahRusi) for QA
+## Installation
+This version has not been published yet, so the library has to be built from source. The repository uses a Git submodule for the core, so clone it recursively:
+
+```
+git clone --recursive https://github.com/Tehreer/Tehreer-Cocoa.git
+```
+
+Then add the cloned folder to your Xcode project as a local Swift package (File > Add Package Dependencies > Add Local...) and link the `TehreerCocoa` library to your app target. The package needs Xcode 26 or higher (Swift 6.2).
+
+## Usage
+Load a font file, take its typeface and show text with the SwiftUI components. They shape the text with OpenType and break it into lines with the Unicode algorithms, so complex scripts such as Arabic and Urdu just work.
+
+```swift
+import SwiftUI
+import TehreerCocoa
+
+struct ContentView: View {
+    private let typeface = FontFile(path: Bundle.main.path(forResource: "MyFont", ofType: "ttf")!)?
+        .typefaces.first
+
+    var body: some View {
+        VStack {
+            // Text that is as large as its lines.
+            StyledText("زبان کو مختلف علامتوں اور رموز کے ذریعے لکھنے کو تحریر کہتے ہیں۔")
+                .typeface(typeface)
+                .textSize(24)
+
+            // Long text that scrolls and lays out only the lines that are on the screen.
+            ScrollableText(longText)
+                .typeface(typeface)
+                .textSize(24)
+        }
+    }
+}
+```
+
+`StyledText` and `ScrollableText` also take an `NSAttributedString` or a `Typesetter`, so you can use the colors, links and sizes of your own attributes, or lay out the text yourself with `Typesetter` and `ComposedFrame`. Both can highlight ranges of the text and react to taps, and `ScrollableTextReader` gives a proxy to scroll a `ScrollableText` to an offset or to a code unit.
+
+## Demo
+The `Demo` project is a SwiftUI app for iOS 16 or higher that shows the bidirectional algorithm, typeface information and glyphs, OpenType shaping, styled and scrollable text, and variable fonts with their color palettes. Open `Demo/Demo.xcodeproj`, select the `TehreerDemo` scheme and run it.
 
 ## License
 ```
