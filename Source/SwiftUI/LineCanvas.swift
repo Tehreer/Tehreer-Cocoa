@@ -87,11 +87,13 @@ struct LineCanvas: View {
         }
     }
 
+    /// The separator lies inside the bottom of the line, where the highlights end, not at the
+    /// bottom of the canvas, which is rounded up to a whole number.
     @ViewBuilder
     private var separator: some View {
         separatorColor?
             .frame(width: canvasFrame.width, height: 1)
-            .position(x: canvasFrame.width / 2.0, y: canvasFrame.height)
+            .position(x: canvasFrame.width / 2.0, y: textLine.height - 0.5)
     }
 
     private func makeRenderer() -> Renderer {
