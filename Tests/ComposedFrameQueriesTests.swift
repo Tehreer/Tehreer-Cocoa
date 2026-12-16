@@ -46,6 +46,21 @@ final class ComposedFrameQueriesTests: XCTestCase {
         XCTAssertEqual(first.minY, frame.lines[0].origin.y - frame.lines[0].ascent, accuracy: 0.01)
     }
 
+    func testSelectionRectsLeaveOutTheTrailingWhitespace() throws {
+        let frame = try makeFrame()
+        let rects = frame.selectionRects(forCodeUnitRange: 0 ..< 80)
+
+        // The lines break at spaces, so each of them but the last hangs one out of its margin.
+        for line in frame.lines.dropLast() {
+            XCTAssertGreaterThan(line.trailingWhitespaceExtent, 0.0)
+
+            let visibleEdge = line.origin.x + line.width - line.trailingWhitespaceExtent
+            let lineRects = rects.filter { abs($0.minY - (line.origin.y - line.ascent)) < 0.01 }
+
+            XCTAssertEqual(lineRects.map(\.maxX).max() ?? 0.0, visibleEdge, accuracy: 0.01)
+        }
+    }
+
     func testIndexOfCodeUnitHitsTheStartOfCluster() throws {
         let frame = try makeFrame()
         let line = frame.lines[0]
