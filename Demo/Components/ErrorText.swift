@@ -1,5 +1,5 @@
 //
-// Copyright (C) 2019 Muhammad Tayyab Akram
+// Copyright (C) 2026 Muhammad Tayyab Akram
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -14,15 +14,21 @@
 // limitations under the License.
 //
 
-import UIKit
+import SwiftUI
+import TehreerCocoa
 
-extension UIViewController {
-    func presentAlert(_ message: String) {
-        let alertController = UIAlertController(title: nil, message: message, preferredStyle: .alert)
-        alertController.addAction(UIAlertAction(title: "OK", style: .default, handler: { (action) in
-            alertController.presentingViewController?.dismiss(animated: true, completion: nil)
-        }))
+/// A message under a row, in the color of an error.
+struct ErrorText: View {
+    let message: String
 
-        present(alertController, animated: true, completion: nil)
+    var body: some View {
+        Text(message)
+            .foregroundStyle(.red)
+    }
+}
+
+#Preview {
+    List {
+        ErrorText(message: "Please write something!")
     }
 }

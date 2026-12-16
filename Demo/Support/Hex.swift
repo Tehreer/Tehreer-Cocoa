@@ -1,5 +1,5 @@
 //
-// Copyright (C) 2025 Muhammad Tayyab Akram
+// Copyright (C) 2026 Muhammad Tayyab Akram
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -14,19 +14,9 @@
 // limitations under the License.
 //
 
-import SwiftUI
+import Foundation
 
-extension Color {
-    static var highlight: Color {
-        return Color(
-            red: .zero,
-            green: CGFloat(0x64) / 255,
-            blue: .zero,
-            opacity: CGFloat(0x22) / 255
-        )
-    }
-
-    static var text: Color {
-        return Color.primary
-    }
+/// The hexadecimal text of a number, in the width of at least four digits.
+func hex(_ value: Int, width: Int = 4) -> String {
+    return String(format: "%0\(width)X", value)
 }

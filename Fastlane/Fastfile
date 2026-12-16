@@ -1,6 +1,6 @@
 default_platform(:ios)
 
-DEMO_SCHEMES = ["DemoSwiftUI", "DemoUIKit"]
+DEMO_SCHEMES = ["TehreerDemo"]
 
 platform :ios do
   desc "Run the unit tests on an iOS simulator"
