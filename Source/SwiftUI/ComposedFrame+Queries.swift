@@ -22,7 +22,8 @@ import Foundation
 extension ComposedLine {
     /// The rectangles that the code units of a range cover in this line, in the coordinates of
     /// the frame: one for each piece of the line, which are more than one when the range crosses
-    /// a change of direction.
+    /// a change of direction. The whitespace at the end of the line is left out, because it hangs
+    /// out of the margin.
     func selectionRects(forCodeUnitRange codeUnitRange: Range<Int>) -> [CGRect] {
         let lineRange = self.codeUnitRange
         let start = max(codeUnitRange.lowerBound, lineRange.lowerBound)
@@ -33,16 +34,20 @@ extension ComposedLine {
         if end > start {
             let top = origin.y - ascent
             let edges = visualEdges(forCodeUnitRange: start ..< end)
+            let hangingWidth = trailingWhitespaceExtent
+            let isRightToLeft = paragraphLevel % 2 == 1
+
+            // The whitespace at the end of a line hangs out of its margin, so it is not covered.
+            let minX = origin.x + (isRightToLeft ? hangingWidth : 0)
+            let maxX = origin.x + width - (isRightToLeft ? 0 : hangingWidth)
 
             for index in stride(from: 0, to: edges.count - 1, by: 2) {
-                rects.append(
-                    CGRect(
-                        x: origin.x + edges[index],
-                        y: top,
-                        width: edges[index + 1] - edges[index],
-                        height: height
-                    )
-                )
+                let left = max(origin.x + edges[index], minX)
+                let right = min(origin.x + edges[index + 1], maxX)
+
+                if right > left {
+                    rects.append(CGRect(x: left, y: top, width: right - left, height: height))
+                }
             }
         }
 
