@@ -152,6 +152,14 @@ final class LazyTextManager: ObservableObject {
     private(set) var scrollWidth: CGFloat = .zero
     private(set) var scrollHeight: CGFloat = .zero
 
+    /// Called whenever the scroll offset, the size of the view or the text changes.
+    var onScrollChange: ((TextScrollMetrics) -> Void)?
+
+    /// Scrolls the view to an offset, which is set by the view that owns the scroll view.
+    var scrollHandler: ((CGFloat, Bool) -> Void)?
+
+    private var pendingScroll: (index: Int, isAnimated: Bool)?
+
     private(set) var typesetter: Typesetter?
     @Published private(set) var textFrame: ComposedFrame?
     @Published private(set) var visibleIndices: [Int] = []
@@ -171,9 +179,41 @@ final class LazyTextManager: ObservableObject {
 
     @MainActor
     func updateProperties(_ newProperties: TextProperties) {
+        let isLayoutChanged = newProperties.needsLayout(comparedTo: properties)
+
+        // The text is shaped again when what the typesetter is made from has changed.
+        if newProperties.string != properties.string
+            || newProperties.attributedString != properties.attributedString
+            || newProperties.typeface !== properties.typeface
+            || newProperties.textSize != properties.textSize {
+            typesetter = nil
+        }
+
         properties = newProperties
         updateRenderer()
-        performTextLayout()
+
+        if isLayoutChanged || textFrame == nil {
+            performTextLayout()
+        } else {
+            // The highlights and the links only repaint.
+            objectWillChange.send()
+        }
+    }
+
+    /// The width in which the lines are laid out, which is what is left of the view after the
+    /// horizontal insets.
+    var layoutWidth: CGFloat {
+        let insets = properties.contentInsets
+
+        return max(scrollWidth - insets.leading - insets.trailing, .zero)
+    }
+
+    /// The height of the content, which is the height of the text with the vertical insets.
+    var contentHeight: CGFloat {
+        let insets = properties.contentInsets
+        let textHeight = textFrame?.height.rounded(.up) ?? .zero
+
+        return textHeight + insets.top + insets.bottom
     }
 
     @MainActor
@@ -181,14 +221,19 @@ final class LazyTextManager: ObservableObject {
         if newOffset != scrollOffset {
             scrollOffset = newOffset
             updateVisibleIndices()
+            notifyScrollChange()
         }
     }
 
     @MainActor
     func updateScrollWidth(_ newWidth: CGFloat) {
         if newWidth != scrollWidth {
+            let oldLayoutWidth = layoutWidth
+
             scrollWidth = newWidth
-            performTextLayout()
+            if layoutWidth != oldLayoutWidth || textFrame == nil {
+                performTextLayout()
+            }
         }
     }
 
@@ -197,6 +242,7 @@ final class LazyTextManager: ObservableObject {
         if newHeight != scrollHeight {
             scrollHeight = newHeight
             updateVisibleIndices()
+            notifyScrollChange()
         }
     }
 
@@ -229,9 +275,10 @@ final class LazyTextManager: ObservableObject {
             return
         }
 
+        let insets = properties.contentInsets
         let visibleRect = CGRect(
-            x: -scrollOffset.x,
-            y: -scrollOffset.y,
+            x: -scrollOffset.x - insets.leading,
+            y: -scrollOffset.y - insets.top,
             width: scrollWidth,
             height: scrollHeight
         )
@@ -251,7 +298,7 @@ final class LazyTextManager: ObservableObject {
         let context = TextContext(
             layoutID: layoutID,
             renderScale: UIScreen.main.scale,
-            layoutWidth: scrollWidth,
+            layoutWidth: layoutWidth,
             string: properties.string,
             attributedString: properties.attributedString,
             typesetter: typesetter ?? properties.typesetter,
@@ -296,6 +343,12 @@ final class LazyTextManager: ObservableObject {
         textFrame = newFrame
         lineLocator = nil
         updateVisibleIndices()
+        notifyScrollChange()
+
+        if let pendingScroll {
+            self.pendingScroll = nil
+            scroll(toCodeUnitAt: pendingScroll.index, isAnimated: pendingScroll.isAnimated)
+        }
     }
 
     @MainActor
@@ -304,5 +357,105 @@ final class LazyTextManager: ObservableObject {
 
         lineLocator = newLocator
         updateVisibleIndices()
+        notifyScrollChange()
+    }
+
+    /// Scrolls so that the line that has a code unit is at the top of the view. It waits for the
+    /// layout if there is none yet, and does nothing for a code unit that is not in the text.
+    @MainActor
+    func scroll(toCodeUnitAt index: Int, isAnimated: Bool) {
+        if let textFrame {
+            if textFrame.codeUnitRange.contains(index) {
+                let line = textFrame.lines[textFrame.indexOfLine(forCodeUnitAt: index)]
+                let offset = properties.contentInsets.top + line.origin.y - line.ascent
+
+                scrollHandler?(max(offset, .zero), isAnimated)
+            }
+        } else {
+            pendingScroll = (index, isAnimated)
+        }
+    }
+
+    /// The index of the first code unit that is visible, or `nil` while there is no text.
+    private var firstVisibleCodeUnitIndex: Int? {
+        guard let textFrame, let lineLocator, !textFrame.lines.isEmpty else {
+            return nil
+        }
+
+        let lines = textFrame.lines
+        let top = -scrollOffset.y - properties.contentInsets.top
+        let lineIndex = lineLocator.indexOfFirstLine(below: top) ?? lines.count - 1
+
+        return lines[min(max(lineIndex, 0), lines.count - 1)].codeUnitRange.lowerBound
+    }
+
+    @MainActor
+    private func notifyScrollChange() {
+        onScrollChange?(
+            TextScrollMetrics(
+                offset: -scrollOffset.y,
+                viewportHeight: scrollHeight,
+                contentHeight: contentHeight,
+                firstVisibleCodeUnitIndex: firstVisibleCodeUnitIndex
+            )
+        )
+    }
+
+    /// The rectangles of the highlights that fall in a line, with their colors, in the coordinates
+    /// of the text frame.
+    func highlightRects(at lineIndex: Int) -> [(rect: CGRect, color: Color)] {
+        var rects: [(rect: CGRect, color: Color)] = []
+
+        if let textFrame, !properties.highlights.isEmpty, lineIndex < textFrame.lines.count {
+            let line = textFrame.lines[lineIndex]
+            let lineRange = line.codeUnitRange
+
+            for highlight in properties.highlights {
+                let range = highlight.codeUnitRange
+                let color = highlight.color ?? properties.highlightColor
+
+                if range.lowerBound < lineRange.upperBound && range.upperBound > lineRange.lowerBound {
+                    for rect in line.selectionRects(forCodeUnitRange: range) {
+                        rects.append((rect, color))
+                    }
+                }
+            }
+        }
+
+        return rects
+    }
+
+    /// Finds the link at a code unit, if the text has one there.
+    func link(atCodeUnit index: Int) -> (url: URL, codeUnitRange: Range<Int>)? {
+        guard let typesetter, index >= 0, index < typesetter.length else {
+            return nil
+        }
+
+        var linkTarget: (url: URL, codeUnitRange: Range<Int>)?
+        let attributedString = typesetter.attributedString
+
+        var effectiveRange = NSRange()
+        let value = attributedString.attribute(.link, at: index, effectiveRange: &effectiveRange)
+
+        if let url = (value as? URL) ?? (value as? String).flatMap({ URL(string: $0) }) {
+            linkTarget = (url, effectiveRange.location ..< NSMaxRange(effectiveRange))
+        }
+
+        return linkTarget
+    }
+
+    /// Handles a tap at a point of the content, which is the origin of the scroll content view.
+    ///
+    /// - Returns: The index of the code unit under the point, if there is one.
+    func codeUnitIndex(atContentPoint point: CGPoint) -> Int? {
+        let insets = properties.contentInsets
+
+        return textFrame?.indexOfCodeUnit(
+            at: CGPoint(x: point.x - insets.leading, y: point.y - insets.top)
+        )
+    }
+
+    var isLinkInteractionEnabled: Bool {
+        return properties.isLinkInteractionEnabled
     }
 }

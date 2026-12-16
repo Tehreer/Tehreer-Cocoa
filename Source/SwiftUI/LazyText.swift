@@ -19,24 +19,39 @@ import SwiftUI
 
 @available(iOS 15.0, *)
 struct LazyText: View {
-    @StateObject private var manager: LazyTextManager
+    @ObservedObject var manager: LazyTextManager
 
     let properties: TextProperties
     let coordinateSpace: CoordinateSpace
+    let scrollTarget: CGFloat
+    let scrollOffsetY: CGFloat?
+    let onTap: ((Int?) -> Void)?
+    let onLinkTap: ((URL, Range<Int>) -> Void)?
     @Binding var scrollHeight: CGFloat
 
     init(
+        manager: LazyTextManager,
         properties: TextProperties,
         coordinateSpace: CoordinateSpace,
-        scrollHeight: Binding<CGFloat>
+        scrollTarget: CGFloat,
+        scrollOffsetY: CGFloat?,
+        scrollHeight: Binding<CGFloat>,
+        onTap: ((Int?) -> Void)?,
+        onLinkTap: ((URL, Range<Int>) -> Void)?
     ) {
+        self.manager = manager
         self.properties = properties
         self.coordinateSpace = coordinateSpace
-        _manager = StateObject(wrappedValue: LazyTextManager())
+        self.scrollTarget = scrollTarget
+        self.scrollOffsetY = scrollOffsetY
+        self.onTap = onTap
+        self.onLinkTap = onLinkTap
         _scrollHeight = scrollHeight
     }
 
     var body: some View {
+        let insets = properties.contentInsets
+
         ZStack(alignment: .topLeading) {
             GeometryReader { geometry in
                 Color.clear
@@ -54,24 +69,59 @@ struct LazyText: View {
                     let canvasFrame = CGRect(
                         x: .zero,
                         y: currentLine.origin.y - currentLine.ascent,
-                        width: manager.scrollWidth,
+                        width: manager.layoutWidth,
                         height: currentLine.height.rounded(.up)
                     )
                     let lineBox = manager.lineBox(at: index)
                     let separatorColor = properties.separatorColor
 
-                    LineCanvas(
-                        currentLine,
-                        asyncDrawing: true,
-                        defaultRenderer: defaultRenderer,
-                        canvasFrame: canvasFrame,
-                        lineBox: lineBox,
-                        separatorColor: separatorColor
-                    )
-                    .frame(width: canvasFrame.width, height: canvasFrame.height)
-                    .position(x: canvasFrame.midX, y: canvasFrame.midY)
+                    ZStack(alignment: .topLeading) {
+                        ForEach(
+                            Array(manager.highlightRects(at: index).enumerated()),
+                            id: \.offset
+                        ) {
+                            let highlight = $0.element
+
+                            highlight.color
+                                .frame(width: highlight.rect.width, height: highlight.rect.height)
+                                .position(x: highlight.rect.midX, y: highlight.rect.midY)
+                        }
+
+                        LineCanvas(
+                            currentLine,
+                            asyncDrawing: true,
+                            defaultRenderer: defaultRenderer,
+                            canvasFrame: canvasFrame,
+                            lineBox: lineBox,
+                            separatorColor: separatorColor
+                        )
+                        .frame(width: canvasFrame.width, height: canvasFrame.height)
+                        .position(x: canvasFrame.midX, y: canvasFrame.midY)
+                    }
+                    .offset(x: insets.leading, y: insets.top)
                 }
-                .frame(height: textFrame.height.rounded(.up))
+                .frame(height: manager.contentHeight)
+            }
+        }
+        .overlay(alignment: .topLeading) {
+            // Where a `ScrollableTextProxy` asks to scroll to, which a scroll proxy brings to the top.
+            VStack(spacing: .zero) {
+                Color.clear
+                    .frame(width: 1, height: scrollTarget)
+
+                Color.clear
+                    .frame(width: 1, height: 1)
+                    .id(ScrollableText.targetID)
+
+                Spacer(minLength: .zero)
+            }
+            .allowsHitTesting(false)
+        }
+        .overlay {
+            if onTap != nil || (properties.isLinkInteractionEnabled && onLinkTap != nil) {
+                TapLocator { point in
+                    handleTap(at: point)
+                }
             }
         }
         .onPreferenceChange(ScrollOffsetKey.self) { scrollOffset in
@@ -92,12 +142,29 @@ struct LazyText: View {
         .onAppear {
             manager.setupProperties(properties)
         }
+        .onChange(of: scrollOffsetY) { newOffset in
+            // The scroll view reports its offset itself where the geometry preference does not.
+            if let newOffset {
+                manager.updateScrollOffset(CGPoint(x: .zero, y: -newOffset))
+            }
+        }
         .onChange(of: scrollHeight) { newHeight in
             manager.updateScrollHeight(newHeight)
         }
         .onChange(of: properties) { newProperties in
             manager.updateProperties(newProperties)
         }
+    }
+
+    private func handleTap(at point: CGPoint) {
+        let codeUnitIndex = manager.codeUnitIndex(atContentPoint: point)
+
+        if let codeUnitIndex, manager.isLinkInteractionEnabled,
+           let link = manager.link(atCodeUnit: codeUnitIndex) {
+            onLinkTap?(link.url, link.codeUnitRange)
+        }
+
+        onTap?(codeUnitIndex)
     }
 }
 

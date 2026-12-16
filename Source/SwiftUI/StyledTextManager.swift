@@ -26,6 +26,9 @@ final class StyledTextManager: ObservableObject {
     @Published private(set) var geometryID = UUID()
     @Published private(set) var textFrame: ComposedFrame?
 
+    /// Changes each time the frame is made again, even if it is the same size.
+    @Published private(set) var frameRevision = 0
+
     private var typesetter: Typesetter? {
         return resolver.typesetter
     }
@@ -54,6 +57,7 @@ final class StyledTextManager: ObservableObject {
             // Force re-layout by resetting the related properties.
             geometryID = UUID()
             textFrame = nil
+            frameRevision &+= 1
         }
     }
 
@@ -103,6 +107,7 @@ final class StyledTextManager: ObservableObject {
         guard let typesetter,
               containerSize.width > .zero && containerSize.height > .zero else {
             textFrame = nil
+            frameRevision &+= 1
             return
         }
 
@@ -113,5 +118,6 @@ final class StyledTextManager: ObservableObject {
         textFrame = resolver.makeFrame(
             characterRange: string.startIndex ..< string.endIndex
         )
+        frameRevision &+= 1
     }
 }
