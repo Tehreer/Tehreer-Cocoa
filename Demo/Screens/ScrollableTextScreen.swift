@@ -116,8 +116,10 @@ struct ScrollableTextScreen: View {
 
                         selected = (verse == nil || verse == selected) ? nil : verse
                     }
+                    .background(Color(.systemBackground).ignoresSafeArea(edges: .bottom))
             }
         }
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
         .navigationTitle("Scrollable Text")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
