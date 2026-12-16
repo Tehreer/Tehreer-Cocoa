@@ -1,5 +1,5 @@
 //
-// Copyright (C) 2025 Muhammad Tayyab Akram
+// Copyright (C) 2026 Muhammad Tayyab Akram
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -15,28 +15,33 @@
 //
 
 import SwiftUI
+import TehreerCocoa
 
-struct MainScreen: View {
+/// A picker of the fonts that are bundled with the demo.
+struct FontPicker: View {
+    let title: String
+    let fonts: [FontOption]
+    @Binding var selection: FontOption
+
     var body: some View {
-        VStack {
-            VStack {
-                NavigationLink(
-                    destination: StyledTextScreen(),
-                    label: {
-                        Text("Styled Text")
-                    }
-                )
+        Picker(title, selection: $selection) {
+            ForEach(fonts) { font in
+                Text(font.label).tag(font)
             }
-            .padding(.top, 24)
-            
-            Spacer()
         }
-        .padding()
-        .navigationTitle("Tehreer Demo")
-        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct FontPickerPreview: View {
+    @State private var font = Fonts.defaultText
+
+    var body: some View {
+        List {
+            FontPicker(title: "Typeface", fonts: Fonts.text, selection: $font)
+        }
     }
 }
 
 #Preview {
-    MainScreen()
+    FontPickerPreview()
 }
