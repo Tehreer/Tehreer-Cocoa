@@ -50,6 +50,21 @@ struct TextProperties: Equatable {
     var strokeCap: Renderer.StrokeCap = .butt
     var strokeJoin: Renderer.StrokeJoin = .round
     var strokeMiter: CGFloat = 1.0
+    var contentInsets: EdgeInsets = EdgeInsets()
+    var highlights: [TextHighlight] = []
+    var highlightColor: Color = Color(red: 0.2, green: 0.71, blue: 0.9, opacity: 0.4)
+    var isLinkInteractionEnabled: Bool = true
+
+    /// Whether the lines have to be laid out again for the properties of another text. The
+    /// highlights, the highlight color and the link interaction only repaint.
+    func needsLayout(comparedTo other: TextProperties) -> Bool {
+        var otherProperties = other
+        otherProperties.highlights = highlights
+        otherProperties.highlightColor = highlightColor
+        otherProperties.isLinkInteractionEnabled = isLinkInteractionEnabled
+
+        return self != otherProperties
+    }
 
     func textSource() -> TextSource {
         if let typesetter {
@@ -127,6 +142,10 @@ struct TextProperties: Equatable {
         lhs.strokeRadius == rhs.strokeRadius &&
         lhs.strokeCap == rhs.strokeCap &&
         lhs.strokeJoin == rhs.strokeJoin &&
-        lhs.strokeMiter == rhs.strokeMiter
+        lhs.strokeMiter == rhs.strokeMiter &&
+        lhs.contentInsets == rhs.contentInsets &&
+        lhs.highlights == rhs.highlights &&
+        lhs.highlightColor == rhs.highlightColor &&
+        lhs.isLinkInteractionEnabled == rhs.isLinkInteractionEnabled
     }
 }

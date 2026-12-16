@@ -22,6 +22,11 @@ public struct StyledText: View {
     @StateObject private var manager: StyledTextManager
 
     private var properties: TextProperties
+    private var highlights: [TextHighlight] = []
+    private var highlightColor = Color(red: 0.2, green: 0.71, blue: 0.9, opacity: 0.4)
+    private var tapHandler: ((Int?) -> Void)?
+    private var touchHandler: ((Int?) -> Void)?
+    private var frameHandler: ((_ lineCount: Int, _ size: CGSize) -> Void)?
 
     public init(_ string: String) {
         let textManager = StyledTextManager()
@@ -82,12 +87,34 @@ public struct StyledText: View {
         .onChange(of: properties) { newProperties in
             manager.updateProperties(newProperties)
         }
+        .onChange(of: manager.frameRevision) { _ in
+            frameDidChange()
+        }
+    }
+
+    private func frameDidChange() {
+        let textFrame = manager.textFrame
+
+        if let textFrame {
+            frameHandler?(
+                textFrame.lines.count,
+                CGSize(width: textFrame.width, height: textFrame.height)
+            )
+        }
     }
 
     @ViewBuilder
     private var canvas: some View {
         Canvas { graphicsContext, size in
             if let textFrame = manager.textFrame {
+                for highlight in highlights {
+                    let color = highlight.color ?? highlightColor
+
+                    for rect in textFrame.selectionRects(forCodeUnitRange: highlight.codeUnitRange) {
+                        graphicsContext.fill(Path(rect), with: .color(color))
+                    }
+                }
+
                 graphicsContext.withCGContext { context in
                     context.interpolationQuality = .none
                     context.setShouldAntialias(false)
@@ -97,6 +124,60 @@ public struct StyledText: View {
                 }
             }
         }
+        .overlay {
+            if tapHandler != nil || touchHandler != nil {
+                TapLocator(
+                    onTap: { point in
+                        tapHandler?(manager.textFrame?.indexOfCodeUnit(at: point))
+                    },
+                    onTouch: touchHandler.map { handler in
+                        { point in
+                            handler(point.flatMap { manager.textFrame?.indexOfCodeUnit(at: $0) })
+                        }
+                    }
+                )
+            }
+        }
+    }
+
+    /// Sets the ranges to cover with a color, behind the text. They only repaint, the text is not
+    /// laid out again.
+    public func highlights(_ highlights: [TextHighlight]) -> StyledText {
+        var styledText = self
+        styledText.highlights = highlights
+        return styledText
+    }
+
+    /// Sets the color of the highlights that have none of their own.
+    public func highlightColor(_ color: Color) -> StyledText {
+        var styledText = self
+        styledText.highlightColor = color
+        return styledText
+    }
+
+    /// Sets what happens when the text is tapped, with the index of the code unit under the
+    /// finger, or `nil` if there is no character there.
+    public func onTap(_ handler: @escaping (Int?) -> Void) -> StyledText {
+        var styledText = self
+        styledText.tapHandler = handler
+        return styledText
+    }
+
+    /// Sets what happens while the text is touched. It is called with the index of the code unit
+    /// under the finger when the finger goes down, and with `nil` when it goes away or the touch
+    /// is cancelled. The index is also `nil` if there is no character under the finger.
+    public func onTouch(_ handler: @escaping (Int?) -> Void) -> StyledText {
+        var styledText = self
+        styledText.touchHandler = handler
+        return styledText
+    }
+
+    /// Sets what is called each time the text has been laid out for its size, with the number of
+    /// lines and the size that they take.
+    public func onFrameReady(_ handler: @escaping (_ lineCount: Int, _ size: CGSize) -> Void) -> StyledText {
+        var styledText = self
+        styledText.frameHandler = handler
+        return styledText
     }
 
     /// Sets the typeface in which the text is displayed.

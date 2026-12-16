@@ -18,10 +18,19 @@ import SwiftUI
 
 @available(iOS 15.0, *)
 public struct ScrollableText: View {
+    static let targetID = "ScrollableText.target"
+
     private let coordinateSpaceName = UUID()
     private var properties: TextProperties
+    private var scrollChangeHandler: ((TextScrollMetrics) -> Void)?
+    private var tapHandler: ((Int?) -> Void)?
+    private var linkHandler: ((URL, Range<Int>) -> Void)?
 
+    @StateObject private var manager = LazyTextManager()
+    @Environment(\.scrollableTextChannel) private var channel
     @State private var scrollHeight: CGFloat = .zero
+    @State private var scrollTarget: CGFloat = .zero
+    @State private var scrollOffsetY: CGFloat?
 
     public init(_ string: String) {
         properties = TextProperties(string: string)
@@ -36,14 +45,28 @@ public struct ScrollableText: View {
     }
 
     public var body: some View {
-        ScrollView([.vertical], showsIndicators: true) {
-            LazyText(
-                properties: properties,
-                coordinateSpace: .named(coordinateSpaceName),
-                scrollHeight: $scrollHeight
-            )
+        // The handler is not published, so setting it here does not render the view again.
+        let _ = manager.onScrollChange = scrollChangeHandler
+
+        ScrollViewReader { proxy in
+            ScrollView([.vertical], showsIndicators: true) {
+                LazyText(
+                    manager: manager,
+                    properties: properties,
+                    coordinateSpace: .named(coordinateSpaceName),
+                    scrollTarget: scrollTarget,
+                    scrollOffsetY: scrollOffsetY,
+                    scrollHeight: $scrollHeight,
+                    onTap: tapHandler,
+                    onLinkTap: linkHandler ?? Self.openLink
+                )
+            }
+            .coordinateSpace(name: coordinateSpaceName)
+            .modifier(OffsetTracker(offset: $scrollOffsetY))
+            .onAppear {
+                register(proxy)
+            }
         }
-        .coordinateSpace(name: coordinateSpaceName)
         .background(
             GeometryReader { geometry in
                 Color.clear
@@ -57,6 +80,115 @@ public struct ScrollableText: View {
             .ignoresSafeArea(.all, edges: .vertical)
             .frame(width: .zero)
         )
+    }
+
+    /// Follows the offset of the scroll view where it is told by the scroll view itself.
+    private struct OffsetTracker: ViewModifier {
+        @Binding var offset: CGFloat?
+
+        @ViewBuilder
+        func body(content: Content) -> some View {
+            if #available(iOS 18.0, *) {
+                content.onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    return geometry.contentOffset.y + geometry.contentInsets.top
+                } action: { _, newOffset in
+                    offset = newOffset
+                }
+            } else {
+                content
+            }
+        }
+    }
+
+    private static func openLink(_ url: URL, _ codeUnitRange: Range<Int>) {
+        UIApplication.shared.open(url)
+    }
+
+    /// Connects the proxy of the reader around this view, and the manager, to the scroll view.
+    private func register(_ proxy: ScrollViewProxy) {
+        manager.scrollHandler = { offset, isAnimated in
+            scroll(proxy, toOffset: offset, isAnimated: isAnimated)
+        }
+
+        channel?.handler = { command in
+            switch command {
+            case .offset(let offset, let isAnimated):
+                scroll(proxy, toOffset: offset, isAnimated: isAnimated)
+            case .codeUnit(let index, let isAnimated):
+                manager.scroll(toCodeUnitAt: index, isAnimated: isAnimated)
+            }
+        }
+    }
+
+    private func scroll(_ proxy: ScrollViewProxy, toOffset offset: CGFloat, isAnimated: Bool) {
+        scrollTarget = offset
+
+        // The marker has to be at its new place before the proxy looks for it.
+        DispatchQueue.main.async {
+            if isAnimated {
+                withAnimation {
+                    proxy.scrollTo(Self.targetID, anchor: .top)
+                }
+            } else {
+                proxy.scrollTo(Self.targetID, anchor: .top)
+            }
+        }
+    }
+
+    /// Sets what is called when the text is scrolled, the view is resized or the text is laid out,
+    /// with how the text is scrolled. It is called for each frame of a scroll, so keep the work
+    /// small, and keep what it stores out of the views that are costly to render.
+    public func onScrollChange(_ handler: @escaping (TextScrollMetrics) -> Void) -> Self {
+        var scrollableText = self
+        scrollableText.scrollChangeHandler = handler
+        return scrollableText
+    }
+
+    /// Sets the space between the edges of the view and the text. The text is laid out for the
+    /// width that is left, and the padding scrolls with it.
+    public func contentPadding(_ insets: EdgeInsets) -> Self {
+        var scrollableText = self
+        scrollableText.properties.contentInsets = insets
+        return scrollableText
+    }
+
+    /// Sets the ranges to cover with a color, behind the text. They only repaint, the text is not
+    /// laid out again.
+    public func highlights(_ highlights: [TextHighlight]) -> Self {
+        var scrollableText = self
+        scrollableText.properties.highlights = highlights
+        return scrollableText
+    }
+
+    /// Sets the color of the highlights that have none of their own.
+    public func highlightColor(_ color: Color) -> Self {
+        var scrollableText = self
+        scrollableText.properties.highlightColor = color
+        return scrollableText
+    }
+
+    /// Sets whether the links of the text, the `.link` attribute of an attributed string,
+    /// respond to a tap.
+    public func linkInteractionEnabled(_ enabled: Bool) -> Self {
+        var scrollableText = self
+        scrollableText.properties.isLinkInteractionEnabled = enabled
+        return scrollableText
+    }
+
+    /// Sets what happens when a link is tapped, with its URL and the range of code units that it
+    /// covers. It opens the URL by default.
+    public func onLinkTap(_ handler: @escaping (URL, Range<Int>) -> Void) -> Self {
+        var scrollableText = self
+        scrollableText.linkHandler = handler
+        return scrollableText
+    }
+
+    /// Sets what happens when the text is tapped, with the index of the code unit under the
+    /// finger, or `nil` if there is no character there.
+    public func onTap(_ handler: @escaping (Int?) -> Void) -> Self {
+        var scrollableText = self
+        scrollableText.tapHandler = handler
+        return scrollableText
     }
 
     /// Sets the typeface in which the text is displayed.

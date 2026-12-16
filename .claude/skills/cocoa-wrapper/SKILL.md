@@ -162,7 +162,7 @@ Public API stays on par with `tehreerAndroid` (`/Users/mta/Personal/UrduFeeds/te
    cat Source/*/*.swift Source/*/*/*.swift Tests/*.swift > /tmp/_all.swift
    for f in Libraries/TehreerCore/Headers/Tehreer/TR*.h; do grep TR_PUBLIC $f | grep -oE 'TR[A-Za-z0-9]+\(' | tr -d '(' | sort -u | while read fn; do grep -qw $fn /tmp/_all.swift || echo "$(basename $f .h): $fn"; done; done
    ```
-   What remains must be deliberate (Retain/Release pairs, `TRReplacementComputeRoom`, `TRGlyphRunGetUserData`, `TRSheenBidi`, `TRVersionGetString` which Core never defines: use `TEHREER_VERSION_STRING`).
+   What remains must be deliberate (Retain/Release pairs, `TRReplacementComputeRoom`, `TRGlyphRunGetUserData`, `TRSheenBidi`, `TehreerCore.version` reads `TRVersionGetString`).
 5. **Adopt, don't just port**: delete wrapper logic Core now owns; expose new Core capabilities with Swift names; update Android parity (section 9) and this skill when a rule changes.
 6. Zero warnings from `Source/`; then tests and Demo (section 11).
 7. Commit only when asked; tag `[lib]`/`[test]`; stage explicit files (not `.build/`).
@@ -172,7 +172,7 @@ Public API stays on par with `tehreerAndroid` (`/Users/mta/Personal/UrduFeeds/te
 ```bash
 xcodebuild test -scheme TehreerCocoa -destination 'platform=iOS Simulator,id=<iPhone sim id>' -derivedDataPath <scratch> > log 2>&1
 grep -E "error:|failed|Executed [0-9]+ tests|TEST (SUCCEEDED|FAILED)|Restarting" log
-for s in DemoUIKit DemoSwiftUI; do xcodebuild build -project Demo/Demo.xcodeproj -scheme $s -destination 'generic/platform=iOS Simulator' -derivedDataPath <scratch2> CODE_SIGNING_ALLOWED=NO; done
+xcodebuild build -project Demo/Demo.xcodeproj -scheme DemoSwiftUI -destination 'generic/platform=iOS Simulator' -derivedDataPath <scratch2> CODE_SIGNING_ALLOWED=NO
 ```
 - Run long jobs in the background with output to a file; keep derived data in the scratchpad and delete it afterwards (the disk is tight). A "Restarting after unexpected exit" line means a crash; read the lines before it.
 - Never `pkill -f "xcodebuild test"` from a command containing that text (it kills its own shell).
@@ -188,3 +188,11 @@ for s in DemoUIKit DemoSwiftUI; do xcodebuild build -project Demo/Demo.xcodeproj
 - A `GlyphRun` finds its `Typeface`/`TextReplacement` through `CoreTextObjects`; every object that makes runs (`Typesetter`, `ComposedLine`, `ComposedFrame`) passes the same value on.
 - `PrimitiveCollection` is not `Array`: use `Array(collection)` where an array is needed (tests, demo).
 - `TypefaceManager` keeps Swift objects alive while registered (Core retains the Core typeface only).
+
+## 13. SwiftUI views and demo
+
+- `StyledText` and `ScrollableText` expose no state objects. Both take `.highlights([TextHighlight])` and `.highlightColor`, and callbacks: `.onTap`, `.onTouch` and `.onFrameReady` (styled), `.onScrollChange { TextScrollMetrics }` and `.onLinkTap` (scrollable). Both have `.contentPadding`, `.linkInteractionEnabled`. Programmatic scrolling goes through `ScrollableTextReader { proxy in … }` with `proxy.scrollTo(offset:)` / `proxy.scrollTo(codeUnitAt:)` (a command before the layout waits for it), like `ScrollViewReader`. The frame queries are shared in `ComposedFrame+Queries.swift`.
+- The scroll offset is read with `onScrollGeometryChange` on iOS 18+; the preference/GeometryReader path does not update during scrolling on iOS 26 and stays only as the fallback. `scrollTo` uses layout frames, never `.offset`.
+- `MutableTypesetter` editing batches do not nest (precondition).
+- The demo is `DemoSwiftUI` only (iOS 16, NavigationStack); the UIKit demo was removed to match Android.
+- Demo layout: `Demo/DemoSwiftUI/Screens/` (one file per screen), `Components/` (one file per reusable view), `Support/` (fonts, helpers), `Resources/`. Every screen and component ends with a `#Preview`. Colors are the iOS defaults: no tint or accent override.
