@@ -28,6 +28,8 @@ public final class MutableTypesetter: Typesetter, @unchecked Sendable {
     // each of them, so that Core takes the ranges of it as a single run if nothing else changes.
     private var replacementCores: [ObjectIdentifier: TRReplacementRef] = [:]
 
+    private var isEditing = false
+
     private var mutableCore: TRMutableTypesetterRef {
         return core
     }
@@ -95,13 +97,24 @@ public final class MutableTypesetter: Typesetter, @unchecked Sendable {
     /// Begins a batch of edits, which Core handles together when `endEditing()` is called. No line
     /// can be made until it ends. The attributes can be set and removed in a batch, and each
     /// paragraph that they change is shaped once, at its end, so a text with many attributes is
-    /// built in a batch.
+    /// built in a batch. Batches do not nest.
+    ///
+    /// - Precondition: This typesetter is not in a batch already.
     public func beginEditing() {
+        // Core requires that the typesetter is not in a batch, and has no way to tell it.
+        precondition(!isEditing, "The typesetter is already in an editing batch.")
+
         TRTypesetterBeginEditing(mutableCore)
+        isEditing = true
     }
 
     /// Ends a batch of edits.
+    ///
+    /// - Precondition: This typesetter is in a batch.
     public func endEditing() {
+        precondition(isEditing, "The typesetter is not in an editing batch.")
+
+        isEditing = false
         TRTypesetterEndEditing(mutableCore)
     }
 
