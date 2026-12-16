@@ -20,9 +20,8 @@ import Foundation
 
 /// Information about Tehreer Core, which this library is built on.
 public enum TehreerCore {
-    /// The version of Tehreer Core as a string, e.g. `1.0.0`. Core declares a function for it
-    /// without defining it, so it comes from the macro of its header.
+    /// The version of Tehreer Core as a string, e.g. `0.1.0`.
     public static var version: String {
-        return TEHREER_VERSION_STRING
+        return String(cString: TRVersionGetString())
     }
 }
