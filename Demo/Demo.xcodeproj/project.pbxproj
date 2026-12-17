@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		6E54B60130D29D190008F097 /* DemoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E54B5F130D29D190008F097 /* DemoApp.swift */; };
 		945B99102D733B78009634C4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 945B990F2D733B78009634C4 /* Assets.xcassets */; };
+		6E7A10012F00A1B200C3D4E5 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 6E7A10002F00A1B200C3D4E5 /* AppIcon.icon */; };
 		945B99252D733F0E009634C4 /* TehreerCocoa in Frameworks */ = {isa = PBXBuildFile; productRef = 945B99242D733F0E009634C4 /* TehreerCocoa */; };
 /* End PBXBuildFile section */
 
@@ -17,6 +18,7 @@
 		6E9E99552A345F18005D46B3 /* Tehreer-Cocoa */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = "Tehreer-Cocoa"; path = ..; sourceTree = "<group>"; };
 		945B99012D7339C8009634C4 /* Tehreer Demo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Tehreer Demo.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		945B990F2D733B78009634C4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		6E7A10002F00A1B200C3D4E5 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -99,6 +101,7 @@
 				6E54B65830D2C8A20008F097 /* Support */,
 				6E54B5F130D29D190008F097 /* DemoApp.swift */,
 				945B990F2D733B78009634C4 /* Assets.xcassets */,
+				6E7A10002F00A1B200C3D4E5 /* AppIcon.icon */,
 				6EE0A4312305C56C0061D4EB /* Products */,
 				6EE0A4462305C6080061D4EB /* Frameworks */,
 			);
@@ -185,6 +188,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				945B99102D733B78009634C4 /* Assets.xcassets in Resources */,
+				6E7A10012F00A1B200C3D4E5 /* AppIcon.icon in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
