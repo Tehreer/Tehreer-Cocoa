@@ -84,7 +84,7 @@ struct GlyphInfoScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             if let typeface, codePoints == nil {
-                codePoints = await Task.detached { Self.readCharacterMap(of: typeface) }.value
+                codePoints = await Self.readCharacterMap(of: typeface)
             }
         }
     }
@@ -120,7 +120,7 @@ struct GlyphInfoScreen: View {
 
     /// A character for each glyph that the character map of a typeface reaches in the Basic
     /// Multilingual Plane.
-    private static func readCharacterMap(of typeface: Typeface) -> [Int: UInt32] {
+    @concurrent private static func readCharacterMap(of typeface: Typeface) async -> [Int: UInt32] {
         var characters: [Int: UInt32] = [:]
 
         for codePoint in UInt32(0x20) ..< 0x10000 where !(0xD800 ... 0xDFFF).contains(codePoint) {
