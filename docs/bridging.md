@@ -1,0 +1,67 @@
+# Bridging Core objects into Swift
+
+Read this before adding or changing a Swift wrapper class, value type or `<Type>+Tehreer.swift` extension over `TR*` functions. Repo rules are in `AGENTS.md`; text, layout and drawing wrappers are in [text-layout.md](text-layout.md).
+
+## Bridging extensions (`<Type>+Tehreer.swift`)
+
+Conversions between a Core value type and a Swift/Foundation/CG/UIKit type live in **one extension file per extended type**, in `Source/Bridging/`, named after the extended type:
+
+| File | Content |
+|------|---------|
+| `String+Tehreer` | `init(_ view: UnsafePointer<TRStringView>?)`, `init(coreCharacters:length:)`, `withCoreView` (UTF-8 view) |
+| `UIColor+Tehreer` | `init(coreValue:)`, `coreValue` (ARGB) |
+| `CGRect+Tehreer` | `init(_ TRRect)`, `init(inkBox:)` (empty box → `.null`) |
+| `CGPoint+Tehreer`, `CGAffineTransform+Tehreer` | `init(_ TRPoint)` / `coreValue` |
+| `CGPath+Tehreer` | `coreCallbacks` (TRPathCallbacks that fill a `CGMutablePath`), `make(from:transform:)` |
+| `WritingDirection/ShapingOrder/BreakMode/TruncationPlace/TextAlignment/VerticalAlignment+Tehreer` | `coreValue` (+ `init(coreValue:)` when read back) |
+| `Renderer+Tehreer` | `coreValue` for `Renderer.DrawStyle`, `StrokeCap`, `StrokeJoin` |
+| `Typeface+Tehreer` | `init(coreValue:)`/`coreValue` (via `rawValue`) for `Typeface.Weight`, `Width`, `Slope` |
+| `TRAttribute+Tehreer` | builders (`.typeSize(_)`, `.backgroundColor(_)`, `.underline()` …), `attributes(of: NSParagraphStyle)`, `defaults(from:objects:)` |
+| `TextReplacement+Tehreer` | `makeCoreReplacement()` (callbacks box) |
+
+Rules:
+- Enum mappings are **explicit switches**, never `rawValue` casts, when the Swift raw values differ from Core's (`BreakMode.character` is 0, `TRBreakModeCharacter` is 1). `Typeface.Weight/Width/Slope` are the exception: their raw values are Core's constants, so they convert through `rawValue`.
+- Naming: `coreValue` for Swift → Core, `init(coreValue:)` for Core → Swift. Use `CGRect(x)`, `CGPoint(x)` for Core structs.
+- A wrapper class keeps its own `core` reference, lifetime and public API in its own file (`Typeface.swift`); only conversions go to `+Tehreer` files. New conversion needed → add to the existing file for that type, or create `<Type>+Tehreer.swift`.
+
+## Handles, lifetimes, laziness
+
+- A wrapper class owns one Core reference: `let core: TRFooRef`; `deinit` releases it. No wrapper structs around handles.
+- **Follow Core's ownership rule.** `Create`/`Copy` returns an owned reference: release in `deinit` (or `defer`). `Get` is not retained: `Retain` before keeping it (`Typeface(retaining:)` for `TRFontFileGetTypeface`). Objects owned by a parent (runs of a line, lines of a frame, data behind a pointer) are kept alive by holding the **owner** in the Swift object (`CoreCollection(owner:…)`, `private let owner: Typeface` in `VariationAxis`).
+- When Core takes an attribute value (replacement, font features, typeface) it retains it; release your own reference after `TRTypesetterSetAttribute` (font features) or keep the creation reference for the lifetime of the mutable text so equal ranges keep merging (`MutableTypesetter.replacementCores`).
+- Core objects are immutable and thread safe after creation → mark the wrapper `@unchecked Sendable` with a comment saying why. `Renderer` and `MutableTypesetter` are mutable configuration objects and are not thread safe.
+- **Bulk data is not copied.** Per-element data (glyph IDs, advances, axes, palettes, bitmap strikes, named styles, coordinates, entries) is exposed as `PrimitiveCollection<T>` built on `CoreCollection(owner:pointer:count:convert:)`: it reads Core memory on every access and converts one element at that moment. Value types over Core structs (`VariationAxis`, `NamedStyle`, `ColorPalette`) hold the owner plus the raw Core struct and compute each property on access; nested lists are collections too.
+- **Scalars are read at the spot** (`ascent`, `weight`, `isScalable`, …). Anything costly to convert and used repeatedly (names as `String`, `TText.string`, `TText.attributedString`, the runs of a line, the lines of a frame) goes through `Lazy<Value>`: `private let cache = Lazy<T>()`; `cache.get { make() }` is made once, thread safely (mutex), on first use. Never compute in `init`.
+- Passing a Swift array to a `void *` context parameter passes its element buffer, not the array. Use `withUnsafeMutablePointer(to: &array) { … }` for the user data of enumeration callbacks.
+- C callbacks are closures without captures: pass `self`/contexts through `Unmanaged.passUnretained(x).toOpaque()` and recover with `takeUnretainedValue()`.
+
+## Mapping rules (Core → Swift)
+
+| Core | Swift |
+|------|-------|
+| `index` + `length` | `Range<Int>` (`codeUnitRange`) and `Range<String.Index>` (`characterRange`) overloads; the character overloads convert with `String.utf16Range/utf16Index` helpers only |
+| `…GetStartIndex/GetEndIndex` | `codeUnitRange` |
+| `TRBoolean` out-flag (`…Distance(…,&d)`) | initialise the out value, ignore the flag when a Swift `precondition` already range-checked |
+| `TRInvalidIndex` / `NULL` for invalid | `nil` or `-1` (documented), or `precondition(…, .indexOutOfRange)` for programmer errors |
+| callbacks with `TRBoolean *stop` | closures accept the `stop` parameter, ignored unless early exit is needed |
+| `TRStringView` | `String(view)` (all encodings) / `withCoreView` |
+| `TRColor` | `UIColor(coreValue:)` / `.coreValue` |
+| `TRRect` | `CGRect(_:)`; ink boxes with `CGRect(inkBox:)` (null when empty) |
+| `TRPath` | `CGPath.make(from:transform:)` |
+| stroke radius | `Renderer.strokeRadius` is passed to Core as it is (default 0.5); views and SwiftUI modifiers use `strokeRadius` too |
+| draw style | `Renderer.DrawStyle` (`fill`, `stroke`, `fillStroke`) ↔ `TRDrawStyle`; the property is `drawStyle` |
+| truncation | `truncationPlace` + `isTruncationEnabled` map to `TRFrameResolverSetTruncationPlace` and `…SetTruncationEnabled`; views and SwiftUI expose both |
+| `TRTypefaceRef` returned by Core | map back to the Swift object through a dictionary kept by the owner (`CoreTextObjects.typefaces`, `TypefaceManager.State.typefaces`) |
+
+## State the wrapper may keep
+
+Only what Core cannot provide: the Swift object for a Core pointer (typefaces, replacements: `CoreTextObjects`), the Swift object of a registered Core typeface in `TypefaceManager` (tags and family IDs are Core's own `Int`s, nothing is mapped), the `Renderer` values Core has no getters for (colors, radius, shadow), the CoreGraphics layer cache attached to a glyph image (`TRGlyphImageSetNativeData`, read through `GlyphImage.layer`), and the source `NSAttributedString` of a `Typesetter` (keeps attributes Core does not know, such as `.link`). Everything else is asked from Core each time.
+
+## Gotchas
+
+- `Typeface` has no initializers from a path, data or stream: use `FontFile(path:)`/`FontFile(data:)`/`FontFile(stream:)` and `.typefaces.first`; a face with named styles has one typeface per style (do not expand them in Swift).
+- `Renderer.glyphImage(forGlyph:)`/`strokeImage(forGlyph:)` return a `GlyphImage` that owns the +1 `TRGlyphImageRef` of `TRRendererCreate…Image` (no pixels are exposed, only `layer`); `glyphPath(for:)` is the single glyph path (`TRRendererCreateGlyphPath`), `generatePath(…)` the run path. `Renderer.foregroundColor` (not fill) and `skewX` (Core ratio, not an angle) follow Core.
+- `SFNTTag` must accept a space as any byte (`0x20…0x7E`): Core returns tags such as `URD `.
+- `dataOfTable(_:offset:length:)` pads nothing: it returns fewer bytes at the end of a table and `nil` past it; table readers pad to the newest version length themselves.
+- `PrimitiveCollection` is not `Array`: use `Array(collection)` where an array is needed (tests, demo).
+- `TypefaceManager` keeps Swift objects alive while registered (Core retains the Core typeface only).

@@ -1,0 +1,9 @@
+# SwiftUI views and demo
+
+Read this before working on the SwiftUI views or the demo app. Repo rules are in `AGENTS.md`; the text and layout APIs the views use are in [text-layout.md](text-layout.md).
+
+- `StyledText` and `ScrollableText` expose no state objects. Both take `.highlights([TextHighlight])` and `.highlightColor`, and callbacks: `.onTap`, `.onTouch` and `.onFrameReady` (styled), `.onScrollChange { TextScrollMetrics }` and `.onLinkTap` (scrollable). Both have `.contentPadding`, `.linkInteractionEnabled`. Programmatic scrolling goes through `ScrollableTextReader { proxy in … }` with `proxy.scrollTo(offset:)` / `proxy.scrollTo(codeUnitAt:)` (a command before the layout waits for it), like `ScrollViewReader`. The frame queries are shared in `ComposedFrame+Queries.swift`.
+- The scroll offset is read with `onScrollGeometryChange` on iOS 18+; the preference/GeometryReader path does not update during scrolling on iOS 26 and stays only as the fallback. `scrollTo` uses layout frames, never `.offset`.
+- `MutableTypesetter` editing batches do not nest (precondition).
+- The demo is `DemoSwiftUI` only (iOS 16, NavigationStack); the UIKit demo was removed to match Android.
+- Demo layout: `Demo/DemoSwiftUI/Screens/` (one file per screen), `Components/` (one file per reusable view), `Support/` (fonts, helpers), `Resources/`. Every screen and component ends with a `#Preview`. Colors are the iOS defaults: no tint or accent override.

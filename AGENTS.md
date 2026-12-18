@@ -1,0 +1,73 @@
+# Tehreer-Cocoa
+
+The Cocoa repo is [Tehreer-Cocoa](https://github.com/Tehreer/Tehreer-Cocoa) (SwiftPM package `TehreerCocoa`, iOS 12+, Swift 6.2 language mode). `Libraries/TehreerCore` is a git submodule of [Tehreer-Core](https://github.com/Tehreer/Tehreer-Core) and is compiled as a unity build (`Source/Tehreer.c`, `TR_CONFIG_UNITY`, `SB_CONFIG_EXPERIMENTAL_TEXT_API`) by the `Tehreer` target in `Package.swift`. The sibling wrapper is [Tehreer-Android](https://github.com/Tehreer/Tehreer-Android), checked out next to this repo; the two public APIs are kept on par.
+
+## Docs and skills
+
+Read the doc before working in its area; each is loaded only when needed.
+
+- Adding or changing a Swift class, value type or `<Type>+Tehreer.swift` extension over a Core object (handles, lifetimes, laziness, mapping rules): [docs/bridging.md](docs/bridging.md).
+- `Typesetter`/`MutableTypesetter`, text attributes, `TypefaceManager`, `FrameResolver`, glyph buffers, `Renderer`, drawing: [docs/text-layout.md](docs/text-layout.md).
+- SwiftUI views (`StyledText`, `ScrollableText`) and the demo app: [docs/views-demo.md](docs/views-demo.md).
+- Skills (`.claude/skills/`): `cocoa-core-sync` when the Core API changed and the wrapper has to follow; `cocoa-android-parity` to compare the public API with Tehreer-Android.
+
+## Principles
+
+1. **Core owns the logic.** Layout, shaping, matching, drawing math, run backgrounds and decorations, cluster/caret math, typeface registry and CSS style matching live in Core. Swift never re-implements them. If Cocoa needs a rule Core lacks, add it to Core (with tests there), then bridge it.
+2. **The bridge is thin.** A Swift member converts arguments, calls one `TR*` function, converts the result. No algorithms, no mirrored state, except what Core cannot give (`docs/bridging.md`, "State the wrapper may keep").
+3. **Swift keeps Apple/Swift terminology, not Core's.** `CGFloat`, `CGRect`, `UIColor`, `NSAttributedString`, `CGContext`, `Range<Int>`, `String.Index`, `TypefaceTag = Int` / `TypeFamilyID = Int` (Core's integers, no mapping), `drawStyle`, `strokeRadius`. Core words are mirrored when they say something new (`computeInkBox`, `isScalable`, `bitmapStrikes`), not when they are only C idiom (`GetStartIndex/GetEndIndex` → `codeUnitRange`).
+4. **API compatibility is not sacred.** Break Swift API when it lets the wrapper follow Core more directly; say so in the summary.
+5. **Conversions are lazy.** Never convert Core data into Swift arrays/objects in an initializer. Read from Core when the property is asked for, or build once on first use, thread safely (`docs/bridging.md`, "Handles, lifetimes, laziness").
+6. **Apple-only concerns stay in Swift:** `NSAttributedString` ↔ attributes, `CGContext` painting through the draw callbacks, shadows, `TextReplacement`/`ViewAttachment` drawing, UIKit/SwiftUI views (`TLabel`, `TTextView`, `StyledText`, …).
+7. **Names follow Core where Core says it better.** `DrawStyle` (not rendering style), `strokeRadius` (not width), ink box, `isScalable`. Keep the same default values as Core (stroke radius 0.5) so no scaling code is needed.
+8. **No deprecated API, Swift 6.2 clean.** The build must show no warnings from `Source/` (`xcodebuild … | grep warning: | grep -v Libraries/`). Replace a deprecated call (`String(cString: array)`, `SBScriptGetOpenTypeTag`) instead of silencing it.
+
+## Code style of the wrapper
+
+- **Copyright header.** A newly introduced file says `Copyright (C) 2026 Muhammad Tayyab Akram`. A file that already existed and is touched gets a range from its first year to 2026 (`2019-2026`; a single old year becomes `2019-2026`; a file first written in 2026 stays `2026`). Check with `git status`: new/untracked files have one year, modified files end with `-2026`.
+- **No dots in file names** besides the extension: `Renderer+Tehreer.swift`, not `Renderer.RenderingStyle+Tehreer.swift`. Put the conversions of nested types in the file of their outer type (`Typeface+Tehreer.swift` has `Weight`, `Width`, `Slope`).
+- **Calls break only when they do not fit in 100 columns.** A call that fits stays on one line, however many arguments it has. A call that does not fit uses the modern style: the line ends with the opening parenthesis, every argument has a line of its own (indented 4 more than the line that holds the call), and the closing parenthesis starts a line with the indentation of the call:
+  ```swift
+  let frame = TRFrameResolverCreateFrame(
+      core,
+      TRUInteger(codeUnitRange.lowerBound),
+      TRUInteger(codeUnitRange.count)
+  )
+  ```
+  Calls with a single argument, declarations, patterns (`case .foo(let a, let b)`), attributes, strings and comments are not rewritten. Nested calls are judged on their own line after the outer one is broken. The check is the line length of the whole line (text before the call, the call joined with `, `, text after it), not the call alone.
+
+## Layout
+
+```
+Source/
+  Bridging/    one file per EXTENDED type, named <Type>+Tehreer.swift (see `docs/bridging.md`)
+  Collections/ IntrinsicCollection, CoreCollection, PrimitiveCollection (lazy views over Core memory)
+  Graphics/    Typeface, FontFile, FontStream, TypefaceManager, TypeFamily, Renderer, GlyphImage, GlyphCache, GlyphLayers,
+               VariationAxis, NamedStyle, ColorPalette, BitmapStrike, Type{Weight,Width,Slope}
+  Layout/      Typesetter (+MutableTypesetter), BoundaryType, FrameResolver, ComposedFrame/Line, GlyphRun, TextReplacement, ...
+  SFNT/        ShapingEngine, ShapingResult, SFNTTag, Tables/ (Head, Hhea, Maxp, OS2, Post, Name)
+  Unicode/     SheenBidi wrappers (Bidi*, Script, CodePoint, BidiClass, GeneralCategory)
+  Utilities/   Mutex, Locked, Lazy
+  Views/ SwiftUI/   UI only
+Tests/         XCTest, uses the fixture fonts of Core (TestFonts.path → Libraries/TehreerCore/Tests/Fonts)
+```
+
+Every file that touches `TR*` has `internal import Tehreer` (SheenBidi: `internal import SheenBidi`). Core types must never appear in a public or `@inlinable` signature; keep them in `private`/internal members.
+
+## Build, test and commit
+
+Build (`swift build` fails on macOS: no UIKit):
+
+```bash
+xcodebuild build -scheme TehreerCocoa -destination 'generic/platform=iOS Simulator' -derivedDataPath <scratch>
+```
+
+```bash
+xcodebuild test -scheme TehreerCocoa -destination 'platform=iOS Simulator,id=<iPhone sim id>' -derivedDataPath <scratch> > log 2>&1
+grep -E "error:|failed|Executed [0-9]+ tests|TEST (SUCCEEDED|FAILED)|Restarting" log
+xcodebuild build -project Demo/Demo.xcodeproj -scheme DemoSwiftUI -destination 'generic/platform=iOS Simulator' -derivedDataPath <scratch2> CODE_SIGNING_ALLOWED=NO
+```
+- Run long jobs in the background with output to a file; keep derived data in the scratchpad and delete it afterwards (the disk is tight). A "Restarting after unexpected exit" line means a crash; read the lines before it.
+- Never `pkill -f "xcodebuild test"` from a command containing that text (it kills its own shell).
+- Tests: `RendererTests`, `TypesetterTests`, `TypesetterTextTests`, `DrawTests` (pixel counts on a bitmap), `TypefaceManagerTests` (unregister in `tearDown`; the manager is process-global), `TypefaceTests`, `FontFileTests`, `SFNTTableTests`, `TTextView*Tests`. Fixtures are the fonts of Core. Add a test for every bridged capability, next to the neighbouring one.
+- Commit only when asked; tag `[lib]`/`[test]`; stage explicit files (not `.build/`).
