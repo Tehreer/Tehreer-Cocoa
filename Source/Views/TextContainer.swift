@@ -120,10 +120,6 @@ final class TextContainer: UIView {
         return layoutWidth
     }
 
-    var textViewDelegate: TTextViewDelegate? {
-        return textView.textViewDelegate
-    }
-
     override func layoutSubviews() {
         super.layoutSubviews()
 

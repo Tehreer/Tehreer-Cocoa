@@ -25,15 +25,4 @@ public enum VerticalAlignment: Int, Sendable {
     case middle = 1
     /// Aligns the content vertically at the bottom of the frame.
     case bottom = 2
-
-    func multiplier() -> CGFloat {
-        switch self {
-        case .top:
-            return 0.0
-        case .middle:
-            return 0.5
-        case .bottom:
-            return 1.0
-        }
-    }
 }

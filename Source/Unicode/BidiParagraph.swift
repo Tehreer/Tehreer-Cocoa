@@ -42,10 +42,6 @@ public final class BidiParagraph {
         return Range(uncheckedBounds: (offset, offset + length))
     }
 
-    var stringRange: Range<String.Index> {
-        return buffer.string.characterRange(forUTF16Range: codeUnitRange)
-    }
-
     /// The index to the first character of this paragraph in source string.
     public var startIndex: String.Index {
         let offset = Int(SBParagraphGetOffset(paragraph))

@@ -29,21 +29,4 @@ public enum TextAlignment: Int, Sendable {
     case leading = 3
     /// Aligns the text to the right side of the line if its paragraph level is even.
     case trailing = 4
-
-    func flushFactor(for paragraphLevel: UInt8) -> CGFloat {
-        let isRTL = (paragraphLevel & 1) == 1
-
-        switch self {
-        case .left:
-            return 0.0
-        case .center:
-            return 0.5
-        case .right:
-            return 1.0
-        case .leading:
-            return isRTL ? 1.0 : 0.0
-        case .trailing:
-            return isRTL ? 0.0 : 1.0
-        }
-    }
 }

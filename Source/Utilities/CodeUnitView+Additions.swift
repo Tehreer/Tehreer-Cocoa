@@ -1,5 +1,5 @@
 //
-// Copyright (C) 2019 Muhammad Tayyab Akram
+// Copyright (C) 2019-2026 Muhammad Tayyab Akram
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -57,10 +57,5 @@ extension BidirectionalCollection where Self: CodeUnitView {
         let upperBound = index(lowerBound, offsetBy: range.count)
 
         return lowerBound ..< upperBound
-    }
-
-    @inlinable
-    func characterRange(forCodeUnitRange range: NSRange) -> Range<String.Index> {
-        return characterRange(forCodeUnitRange: range.lowerBound ..< range.upperBound)
     }
 }
