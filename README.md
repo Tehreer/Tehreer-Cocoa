@@ -2,14 +2,14 @@
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![Build](https://github.com/Tehreer/Tehreer-Cocoa/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Tehreer/Tehreer-Cocoa/actions/workflows/ci.yml)
 
-Tehreer is a library which gives full control over following text related technologies.
+Tehreer-Cocoa is a text engine for iOS that gives you full control over text, from the font file to the glyphs on the screen, with views for UIKit and components for SwiftUI.
 
-* Bidirectional Algorithm
-* OpenType Shaping Engine
-* Text Typesetting
-* Text / Glyph Rendering
+* Font loading, with variable fonts, color palettes and bitmap strikes
+* OpenType shaping and the Unicode Bidirectional Algorithm, so Arabic, Urdu Nastaliq and Latin can share a paragraph
+* Typesetting of attributed text into lines and frames, with Unicode line breaking
+* Text and glyph rendering through a shared glyph cache
 
-It is a wrapper over C libraries, [FreeType](https://www.freetype.org), [UniBreak](https://github.com/adah1972/libunibreak), [SheenBidi](https://github.com/mta452/SheenBidi) and [HarfBuzz](https://github.com/harfbuzz/harfbuzz).
+It is built on [Tehreer Core](https://github.com/Tehreer/Tehreer-Core), a portable text engine written in plain C that runs the same way on every major operating system. The library reaches Core through its C API, which is where the work is done, and adds the Swift API, the UIKit views and the SwiftUI components. Core itself stands on [FreeType](https://www.freetype.org), [HarfBuzz](https://github.com/harfbuzz/harfbuzz), [SheenBidi](https://github.com/Tehreer/SheenBidi) and [libunibreak](https://github.com/adah1972/libunibreak).
 
 ## Screenshots
 <img src="./Screenshots/001.png" width="170"> <img src="./Screenshots/002.png" width="170"> <img src="./Screenshots/003.png" width="170"> <img src="./Screenshots/004.png" width="170"> <img src="./Screenshots/005.png" width="170"> <img src="./Screenshots/006.png" width="170"> <img src="./Screenshots/007.png" width="170"> <img src="./Screenshots/008.png" width="170">
