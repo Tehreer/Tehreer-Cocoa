@@ -69,6 +69,40 @@ final class BidiParagraphTests: XCTestCase {
         XCTAssertEqual(levels[text.index(text.startIndex, offsetBy: 4)], 1)
     }
 
+    func testLineIsAValueThatOutlivesTheParagraph() throws {
+        let mirrored = "\u{05D0}(\u{05D1})"
+        var line: BidiLine?
+
+        do {
+            line = try makeParagraph(of: mirrored, direction: .rightToLeft).makeLine(codeUnitRange: 0 ..< 4)
+        }
+
+        // The line keeps its runs and the string after the paragraph and the algorithm that made it
+        // are gone, and so do the sequences that were taken from it.
+        var copy: BidiLine? = try XCTUnwrap(line)
+        line = nil
+
+        let runs = try XCTUnwrap(copy).visualRuns
+        let pairs = try XCTUnwrap(copy).mirroringPairs
+        let range = try XCTUnwrap(copy).codeUnitRange
+        copy = nil
+
+        XCTAssertEqual(range, 0 ..< 4)
+        XCTAssertEqual(runs.map { $0.codeUnitRange }, [0 ..< 4])
+        XCTAssertEqual(runs.map { $0.embeddingLevel }, [1])
+        XCTAssertEqual(pairs.map { $0.codeUnitIndex }, [1, 3])
+        XCTAssertEqual(pairs.map { $0.actualCodePoint }, ["(", ")"])
+        XCTAssertEqual(pairs.map { $0.pairingCodePoint }, [")", "("])
+
+        // Every iterator has a locator of its own, which moves on without the others.
+        let first = pairs.makeIterator()
+        let second = pairs.makeIterator()
+        XCTAssertEqual(first.next()?.codeUnitIndex, 1)
+        XCTAssertEqual(first.next()?.codeUnitIndex, 3)
+        XCTAssertNil(first.next())
+        XCTAssertEqual(second.next()?.codeUnitIndex, 1)
+    }
+
     func testParagraphIsUsedFromManyThreads() throws {
         let paragraph = try makeParagraph(of: text)
         let failures = ParagraphCounter()
@@ -81,6 +115,7 @@ final class BidiParagraphTests: XCTestCase {
                 Array(local.embeddingLevels) == [0, 0, 0, 0, 1, 1, 1]
                     && local.logicalRuns.map { $0.embeddingLevel } == [0, 1]
                     && line?.visualRuns.count == 2
+                    && line?.mirroringPairs.map({ $0.codeUnitIndex }) == []
             )
         }
 

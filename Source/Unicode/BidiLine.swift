@@ -18,14 +18,14 @@ internal import SheenBidi
 
 import Foundation
 
-/// A `BidiLine` object represents a single line processed with rules L1-L2 of Unicode Bidirectional
-/// Algorithm. Instead of reordering the characters as stated by rule L2, it allows to query and
-/// iterate over reordered level runs. The caller is responsible to reorder the characters manually,
-/// if required.
-public final class BidiLine {
+/// What a `BidiLine` and its copies share: the line of SheenBidi, which never changes, and the
+/// buffer of the string that it was resolved from.
+// Unchecked because the line of SheenBidi is immutable, and the buffer is set once.
+final class BidiLineStorage: @unchecked Sendable {
     let buffer: BidiBuffer
     let line: SBLineRef
 
+    /// Takes over the reference of the line of SheenBidi.
     init(buffer: BidiBuffer, line: SBLineRef) {
         self.buffer = buffer
         self.line = line
@@ -33,6 +33,28 @@ public final class BidiLine {
 
     deinit {
         SBLineRelease(line)
+    }
+}
+
+/// A `BidiLine` represents a single line processed with rules L1-L2 of Unicode Bidirectional
+/// Algorithm. Instead of reordering the characters as stated by rule L2, it allows to query and
+/// iterate over reordered level runs. The caller is responsible to reorder the characters manually,
+/// if required.
+///
+/// A line is an immutable value. Copying it is cheap, as the copies share the runs.
+public struct BidiLine: Sendable {
+    private let storage: BidiLineStorage
+
+    init(buffer: BidiBuffer, line: SBLineRef) {
+        self.storage = BidiLineStorage(buffer: buffer, line: line)
+    }
+
+    var buffer: BidiBuffer {
+        return storage.buffer
+    }
+
+    var line: SBLineRef {
+        return storage.line
     }
 
     /// The UTF-16 range of this line in source string.
@@ -133,7 +155,8 @@ extension BidiLine {
         }
     }
 
-    /// An iterator over the mirrored characters.
+    /// An iterator over the mirrored characters. It is a class, unlike the line, because it owns a
+    /// mirror locator that moves on with each element and that a copy must not share.
     public final class MirrorIterator: IteratorProtocol {
         private let owner: BidiLine
         private let locator: SBMirrorLocatorRef
