@@ -106,8 +106,8 @@ public final class ComposedLine: @unchecked Sendable {
     private let runCache = Lazy<[GlyphRun]>()
 
     /// The glyph runs of this line in visual order. They are made the first time they are asked for.
-    public var runs: PrimitiveCollection<GlyphRun> {
-        return PrimitiveCollection(runCache.get {
+    public var runs: Runs {
+        return Runs(runCache.get {
             (0 ..< TRComposedLineGetGlyphRunCount(core)).map {
                 GlyphRun(
                     core: TRComposedLineGetGlyphRun(core, $0)!,
@@ -287,6 +287,44 @@ public final class ComposedLine: @unchecked Sendable {
 
         renderer.withDrawing(in: context, objects: objects) {
             TRComposedLineDraw(core, renderer.core, origin)
+        }
+    }
+}
+
+// MARK: - Collections
+
+extension ComposedLine {
+    /// A collection of the glyph runs of a composed line in visual order.
+    public struct Runs: RandomAccessCollection {
+        private let elements: [GlyphRun]
+
+        init(_ elements: [GlyphRun]) {
+            self.elements = elements
+        }
+
+        /// The number of elements in the collection.
+        public var count: Int {
+            return elements.count
+        }
+
+        /// The index to the first element.
+        public var startIndex: Int {
+            return 0
+        }
+
+        /// The index after the last element.
+        public var endIndex: Int {
+            return elements.count
+        }
+
+        /// Accesses the element at the specified position.
+        ///
+        /// - Parameter index: The position of the element to access. `index` must be greater than
+        ///                    or equal to `startIndex` and less than `endIndex`.
+        public subscript(index: Int) -> GlyphRun {
+            precondition(index >= 0 && index < elements.count, String.indexOutOfRange)
+
+            return elements[index]
         }
     }
 }

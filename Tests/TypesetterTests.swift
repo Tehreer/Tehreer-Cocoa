@@ -65,6 +65,32 @@ final class TypesetterTests: XCTestCase {
         XCTAssertEqual(run.indexOfCodeUnit(at: 1200.0), 1)
     }
 
+    func testRunGlyphCollectionsFeedRenderer() {
+        let typesetter = makeTypesetter("abc")
+        let run = typesetter.makeSimpleLine(codeUnitRange: 0 ..< 3).runs[0]
+
+        let renderer = Renderer()
+        renderer.typeface = typeface
+        renderer.typeSize = 100.0
+
+        // The collections of the run are read from Core, the arrays are copied.
+        let fromRun = renderer.computeInkBox(
+            forGlyphs: run.glyphIDs,
+            offsets: run.glyphOffsets,
+            advances: run.glyphAdvances
+        )
+        let fromArrays = renderer.computeInkBox(
+            forGlyphs: Array(run.glyphIDs),
+            offsets: Array(run.glyphOffsets),
+            advances: Array(run.glyphAdvances)
+        )
+
+        XCTAssertEqual(fromRun, fromArrays)
+        XCTAssertFalse(fromRun.isEmpty)
+        XCTAssertEqual(run.glyphOffsets.count, 3)
+        XCTAssertEqual(run.glyphIDs[1 ..< 3].map { $0 }, [2, 3])
+    }
+
     func testLineDistances() {
         let typesetter = makeTypesetter("abc")
         let line = typesetter.makeSimpleLine(codeUnitRange: 0 ..< 3)

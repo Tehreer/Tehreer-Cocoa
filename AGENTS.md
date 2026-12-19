@@ -41,13 +41,13 @@ Read the doc before working in its area; each is loaded only when needed.
 ```
 Source/
   Bridging/    one file per EXTENDED type, named <Type>+Tehreer.swift (see `docs/bridging.md`)
-  Collections/ IntrinsicCollection, CoreCollection, PrimitiveCollection (lazy views over Core memory)
   Graphics/    Typeface, FontFile, FontStream, TypefaceManager, TypeFamily, Renderer, GlyphImage, GlyphCache, GlyphLayers,
                VariationAxis, NamedStyle, ColorPalette, BitmapStrike, Type{Weight,Width,Slope}
   Layout/      Typesetter (+MutableTypesetter), BoundaryType, FrameResolver, ComposedFrame/Line, GlyphRun, TextReplacement, ...
   SFNT/        ShapingEngine, ShapingResult, SFNTTag, Tables/ (Head, Hhea, Maxp, OS2, Post, Name)
   Unicode/     SheenBidi wrappers (Bidi*, Script, CodePoint, BidiClass, GeneralCategory)
-  Utilities/   Mutex, Locked, Lazy
+  Collections/ IntrinsicCollection, CoreCollection, PrimitiveCollection (lazy views over Core memory)
+  Utilities/   Mutex, Locked, Lazy, CoreBacked
   Views/ SwiftUI/   UI only
 Tests/         XCTest, uses the fixture fonts of Core (TestFonts.path → Libraries/TehreerCore/Tests/Fonts)
 ```

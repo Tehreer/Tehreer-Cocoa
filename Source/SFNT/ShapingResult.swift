@@ -65,35 +65,29 @@ public final class ShapingResult {
     }
 
     /// The collection of glyph IDs.
-    public var glyphIDs: PrimitiveCollection<GlyphID> {
-        return PrimitiveCollection(
-            CoreCollection(
-                owner: self,
-                pointer: TRShapingResultGetGlyphIDsPtr(core),
-                count: glyphCount
-            ) { $0 }
+    public var glyphIDs: GlyphIDs {
+        return GlyphIDs(
+            owner: self,
+            pointer: TRShapingResultGetGlyphIDsPtr(core),
+            count: glyphCount
         )
     }
 
     /// The collection of glyph offsets.
-    public var glyphOffsets: PrimitiveCollection<CGPoint> {
-        return PrimitiveCollection(
-            CoreCollection(
-                owner: self,
-                pointer: TRShapingResultGetGlyphOffsetsPtr(core),
-                count: glyphCount
-            ) { CGPoint($0) }
+    public var glyphOffsets: GlyphOffsets {
+        return GlyphOffsets(
+            owner: self,
+            pointer: TRShapingResultGetGlyphOffsetsPtr(core),
+            count: glyphCount
         )
     }
 
     /// The collection of glyph advances.
-    public var glyphAdvances: PrimitiveCollection<CGFloat> {
-        return PrimitiveCollection(
-            CoreCollection(
-                owner: self,
-                pointer: TRShapingResultGetGlyphAdvancesPtr(core),
-                count: glyphCount
-            ) { CGFloat($0) }
+    public var glyphAdvances: GlyphAdvances {
+        return GlyphAdvances(
+            owner: self,
+            pointer: TRShapingResultGetGlyphAdvancesPtr(core),
+            count: glyphCount
         )
     }
 
@@ -108,13 +102,11 @@ public final class ShapingResult {
     ///    multiple glyphs, then each character maps to the first glyph in the sequence.
     /// 3. If nonconsecutive code units translate to a single glyph or ligature, then each
     ///    participating code unit, and all in-between characters, map to this glyph or ligature.
-    public var clusterMap: PrimitiveCollection<Int> {
-        return PrimitiveCollection(
-            CoreCollection(
-                owner: self,
-                pointer: TRShapingResultGetClusterMapPtr(core),
-                count: codeUnitRange.count
-            ) { Int($0) }
+    public var clusterMap: ClusterMap {
+        return ClusterMap(
+            owner: self,
+            pointer: TRShapingResultGetClusterMapPtr(core),
+            count: codeUnitRange.count
         )
     }
 
@@ -140,5 +132,169 @@ public final class ShapingResult {
         }
 
         return edges.map { CGFloat($0) }
+    }
+}
+
+// MARK: - Collections
+
+extension ShapingResult {
+    /// A collection of the glyph IDs of a shaping result.
+    public struct GlyphIDs: RandomAccessCollection, CoreBacked {
+        private let owner: ShapingResult
+        private let pointer: UnsafePointer<GlyphID>?
+
+        init(owner: ShapingResult, pointer: UnsafePointer<GlyphID>?, count: Int) {
+            self.owner = owner
+            self.pointer = pointer
+            self.count = count
+        }
+
+        /// The number of elements in the collection.
+        public let count: Int
+
+        /// The index to the first element.
+        public var startIndex: Int {
+            return 0
+        }
+
+        /// The index after the last element.
+        public var endIndex: Int {
+            return count
+        }
+
+        /// Accesses the element at the specified position.
+        ///
+        /// - Parameter index: The position of the element to access. `index` must be greater than
+        ///                    or equal to `startIndex` and less than `endIndex`.
+        public subscript(index: Int) -> GlyphID {
+            precondition(index >= 0 && index < count, String.indexOutOfRange)
+
+            let raw = pointer![index]
+
+            return raw
+        }
+
+        var coreBase: UnsafeRawPointer? {
+            return pointer.map { UnsafeRawPointer($0) }
+        }
+    }
+
+    /// A collection of the glyph offsets of a shaping result.
+    public struct GlyphOffsets: RandomAccessCollection, CoreBacked {
+        private let owner: ShapingResult
+        private let pointer: UnsafePointer<TRPoint>?
+
+        init(owner: ShapingResult, pointer: UnsafePointer<TRPoint>?, count: Int) {
+            self.owner = owner
+            self.pointer = pointer
+            self.count = count
+        }
+
+        /// The number of elements in the collection.
+        public let count: Int
+
+        /// The index to the first element.
+        public var startIndex: Int {
+            return 0
+        }
+
+        /// The index after the last element.
+        public var endIndex: Int {
+            return count
+        }
+
+        /// Accesses the element at the specified position.
+        ///
+        /// - Parameter index: The position of the element to access. `index` must be greater than
+        ///                    or equal to `startIndex` and less than `endIndex`.
+        public subscript(index: Int) -> CGPoint {
+            precondition(index >= 0 && index < count, String.indexOutOfRange)
+
+            let raw = pointer![index]
+
+            return CGPoint(raw)
+        }
+
+        var coreBase: UnsafeRawPointer? {
+            return pointer.map { UnsafeRawPointer($0) }
+        }
+    }
+
+    /// A collection of the glyph advances of a shaping result.
+    public struct GlyphAdvances: RandomAccessCollection, CoreBacked {
+        private let owner: ShapingResult
+        private let pointer: UnsafePointer<TRFloat>?
+
+        init(owner: ShapingResult, pointer: UnsafePointer<TRFloat>?, count: Int) {
+            self.owner = owner
+            self.pointer = pointer
+            self.count = count
+        }
+
+        /// The number of elements in the collection.
+        public let count: Int
+
+        /// The index to the first element.
+        public var startIndex: Int {
+            return 0
+        }
+
+        /// The index after the last element.
+        public var endIndex: Int {
+            return count
+        }
+
+        /// Accesses the element at the specified position.
+        ///
+        /// - Parameter index: The position of the element to access. `index` must be greater than
+        ///                    or equal to `startIndex` and less than `endIndex`.
+        public subscript(index: Int) -> CGFloat {
+            precondition(index >= 0 && index < count, String.indexOutOfRange)
+
+            let raw = pointer![index]
+
+            return CGFloat(raw)
+        }
+
+        var coreBase: UnsafeRawPointer? {
+            return pointer.map { UnsafeRawPointer($0) }
+        }
+    }
+
+    /// A collection of indexes, mapping each shaped UTF-16 code unit of a shaping result to corresponding glyph.
+    public struct ClusterMap: RandomAccessCollection {
+        private let owner: ShapingResult
+        private let pointer: UnsafePointer<TRUInteger>?
+
+        init(owner: ShapingResult, pointer: UnsafePointer<TRUInteger>?, count: Int) {
+            self.owner = owner
+            self.pointer = pointer
+            self.count = count
+        }
+
+        /// The number of elements in the collection.
+        public let count: Int
+
+        /// The index to the first element.
+        public var startIndex: Int {
+            return 0
+        }
+
+        /// The index after the last element.
+        public var endIndex: Int {
+            return count
+        }
+
+        /// Accesses the element at the specified position.
+        ///
+        /// - Parameter index: The position of the element to access. `index` must be greater than
+        ///                    or equal to `startIndex` and less than `endIndex`.
+        public subscript(index: Int) -> Int {
+            precondition(index >= 0 && index < count, String.indexOutOfRange)
+
+            let raw = pointer![index]
+
+            return Int(raw)
+        }
     }
 }

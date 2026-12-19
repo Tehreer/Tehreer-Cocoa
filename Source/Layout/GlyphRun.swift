@@ -198,31 +198,39 @@ public final class GlyphRun: @unchecked Sendable {
     }
 
     /// The glyph IDs of this run.
-    public var glyphIDs: PrimitiveCollection<GlyphID> {
-        return PrimitiveCollection(CoreCollection(owner: self,
-                                                  pointer: TRGlyphRunGetGlyphIDsPtr(core),
-                                                  count: glyphCount) { $0 })
+    public var glyphIDs: GlyphIDs {
+        return GlyphIDs(
+            owner: self,
+            pointer: TRGlyphRunGetGlyphIDsPtr(core),
+            count: glyphCount
+        )
     }
 
     /// The glyph offsets of this run.
-    public var glyphOffsets: PrimitiveCollection<CGPoint> {
-        return PrimitiveCollection(CoreCollection(owner: self,
-                                                  pointer: TRGlyphRunGetGlyphOffsetsPtr(core),
-                                                  count: glyphCount) { CGPoint(x: CGFloat($0.x), y: CGFloat($0.y)) })
+    public var glyphOffsets: GlyphOffsets {
+        return GlyphOffsets(
+            owner: self,
+            pointer: TRGlyphRunGetGlyphOffsetsPtr(core),
+            count: glyphCount
+        )
     }
 
     /// The glyph advances of this run.
-    public var glyphAdvances: PrimitiveCollection<CGFloat> {
-        return PrimitiveCollection(CoreCollection(owner: self,
-                                                  pointer: TRGlyphRunGetGlyphAdvancesPtr(core),
-                                                  count: glyphCount) { CGFloat($0) })
+    public var glyphAdvances: GlyphAdvances {
+        return GlyphAdvances(
+            owner: self,
+            pointer: TRGlyphRunGetGlyphAdvancesPtr(core),
+            count: glyphCount
+        )
     }
 
     /// The indexes, mapping each code unit of this run to corresponding glyph.
-    public var clusterMap: PrimitiveCollection<Int> {
-        return PrimitiveCollection(CoreCollection(owner: self,
-                                                  pointer: TRGlyphRunGetClusterMapPtr(core),
-                                                  count: Int(TRGlyphRunGetClusterMapCount(core))) { Int($0) })
+    public var clusterMap: ClusterMap {
+        return ClusterMap(
+            owner: self,
+            pointer: TRGlyphRunGetClusterMapPtr(core),
+            count: Int(TRGlyphRunGetClusterMapCount(core))
+        )
     }
 
     /// Returns the index to the first UTF-16 code unit of specified cluster in source string. In
@@ -369,6 +377,170 @@ public final class GlyphRun: @unchecked Sendable {
     public func draw(with renderer: Renderer, in context: CGContext) {
         renderer.withDrawing(in: context, objects: objects) {
             TRGlyphRunDraw(core, renderer.core, TRPoint(x: 0.0, y: 0.0))
+        }
+    }
+}
+
+// MARK: - Collections
+
+extension GlyphRun {
+    /// A collection of the glyph IDs of a glyph run.
+    public struct GlyphIDs: RandomAccessCollection, CoreBacked {
+        private let owner: GlyphRun
+        private let pointer: UnsafePointer<GlyphID>?
+
+        init(owner: GlyphRun, pointer: UnsafePointer<GlyphID>?, count: Int) {
+            self.owner = owner
+            self.pointer = pointer
+            self.count = count
+        }
+
+        /// The number of elements in the collection.
+        public let count: Int
+
+        /// The index to the first element.
+        public var startIndex: Int {
+            return 0
+        }
+
+        /// The index after the last element.
+        public var endIndex: Int {
+            return count
+        }
+
+        /// Accesses the element at the specified position.
+        ///
+        /// - Parameter index: The position of the element to access. `index` must be greater than
+        ///                    or equal to `startIndex` and less than `endIndex`.
+        public subscript(index: Int) -> GlyphID {
+            precondition(index >= 0 && index < count, String.indexOutOfRange)
+
+            let raw = pointer![index]
+
+            return raw
+        }
+
+        var coreBase: UnsafeRawPointer? {
+            return pointer.map { UnsafeRawPointer($0) }
+        }
+    }
+
+    /// A collection of the glyph offsets of a glyph run.
+    public struct GlyphOffsets: RandomAccessCollection, CoreBacked {
+        private let owner: GlyphRun
+        private let pointer: UnsafePointer<TRPoint>?
+
+        init(owner: GlyphRun, pointer: UnsafePointer<TRPoint>?, count: Int) {
+            self.owner = owner
+            self.pointer = pointer
+            self.count = count
+        }
+
+        /// The number of elements in the collection.
+        public let count: Int
+
+        /// The index to the first element.
+        public var startIndex: Int {
+            return 0
+        }
+
+        /// The index after the last element.
+        public var endIndex: Int {
+            return count
+        }
+
+        /// Accesses the element at the specified position.
+        ///
+        /// - Parameter index: The position of the element to access. `index` must be greater than
+        ///                    or equal to `startIndex` and less than `endIndex`.
+        public subscript(index: Int) -> CGPoint {
+            precondition(index >= 0 && index < count, String.indexOutOfRange)
+
+            let raw = pointer![index]
+
+            return CGPoint(raw)
+        }
+
+        var coreBase: UnsafeRawPointer? {
+            return pointer.map { UnsafeRawPointer($0) }
+        }
+    }
+
+    /// A collection of the glyph advances of a glyph run.
+    public struct GlyphAdvances: RandomAccessCollection, CoreBacked {
+        private let owner: GlyphRun
+        private let pointer: UnsafePointer<TRFloat>?
+
+        init(owner: GlyphRun, pointer: UnsafePointer<TRFloat>?, count: Int) {
+            self.owner = owner
+            self.pointer = pointer
+            self.count = count
+        }
+
+        /// The number of elements in the collection.
+        public let count: Int
+
+        /// The index to the first element.
+        public var startIndex: Int {
+            return 0
+        }
+
+        /// The index after the last element.
+        public var endIndex: Int {
+            return count
+        }
+
+        /// Accesses the element at the specified position.
+        ///
+        /// - Parameter index: The position of the element to access. `index` must be greater than
+        ///                    or equal to `startIndex` and less than `endIndex`.
+        public subscript(index: Int) -> CGFloat {
+            precondition(index >= 0 && index < count, String.indexOutOfRange)
+
+            let raw = pointer![index]
+
+            return CGFloat(raw)
+        }
+
+        var coreBase: UnsafeRawPointer? {
+            return pointer.map { UnsafeRawPointer($0) }
+        }
+    }
+
+    /// A collection of indexes, mapping each code unit of a glyph run to corresponding glyph.
+    public struct ClusterMap: RandomAccessCollection {
+        private let owner: GlyphRun
+        private let pointer: UnsafePointer<TRUInteger>?
+
+        init(owner: GlyphRun, pointer: UnsafePointer<TRUInteger>?, count: Int) {
+            self.owner = owner
+            self.pointer = pointer
+            self.count = count
+        }
+
+        /// The number of elements in the collection.
+        public let count: Int
+
+        /// The index to the first element.
+        public var startIndex: Int {
+            return 0
+        }
+
+        /// The index after the last element.
+        public var endIndex: Int {
+            return count
+        }
+
+        /// Accesses the element at the specified position.
+        ///
+        /// - Parameter index: The position of the element to access. `index` must be greater than
+        ///                    or equal to `startIndex` and less than `endIndex`.
+        public subscript(index: Int) -> Int {
+            precondition(index >= 0 && index < count, String.indexOutOfRange)
+
+            let raw = pointer![index]
+
+            return Int(raw)
         }
     }
 }

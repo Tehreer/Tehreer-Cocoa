@@ -282,11 +282,13 @@ public final class Renderer {
     ///   - offsets: The glyph offsets.
     ///   - advances: The glyph advances.
     /// - Returns: A rectangle that tightly encloses the images of specified glyphs.
-    public func computeInkBox(
-        forGlyphs glyphIDs: PrimitiveCollection<GlyphID>,
-        offsets: PrimitiveCollection<CGPoint>,
-        advances: PrimitiveCollection<CGFloat>
-    ) -> CGRect {
+    ///
+    /// The collections of a glyph run or a shaping result are read without being copied. Any other
+    /// collection is converted into temporary buffers.
+    public func computeInkBox<GS, OS, AS>(forGlyphs glyphIDs: GS, offsets: OS, advances: AS) -> CGRect
+        where GS: RandomAccessCollection, GS.Index == Int, GS.Element == GlyphID,
+              OS: RandomAccessCollection, OS.Index == Int, OS.Element == CGPoint,
+              AS: RandomAccessCollection, AS.Index == Int, AS.Element == CGFloat {
         let box = withGlyphRun(
             glyphIDs,
             offsets,
@@ -298,32 +300,22 @@ public final class Renderer {
         return CGRect(inkBox: box)
     }
 
-    /// Calculates the ink box of specified glyphs, as the variant for the collections of a glyph run
-    /// does.
-    public func computeInkBox<GS, OS, AS>(forGlyphs glyphIDs: GS, offsets: OS, advances: AS) -> CGRect
+    /// Calls the body with the memory that Core reads for a run of glyphs. The collections of a
+    /// glyph run or a shaping result are not copied.
+    private func withGlyphRun<GS, OS, AS, Result>(
+        _ glyphIDs: GS,
+        _ offsets: OS,
+        _ advances: AS,
+        _ body: (UnsafePointer<GlyphID>?, UnsafePointer<TRPoint>?, UnsafePointer<TRFloat>?, TRUInteger) -> Result
+    ) -> Result
         where GS: RandomAccessCollection, GS.Index == Int, GS.Element == GlyphID,
               OS: RandomAccessCollection, OS.Index == Int, OS.Element == CGPoint,
               AS: RandomAccessCollection, AS.Index == Int, AS.Element == CGFloat {
-        return computeInkBox(
-            forGlyphs: PrimitiveCollection(glyphIDs),
-            offsets: PrimitiveCollection(offsets),
-            advances: PrimitiveCollection(advances)
-        )
-    }
-
-    /// Calls the body with the memory that Core reads for a run of glyphs. The collections of a
-    /// glyph run or a shaping result are not copied.
-    private func withGlyphRun<Result>(
-        _ glyphIDs: PrimitiveCollection<GlyphID>,
-        _ offsets: PrimitiveCollection<CGPoint>,
-        _ advances: PrimitiveCollection<CGFloat>,
-        _ body: (UnsafePointer<GlyphID>?, UnsafePointer<TRPoint>?, UnsafePointer<TRFloat>?, TRUInteger) -> Result
-    ) -> Result {
         precondition(offsets.count >= glyphIDs.count && advances.count >= glyphIDs.count)
 
-        return glyphIDs.withCoreBuffer(of: GlyphID.self, convert: { $0 }) { (ids) in
-            offsets.withCoreBuffer(of: TRPoint.self, convert: { $0.coreValue }) { (points) in
-                advances.withCoreBuffer(of: TRFloat.self, convert: { TRFloat($0) }) { (widths) in
+        return withContiguousBuffer(of: glyphIDs, convert: { $0 }) { (ids) in
+            withContiguousBuffer(of: offsets, convert: { $0.coreValue }) { (points) in
+                withContiguousBuffer(of: advances, convert: { TRFloat($0) }) { (widths) in
                     body(
                         ids.baseAddress,
                         points.baseAddress,
@@ -333,6 +325,40 @@ public final class Renderer {
                 }
             }
         }
+    }
+
+    /// Calls the body with a buffer of the elements of a collection in the layout that Core reads.
+    ///
+    /// The elements are not copied if the collection is backed by the memory of Core, such as those
+    /// of a glyph run, or if it is contiguous in memory, such as an array, and its elements already
+    /// are of the raw type. Any other collection is converted into a temporary buffer.
+    private func withContiguousBuffer<C, Raw, Result>(
+        of collection: C,
+        convert: (C.Element) -> Raw,
+        _ body: (UnsafeBufferPointer<Raw>) -> Result
+    ) -> Result where C: RandomAccessCollection {
+        if let backed = collection as? any CoreBacked, let base = backed.coreBase {
+            let buffer = UnsafeBufferPointer(
+                start: base.assumingMemoryBound(to: Raw.self),
+                count: collection.count
+            )
+
+            return withExtendedLifetime(collection) { body(buffer) }
+        }
+
+        if C.Element.self == Raw.self {
+            let result = collection.withContiguousStorageIfAvailable { (elements) in
+                let start = UnsafeRawPointer(elements.baseAddress)?.assumingMemoryBound(to: Raw.self)
+
+                return body(UnsafeBufferPointer(start: start, count: elements.count))
+            }
+
+            if let result = result {
+                return result
+            }
+        }
+
+        return ContiguousArray(collection.map(convert)).withUnsafeBufferPointer(body)
     }
 
     // MARK: Drawing
@@ -468,13 +494,15 @@ public final class Renderer {
         context.restoreGState()
     }
 
-    private func drawGlyphs(
+    private func drawGlyphs<GS, OS, AS>(
         in context: CGContext,
-        glyphIDs: PrimitiveCollection<GlyphID>,
-        offsets: PrimitiveCollection<CGPoint>,
-        advances: PrimitiveCollection<CGFloat>,
+        glyphIDs: GS,
+        offsets: OS,
+        advances: AS,
         kind: Int
-    ) {
+    ) where GS: RandomAccessCollection, GS.Index == Int, GS.Element == GlyphID,
+              OS: RandomAccessCollection, OS.Index == Int, OS.Element == CGPoint,
+              AS: RandomAccessCollection, AS.Index == Int, AS.Element == CGFloat {
         withGlyphRun(glyphIDs, offsets, advances) { (glyphIDs, offsets, advances, count) in
             guard count > 0 else {
                 return
@@ -517,12 +545,10 @@ public final class Renderer {
     ///   - glyphIDs: The glyph IDs, such as those of a glyph run.
     ///   - offsets: The glyph offsets.
     ///   - advances: The glyph advances.
-    public func drawGlyphs(
-        in context: CGContext,
-        glyphIDs: PrimitiveCollection<GlyphID>,
-        offsets: PrimitiveCollection<CGPoint>,
-        advances: PrimitiveCollection<CGFloat>
-    ) {
+    public func drawGlyphs<GS, OS, AS>(in context: CGContext, glyphIDs: GS, offsets: OS, advances: AS)
+        where GS: RandomAccessCollection, GS.Index == Int, GS.Element == GlyphID,
+              OS: RandomAccessCollection, OS.Index == Int, OS.Element == CGPoint,
+              AS: RandomAccessCollection, AS.Index == Int, AS.Element == CGFloat {
         withDrawing(in: context) {
             let isShadowed = (TRRendererIsRenderable(core) != 0 && shadowRadius > 0.0
                               && shadowRadius.isFinite && shadowDx.isFinite && shadowDy.isFinite)
@@ -563,20 +589,6 @@ public final class Renderer {
         }
     }
 
-    /// Draws the glyphs in the specified context, as the variant for the collections of a glyph run
-    /// does.
-    public func drawGlyphs<GS, OS, AS>(in context: CGContext, glyphIDs: GS, offsets: OS, advances: AS)
-        where GS: RandomAccessCollection, GS.Index == Int, GS.Element == GlyphID,
-              OS: RandomAccessCollection, OS.Index == Int, OS.Element == CGPoint,
-              AS: RandomAccessCollection, AS.Index == Int, AS.Element == CGFloat {
-        drawGlyphs(
-            in: context,
-            glyphIDs: PrimitiveCollection(glyphIDs),
-            offsets: PrimitiveCollection(offsets),
-            advances: PrimitiveCollection(advances)
-        )
-    }
-
     /// Generates a cumulative path of specified glyphs.
     ///
     /// - Parameters:
@@ -584,11 +596,13 @@ public final class Renderer {
     ///   - offsets: The glyph offsets.
     ///   - advances: The glyph advances.
     /// - Returns: The cumulative path of specified glyphs.
-    public func generatePath(
-        glyphIDs: PrimitiveCollection<GlyphID>,
-        offsets: PrimitiveCollection<CGPoint>,
-        advances: PrimitiveCollection<CGFloat>
-    ) -> CGPath? {
+    ///
+    /// The collections of a glyph run or a shaping result are read without being copied. Any other
+    /// collection is converted into temporary buffers.
+    public func generatePath<GS, OS, AS>(glyphIDs: GS, offsets: OS, advances: AS) -> CGPath?
+        where GS: RandomAccessCollection, GS.Index == Int, GS.Element == GlyphID,
+              OS: RandomAccessCollection, OS.Index == Int, OS.Element == CGPoint,
+              AS: RandomAccessCollection, AS.Index == Int, AS.Element == CGFloat {
         let path = CGMutablePath()
 
         withGlyphRun(glyphIDs, offsets, advances) { (glyphIDs, offsets, advances, count) in
@@ -599,20 +613,5 @@ public final class Renderer {
         }
 
         return path
-    }
-
-    /// Generates a cumulative path of specified glyphs.
-    ///
-    /// The collections of a glyph run or a shaping result are read without being copied. Any other
-    /// collection is converted into temporary buffers.
-    public func generatePath<GS, OS, AS>(glyphIDs: GS, offsets: OS, advances: AS) -> CGPath?
-        where GS: RandomAccessCollection, GS.Index == Int, GS.Element == GlyphID,
-              OS: RandomAccessCollection, OS.Index == Int, OS.Element == CGPoint,
-              AS: RandomAccessCollection, AS.Index == Int, AS.Element == CGFloat {
-        return generatePath(
-            glyphIDs: PrimitiveCollection(glyphIDs),
-            offsets: PrimitiveCollection(offsets),
-            advances: PrimitiveCollection(advances)
-        )
     }
 }

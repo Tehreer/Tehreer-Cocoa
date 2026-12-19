@@ -66,8 +66,8 @@ public final class ComposedFrame: @unchecked Sendable {
     private let lineCache = Lazy<[ComposedLine]>()
 
     /// The lines of this frame. They are made the first time they are asked for.
-    public var lines: PrimitiveCollection<ComposedLine> {
-        return PrimitiveCollection(lineCache.get {
+    public var lines: Lines {
+        return Lines(lineCache.get {
             (0 ..< TRComposedFrameGetLineCount(core)).map {
                 ComposedLine(
                     core: TRComposedLineRetain(TRComposedFrameGetLine(core, $0)!),
@@ -197,6 +197,44 @@ public final class ComposedFrame: @unchecked Sendable {
                 renderer.core,
                 TRPoint(x: TRFloat(point.x), y: TRFloat(point.y))
             )
+        }
+    }
+}
+
+// MARK: - Collections
+
+extension ComposedFrame {
+    /// A collection of the lines of a composed frame.
+    public struct Lines: RandomAccessCollection {
+        private let elements: [ComposedLine]
+
+        init(_ elements: [ComposedLine]) {
+            self.elements = elements
+        }
+
+        /// The number of elements in the collection.
+        public var count: Int {
+            return elements.count
+        }
+
+        /// The index to the first element.
+        public var startIndex: Int {
+            return 0
+        }
+
+        /// The index after the last element.
+        public var endIndex: Int {
+            return elements.count
+        }
+
+        /// Accesses the element at the specified position.
+        ///
+        /// - Parameter index: The position of the element to access. `index` must be greater than
+        ///                    or equal to `startIndex` and less than `endIndex`.
+        public subscript(index: Int) -> ComposedLine {
+            precondition(index >= 0 && index < elements.count, String.indexOutOfRange)
+
+            return elements[index]
         }
     }
 }
