@@ -20,14 +20,18 @@ internal import Tehreer
 import CoreGraphics
 import Foundation
 
-/// Represents a frame containing multiple lines of text. It is the output resulting from
-/// text-framing process performed by a typesetter.
-// Unchecked because the frame of Core is immutable, and the rest is set once in the initializer.
-public final class ComposedFrame: @unchecked Sendable {
+/// What a `ComposedFrame` and its copies share: the frame of Core, which never changes, what the
+/// frame needs to find the objects of the text that made it, and the lines that are made for it the
+/// first time they are asked for.
+// Unchecked because the frame of Core is immutable, the rest is set once in the initializer, and
+// the line cache is locked.
+final class ComposedFrameStorage: @unchecked Sendable {
     let core: TRComposedFrameRef
     let string: String
-    private let objects: CoreTextObjects
+    let objects: CoreTextObjects
+    let lineCache = Lazy<[ComposedLine]>()
 
+    /// Takes over the reference of the frame of Core.
     init(core: TRComposedFrameRef, string: String, objects: CoreTextObjects) {
         self.core = core
         self.string = string
@@ -36,6 +40,36 @@ public final class ComposedFrame: @unchecked Sendable {
 
     deinit {
         TRComposedFrameRelease(core)
+    }
+}
+
+/// Represents a frame containing multiple lines of text. It is the output resulting from
+/// text-framing process performed by a typesetter.
+///
+/// A composed frame is an immutable value. Copying it is cheap, as the copies share the frame.
+public struct ComposedFrame: Sendable {
+    private let storage: ComposedFrameStorage
+
+    init(core: TRComposedFrameRef, string: String, objects: CoreTextObjects) {
+        self.storage = ComposedFrameStorage(core: core, string: string, objects: objects)
+    }
+
+    var core: TRComposedFrameRef {
+        return storage.core
+    }
+
+    var string: String {
+        return storage.string
+    }
+
+    private var objects: CoreTextObjects {
+        return storage.objects
+    }
+
+    /// Returns whether two frames are the same frame of Core, which is the case for a frame and
+    /// its copies. The views tell with it whether they were laid out again.
+    static func isSame(_ first: ComposedFrame?, _ second: ComposedFrame?) -> Bool {
+        return first?.storage === second?.storage
     }
 
     /// The UTF-16 range of this frame in source string.
@@ -63,11 +97,10 @@ public final class ComposedFrame: @unchecked Sendable {
         return CGFloat(TRComposedFrameGetHeight(core))
     }
 
-    private let lineCache = Lazy<[ComposedLine]>()
-
-    /// The lines of this frame. They are made the first time they are asked for.
+    /// The lines of this frame. They are made the first time they are asked for, by whichever copy
+    /// of the frame is asked first, and shared by all of them.
     public var lines: Lines {
-        return Lines(lineCache.get {
+        return Lines(storage.lineCache.get {
             (0 ..< TRComposedFrameGetLineCount(core)).map {
                 ComposedLine(
                     core: TRComposedLineRetain(TRComposedFrameGetLine(core, $0)!),

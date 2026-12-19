@@ -34,6 +34,35 @@ final class ComposedFrameQueriesTests: XCTestCase {
         return try XCTUnwrap(resolver.makeFrame(codeUnitRange: 0 ..< text.length))
     }
 
+    func testFrameIsAValueThatOutlivesTheResolver() throws {
+        // The resolver and the typesetter that it was given are gone when the frame is used.
+        let frame = try makeFrame()
+        let copy = frame
+
+        XCTAssertTrue(ComposedFrame.isSame(frame, copy))
+        XCTAssertFalse(ComposedFrame.isSame(frame, try makeFrame()))
+        XCTAssertFalse(ComposedFrame.isSame(frame, nil))
+        XCTAssertTrue(ComposedFrame.isSame(nil, nil))
+
+        // The copies make and share the lines, even when they are first asked on many threads.
+        let lineCount = frame.lines.count
+        let fresh = try makeFrame()
+        let failures = FrameCounter()
+
+        DispatchQueue.concurrentPerform(iterations: 400) { _ in
+            let local = fresh
+            let lines = local.lines
+
+            failures.record(
+                lines.count == lineCount
+                    && lines[0].codeUnitRange.lowerBound == 0
+                    && local.indexOfLine(forCodeUnitAt: 0) == 0
+            )
+        }
+
+        XCTAssertEqual(failures.value, 0)
+    }
+
     func testSelectionRectsFollowTheLines() throws {
         let frame = try makeFrame()
         XCTAssertGreaterThan(frame.lines.count, 2)
@@ -72,5 +101,24 @@ final class ComposedFrameQueriesTests: XCTestCase {
     func testVersionIsDefinedByCore() {
         XCTAssertFalse(TehreerCore.version.isEmpty)
         XCTAssertTrue(TehreerCore.version.contains("."))
+    }
+}
+
+/// Counts the results that went wrong, from any thread.
+private final class FrameCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+
+    var value: Int {
+        lock.lock()
+        defer { lock.unlock() }
+
+        return count
+    }
+
+    func record(_ isRight: Bool) {
+        lock.lock()
+        count += isRight ? 0 : 1
+        lock.unlock()
     }
 }

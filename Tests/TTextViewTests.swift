@@ -199,7 +199,7 @@ final class TTextViewTests: TTextViewTestCase {
         let oldFrame = textView.textFrame!
         textView.textSize = 28.0
 
-        wait("the reframe") { textView.textFrame != nil && textView.textFrame !== oldFrame }
+        wait("the reframe") { textView.textFrame != nil && !ComposedFrame.isSame(textView.textFrame, oldFrame) }
         spin(0.2)
         textView.layoutIfNeeded()
 
