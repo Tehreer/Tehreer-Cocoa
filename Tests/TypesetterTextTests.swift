@@ -28,7 +28,6 @@ final class TypesetterTextTests: XCTestCase {
         XCTAssertEqual(text.string, "abc")
         XCTAssertEqual(text.string(in: 1 ..< 3), "bc")
         XCTAssertNil(text.string(in: 2 ..< 5))
-        XCTAssertFalse(text.isMutable)
     }
 
     func testAttributes() throws {
@@ -63,7 +62,7 @@ final class TypesetterTextTests: XCTestCase {
 
     func testAttributedStringFollowsTheEdits() throws {
         let defaults: [NSAttributedString.Key: Any] = [.typeface: typeface, .typeSize: CGFloat(10.0)]
-        let text = MutableTypesetter(attributedString: NSAttributedString(string: "abc"), defaultAttributes: defaults)
+        var text = Typesetter(text: NSAttributedString(string: "abc"), defaultAttributes: defaults)
 
         XCTAssertEqual(text.attributedString.string, "abc")
 
@@ -96,8 +95,7 @@ final class TypesetterTextTests: XCTestCase {
 
     func testEditing() throws {
         let defaults: [NSAttributedString.Key: Any] = [.typeface: typeface, .typeSize: CGFloat(10.0)]
-        let text = MutableTypesetter(defaultAttributes: defaults)
-        XCTAssertTrue(text.isMutable)
+        var text = Typesetter(defaultAttributes: defaults)
 
         text.beginEditing()
         XCTAssertTrue(text.append("abc"))
@@ -123,21 +121,150 @@ final class TypesetterTextTests: XCTestCase {
         XCTAssertEqual(text.string, "xbc")
 
         // A copy does not follow the edits of the text.
-        let typesetter = text.copy()
+        let typesetter = text
         text.setString("a")
         XCTAssertEqual(typesetter.string, "xbc")
-        XCTAssertFalse(typesetter.isMutable)
         XCTAssertEqual(typesetter.makeSimpleLine(codeUnitRange: 0 ..< 3).codeUnitRange, 0 ..< 3)
 
-        let copy = typesetter.mutableCopy()
+        var copy = typesetter
         copy.append("d")
         XCTAssertEqual(copy.string, "xbcd")
         XCTAssertEqual(typesetter.string, "xbc")
         XCTAssertEqual(copy.makeSimpleLine(codeUnitRange: 0 ..< 4).codeUnitRange, 0 ..< 4)
     }
 
+    func testCopiesAreIndependent() throws {
+        let defaults: [NSAttributedString.Key: Any] = [.typeface: typeface, .typeSize: CGFloat(10.0)]
+        var text = Typesetter(text: NSAttributedString(string: "abc"), defaultAttributes: defaults)
+        let original = text
+
+        // A copy shares the text until it is edited.
+        XCTAssertTrue(text.storage === original.storage)
+
+        // The first edit of a text that Core cannot edit, or that is shared, copies it.
+        text.append("d")
+        XCTAssertFalse(text.storage === original.storage)
+        XCTAssertEqual(text.string, "abcd")
+        XCTAssertEqual(original.string, "abc")
+        XCTAssertEqual(original.attributedString.string, "abc")
+
+        // The edits that follow change it in place, as nobody shares it.
+        let edited = text
+        text = Typesetter(defaultAttributes: defaults)
+        text.append("xy")
+        let storage = ObjectIdentifier(text.storage)
+        text.append("z")
+        XCTAssertEqual(ObjectIdentifier(text.storage), storage)
+        XCTAssertEqual(edited.string, "abcd")
+
+        // A text that is shared is copied, even if it can be edited in place otherwise.
+        var shared = text
+        shared.append("w")
+        XCTAssertFalse(shared.storage === text.storage)
+        XCTAssertEqual(text.string, "xyz")
+        XCTAssertEqual(shared.string, "xyzw")
+    }
+
+    func testEquality() throws {
+        let defaults: [NSAttributedString.Key: Any] = [.typeface: typeface, .typeSize: CGFloat(10.0)]
+        let source = NSMutableAttributedString(string: "abcabc")
+        source.addAttribute(.foregroundColor, value: UIColor.red, range: NSRange(location: 3, length: 3))
+
+        // A copy is equal at once, and stays equal to what it was copied from until it is edited.
+        var text = Typesetter(text: source, defaultAttributes: defaults)
+        let copy = text
+        XCTAssertEqual(text, copy)
+
+        // Separate texts are equal if they hold the same string and the same attributes.
+        var other = Typesetter(text: source, defaultAttributes: defaults)
+        XCTAssertFalse(text.storage === other.storage)
+        XCTAssertEqual(text, other)
+
+        // A text that was edited is the same as one that was made from the result.
+        text.append("d")
+        XCTAssertNotEqual(text, copy)
+        other = Typesetter(text: text.attributedString, defaultAttributes: defaults)
+        XCTAssertEqual(text, other)
+
+        text.setAttribute(.foregroundColor, value: UIColor.blue, in: 0 ..< 1)
+        XCTAssertNotEqual(text, other)
+        other.setAttribute(.foregroundColor, value: UIColor.blue, in: 0 ..< 1)
+        XCTAssertEqual(text, other)
+
+        // Another string, another length, or other default attributes make a difference.
+        XCTAssertNotEqual(
+            Typesetter(string: "abc", defaultAttributes: defaults),
+            Typesetter(string: "abd", defaultAttributes: defaults)
+        )
+        XCTAssertNotEqual(
+            Typesetter(string: "abc", defaultAttributes: defaults),
+            Typesetter(string: "abcd", defaultAttributes: defaults)
+        )
+        XCTAssertNotEqual(
+            Typesetter(string: "abc", defaultAttributes: defaults),
+            Typesetter(string: "abc", defaultAttributes: [.typeface: typeface, .typeSize: CGFloat(12.0)])
+        )
+    }
+
+    func testAttributesAreSetInOneBatch() throws {
+        let defaults: [NSAttributedString.Key: Any] = [.typeface: typeface, .typeSize: CGFloat(10.0)]
+        var text = Typesetter(defaultAttributes: defaults)
+        text.append(String(repeating: "abc ", count: 100))
+
+        // Core removes a paragraph attribute from whole paragraphs only, so the range is all of it.
+        let range = 0 ..< text.length
+
+        let style = NSMutableParagraphStyle()
+        style.headIndent = 20
+        style.lineSpacing = 4
+
+        // The attributes are set in a batch of their own, which is over when the call returns.
+        text.setAttributes(
+            [.foregroundColor: UIColor.red, .underlineStyle: 1, .paragraphStyle: style],
+            in: range
+        )
+        XCTAssertFalse(text.storage.isEditing)
+        XCTAssertEqual(text.attributes(at: 0)?.attributes[.foregroundColor] as? UIColor, UIColor.red)
+        XCTAssertEqual(
+            (text.attributes(at: 0)?.attributes[.paragraphStyle] as? NSParagraphStyle)?.headIndent,
+            20
+        )
+
+        text.removeAttribute(.paragraphStyle, in: range)
+        XCTAssertFalse(text.storage.isEditing)
+        XCTAssertNil(text.attributes(at: 0)?.attributes[.paragraphStyle])
+
+        // A batch of the caller is joined, not nested, and it stays open until the caller ends it.
+        text.beginEditing()
+        text.setAttributes([.foregroundColor: UIColor.blue, .paragraphStyle: style], in: range)
+        XCTAssertTrue(text.storage.isEditing)
+        text.endEditing()
+        XCTAssertFalse(text.storage.isEditing)
+        XCTAssertEqual(text.attributes(at: 0)?.attributes[.foregroundColor] as? UIColor, UIColor.blue)
+        XCTAssertEqual(text.makeSimpleLine(codeUnitRange: 0 ..< 10).codeUnitRange, 0 ..< 10)
+    }
+
+    func testResolverKeepsTheTextThatItWasGiven() throws {
+        let defaults: [NSAttributedString.Key: Any] = [.typeface: typeface, .typeSize: CGFloat(20.0)]
+        var text = Typesetter(defaultAttributes: defaults)
+        text.append("abc")
+
+        let resolver = FrameResolver()
+        resolver.typesetter = text
+        resolver.frameWidth = 10000.0
+        resolver.frameHeight = 10000.0
+
+        // The resolver shares the text, so the edit goes to a copy of it.
+        text.append("abc")
+        XCTAssertEqual(text.string, "abcabc")
+        XCTAssertEqual(resolver.typesetter.string, "abc")
+
+        let frame = try XCTUnwrap(resolver.makeFrame(codeUnitRange: 0 ..< 3))
+        XCTAssertEqual(frame.codeUnitRange, 0 ..< 3)
+    }
+
     func testParagraphStyleReplacesTheOldOne() throws {
-        let text = MutableTypesetter(defaultAttributes: [:])
+        var text = Typesetter(defaultAttributes: [:])
         text.append("abc")
 
         let indented = NSMutableParagraphStyle()
@@ -167,7 +294,7 @@ final class TypesetterTextTests: XCTestCase {
 
     func testMissingTypeface() {
         // A text without a typeface can be made, but its lines cannot.
-        let text = MutableTypesetter(defaultAttributes: [:])
+        var text = Typesetter(defaultAttributes: [:])
         text.append("abc")
 
         XCTAssertEqual(text.string, "abc")

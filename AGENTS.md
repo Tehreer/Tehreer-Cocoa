@@ -7,7 +7,7 @@ The Cocoa repo is [Tehreer-Cocoa](https://github.com/Tehreer/Tehreer-Cocoa) (Swi
 Read the doc before working in its area; each is loaded only when needed.
 
 - Adding or changing a Swift class, value type or `<Type>+Tehreer.swift` extension over a Core object (handles, lifetimes, laziness, mapping rules): [docs/bridging.md](docs/bridging.md).
-- `Typesetter`/`MutableTypesetter`, text attributes, `TypefaceManager`, `FrameResolver`, glyph buffers, `Renderer`, drawing: [docs/text-layout.md](docs/text-layout.md).
+- `Typesetter`, text attributes, `TypefaceManager`, `FrameResolver`, glyph buffers, `Renderer`, drawing: [docs/text-layout.md](docs/text-layout.md).
 - SwiftUI views (`StyledText`, `ScrollableText`) and the demo app: [docs/views-demo.md](docs/views-demo.md).
 - Skills (`.claude/skills/`): `cocoa-core-sync` when the Core API changed and the wrapper has to follow; `cocoa-android-parity` to compare the public API with Tehreer-Android.
 
@@ -43,7 +43,7 @@ Source/
   Bridging/    one file per EXTENDED type, named <Type>+Tehreer.swift (see `docs/bridging.md`)
   Graphics/    Typeface, FontFile, FontStream, TypefaceManager, TypeFamily, Renderer, GlyphImage, GlyphCache, GlyphLayers,
                VariationAxis, NamedStyle, ColorPalette, BitmapStrike, Type{Weight,Width,Slope}
-  Layout/      Typesetter (+MutableTypesetter), BoundaryType, FrameResolver, ComposedFrame/Line, GlyphRun, TextReplacement, ...
+  Layout/      Typesetter (struct over a storage class), BoundaryType, FrameResolver, ComposedFrame/Line, GlyphRun, TextReplacement, ...
   SFNT/        ShapingEngine, ShapingResult, SFNTTag, Tables/ (Head, Hhea, Maxp, OS2, Post, Name)
   Unicode/     SheenBidi wrappers (Bidi*, Script, CodePoint, BidiClass, GeneralCategory)
   Collections/ IntrinsicCollection, CoreCollection, PrimitiveCollection (lazy views over Core memory)

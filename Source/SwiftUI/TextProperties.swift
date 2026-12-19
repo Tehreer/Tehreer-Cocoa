@@ -123,7 +123,7 @@ struct TextProperties: Equatable {
     static func == (lhs: TextProperties, rhs: TextProperties) -> Bool {
         return lhs.string == rhs.string &&
         lhs.attributedString == rhs.attributedString &&
-        lhs.typesetter === rhs.typesetter &&
+        lhs.typesetter == rhs.typesetter &&
         lhs.typeface === rhs.typeface &&
         lhs.textSize == rhs.textSize &&
         lhs.textAlignment == rhs.textAlignment &&
