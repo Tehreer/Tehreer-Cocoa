@@ -27,8 +27,10 @@ import Foundation
 /// union of the rectangle that spans the width of the frame from the top to the bottom of the line,
 /// and the ink box of its glyphs, which can be taller than the line. The edges of the boxes are
 /// rounded outward to integers, and the boxes of the lines can overlap.
+///
+/// It is internal until the caret system shows which line queries belong in the API.
 // Unchecked because the locator of Core is immutable.
-public final class LineLocator: @unchecked Sendable {
+final class LineLocator: @unchecked Sendable {
     let core: TRLineLocatorRef
 
     /// Creates a locator that finds the lines of a frame that are visible in a rectangle.
@@ -39,7 +41,7 @@ public final class LineLocator: @unchecked Sendable {
     ///               draws the frame.
     /// - Returns: A new line locator, or `nil` if it could not be created, as when the lines are
     ///            placed billions of units apart.
-    public init?(frame: ComposedFrame, renderer: Renderer) {
+    init?(frame: ComposedFrame, renderer: Renderer) {
         guard let core = TRLineLocatorCreate(frame.core, renderer.core) else {
             return nil
         }
@@ -52,7 +54,7 @@ public final class LineLocator: @unchecked Sendable {
     }
 
     /// The number of lines of the frame that this locator was made from.
-    public var lineCount: Int {
+    var lineCount: Int {
         return Int(TRLineLocatorGetLineCount(core))
     }
 
@@ -60,7 +62,7 @@ public final class LineLocator: @unchecked Sendable {
     ///
     /// - Parameter lineIndex: The index of the line.
     /// - Returns: The box of the line, which has integral edges.
-    public func box(ofLineAt lineIndex: Int) -> CGRect {
+    func box(ofLineAt lineIndex: Int) -> CGRect {
         precondition(lineIndex >= 0 && lineIndex < lineCount, "Line index is out of range")
 
         var box = TRRect()
@@ -82,7 +84,7 @@ public final class LineLocator: @unchecked Sendable {
     ///           infinite.
     ///   - body: The closure to call for each line. It gets the index of the line, and can set the
     ///           stop flag to end the enumeration.
-    public func enumerateLines(in rect: CGRect, _ body: (Int, inout Bool) -> Void) {
+    func enumerateLines(in rect: CGRect, _ body: (Int, inout Bool) -> Void) {
         precondition(!rect.isNull && rect.width >= 0.0 && rect.height >= 0.0, "Rect is not valid")
 
         withoutActuallyEscaping(body) { (body) in
@@ -114,7 +116,7 @@ public final class LineLocator: @unchecked Sendable {
     ///   - rect: The rectangle in the coordinates of the frame.
     ///   - indexes: The array that receives the indexes of the lines, each of them once. Its
     ///              previous contents are removed, but its capacity is kept.
-    public func findLines(in rect: CGRect, into indexes: inout [Int]) {
+    func findLines(in rect: CGRect, into indexes: inout [Int]) {
         indexes.removeAll(keepingCapacity: true)
 
         // The array is only touched through the pointer while the enumeration runs.
@@ -135,7 +137,7 @@ public final class LineLocator: @unchecked Sendable {
     ///
     /// - Parameter y: The vertical position in the coordinates of the frame.
     /// - Returns: The index of the line, or `nil` if no box reaches below the position.
-    public func indexOfFirstLine(below y: CGFloat) -> Int? {
+    func indexOfFirstLine(below y: CGFloat) -> Int? {
         let lineIndex = TRLineLocatorGetFirstLineIndexBelow(core, TRFloat(y))
 
         // The macro `TRInvalidIndex` is a cast, which Swift does not import.
