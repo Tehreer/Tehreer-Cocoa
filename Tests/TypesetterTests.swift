@@ -65,6 +65,39 @@ final class TypesetterTests: XCTestCase {
         XCTAssertEqual(run.indexOfCodeUnit(at: 1200.0), 1)
     }
 
+    func testRunIsAValueThatOutlivesTheLine() throws {
+        var run: GlyphRun?
+
+        do {
+            let line = makeTypesetter("abc").makeSimpleLine(codeUnitRange: 0 ..< 3)
+            run = line.runs[0]
+        }
+
+        // The run keeps its glyphs, and what it needs to find its typeface, after the line and the
+        // typesetter that made it are gone.
+        let copy = try XCTUnwrap(run)
+        run = nil
+
+        XCTAssertTrue(copy.typeface === typeface)
+        XCTAssertEqual(Array(copy.glyphIDs), [1, 2, 3])
+        XCTAssertEqual(copy.codeUnitRange, 0 ..< 3)
+        XCTAssertEqual(copy.distance(forCodeUnitAt: 2), 2263.0)
+
+        let failures = RunCounter()
+
+        DispatchQueue.concurrentPerform(iterations: 400) { _ in
+            let local = copy
+
+            failures.record(
+                Array(local.glyphIDs) == [1, 2, 3]
+                    && local.indexOfCodeUnit(at: 1200.0) == 1
+                    && local.glyphAdvances.reduce(0, +) == 3335.0
+            )
+        }
+
+        XCTAssertEqual(failures.value, 0)
+    }
+
     func testRunGlyphCollectionsFeedRenderer() {
         let typesetter = makeTypesetter("abc")
         let run = typesetter.makeSimpleLine(codeUnitRange: 0 ..< 3).runs[0]
@@ -346,5 +379,24 @@ final class TypesetterTests: XCTestCase {
 
     func testDrawsSplitClusterInRightToLeftRun() throws {
         try drawSplitCluster("\u{05D0}\u{0301}\u{05D1}", splitAt: 1, length: 3)
+    }
+}
+
+/// Counts the results that went wrong, from any thread.
+private final class RunCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+
+    var value: Int {
+        lock.lock()
+        defer { lock.unlock() }
+
+        return count
+    }
+
+    func record(_ isRight: Bool) {
+        lock.lock()
+        count += isRight ? 0 : 1
+        lock.unlock()
     }
 }
