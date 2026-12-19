@@ -18,13 +18,14 @@ internal import SheenBidi
 
 import Foundation
 
-/// A `BidiParagraph` object represents a single paragraph of text processed with rules X1-I2 of
-/// Unicode Bidirectional Algorithm. It contains the resolved embedding levels of all the characters
-/// of a paragraph and provides the facility to query them or iterate over their runs.
-public final class BidiParagraph {
+/// What a `BidiParagraph` and its copies share: the paragraph of SheenBidi, which never changes, and
+/// the buffer of the string that it was resolved from.
+// Unchecked because the paragraph of SheenBidi is immutable, and the buffer is set once.
+final class BidiParagraphStorage: @unchecked Sendable {
     let buffer: BidiBuffer
     let paragraph: SBParagraphRef
 
+    /// Takes over the reference of the paragraph of SheenBidi.
     init(buffer: BidiBuffer, paragraph: SBParagraphRef) {
         self.buffer = buffer
         self.paragraph = paragraph
@@ -32,6 +33,27 @@ public final class BidiParagraph {
 
     deinit {
         SBParagraphRelease(paragraph)
+    }
+}
+
+/// A `BidiParagraph` represents a single paragraph of text processed with rules X1-I2 of Unicode
+/// Bidirectional Algorithm. It contains the resolved embedding levels of all the characters of a
+/// paragraph and provides the facility to query them or iterate over their runs.
+///
+/// A paragraph is an immutable value. Copying it is cheap, as the copies share the levels.
+public struct BidiParagraph: Sendable {
+    private let storage: BidiParagraphStorage
+
+    init(buffer: BidiBuffer, paragraph: SBParagraphRef) {
+        self.storage = BidiParagraphStorage(buffer: buffer, paragraph: paragraph)
+    }
+
+    var buffer: BidiBuffer {
+        return storage.buffer
+    }
+
+    var paragraph: SBParagraphRef {
+        return storage.paragraph
     }
 
     /// The UTF-16 range of this paragraph in source string.

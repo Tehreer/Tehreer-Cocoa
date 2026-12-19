@@ -16,7 +16,8 @@
 
 import Foundation
 
-final class BidiBuffer {
+// Unchecked because the buffer is set once in the initializer and never written again.
+final class BidiBuffer: @unchecked Sendable {
     private var source: CFString!
     private var buffer: UnsafeMutablePointer<UniChar>!
 
