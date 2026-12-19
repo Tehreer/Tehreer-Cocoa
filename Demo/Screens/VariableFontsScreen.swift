@@ -38,11 +38,11 @@ struct VariableFontsScreen: View {
     }
 
     private var axes: [VariationAxis] {
-        return baseTypeface.map { Array($0.variationAxes) } ?? []
+        return baseTypeface?.variationAxes ?? []
     }
 
     private var palettes: [ColorPalette] {
-        return baseTypeface.map { Array($0.predefinedPalettes) } ?? []
+        return baseTypeface?.predefinedPalettes ?? []
     }
 
     /// The typeface of the chosen instance with the coordinates of the sliders and the colors of
@@ -56,7 +56,7 @@ struct VariableFontsScreen: View {
 
         let palettes = self.palettes
         if paletteIndex < palettes.count {
-            typeface = typeface?.colorInstance(forColors: Array(palettes[paletteIndex].colors))
+            typeface = typeface?.colorInstance(forColors: palettes[paletteIndex].colors)
         }
 
         return typeface
@@ -142,7 +142,7 @@ struct VariableFontsScreen: View {
     /// Takes the coordinates and the palette of the chosen instance as the start of the sliders.
     private func reset() {
         paletteIndex = 0
-        coordinates = baseTypeface.map { Array($0.variationCoordinates).map { Double($0) } } ?? []
+        coordinates = baseTypeface?.variationCoordinates?.map { Double($0) } ?? []
     }
 
     private func coordinateBinding(at index: Int) -> Binding<Double> {

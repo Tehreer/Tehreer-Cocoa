@@ -19,33 +19,23 @@ internal import Tehreer
 import CoreGraphics
 import Foundation
 
-/// Represents font named style. It reads what it tells from Core when it is asked for.
-public struct NamedStyle: @unchecked Sendable {
-    // The typeface owns the memory that the style of Core points to.
-    private let owner: Typeface
-    private let style: TRNamedStyle
-
-    init(owner: Typeface, style: TRNamedStyle) {
-        self.owner = owner
-        self.style = style
-    }
-
+/// Represents font named style. It is a plain value that does not depend on the typeface that it
+/// was read from.
+public struct NamedStyle: Hashable, Sendable {
     /// The style name.
-    public var styleName: String {
-        return String(style.subfamilyName)
-    }
+    public let styleName: String
 
-    /// The coordinates.
-    public var coordinates: PrimitiveCollection<CGFloat> {
-        return PrimitiveCollection(
-            CoreCollection(
-                owner: owner, pointer: style.coordinatesPtr, count: Int(style.coordinateCount)
-            ) { CGFloat($0) }
-        )
-    }
+    /// The coordinates, in the order of the variation axes.
+    public let coordinates: [CGFloat]
 
     /// The post script name.
-    public var postScriptName: String? {
-        return style.postScriptName.map { String($0) }
+    public let postScriptName: String?
+
+    init(style: TRNamedStyle) {
+        self.styleName = String(style.subfamilyName)
+        self.coordinates = (0 ..< Int(style.coordinateCount)).map {
+            CGFloat(style.coordinatesPtr![$0])
+        }
+        self.postScriptName = style.postScriptName.map { String($0) }
     }
 }

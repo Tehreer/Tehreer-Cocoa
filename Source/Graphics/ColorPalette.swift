@@ -19,10 +19,11 @@ internal import Tehreer
 import Foundation
 import UIKit
 
-/// Represents a color palette of a font. It reads what it tells from Core when it is asked for.
-public struct ColorPalette: @unchecked Sendable {
+/// Represents a color palette of a font. It is a plain value that does not depend on the typeface
+/// that it was read from.
+public struct ColorPalette: Hashable, Sendable {
     /// Flags for color palette.
-    public struct Flags: OptionSet, Sendable {
+    public struct Flags: OptionSet, Hashable, Sendable {
         public static let usableWithLightBackground = Flags(rawValue: 0x0001)
         public static let usableWithDarkBackground = Flags(rawValue: 0x0002)
 
@@ -37,31 +38,20 @@ public struct ColorPalette: @unchecked Sendable {
         }
     }
 
-    // The typeface owns the memory that the palette of Core points to.
-    private let owner: Typeface
-    private let palette: TRPredefinedPalette
-
-    init(owner: Typeface, palette: TRPredefinedPalette) {
-        self.owner = owner
-        self.palette = palette
-    }
-
     /// The display name.
-    public var name: String {
-        return String(palette.name)
-    }
+    public let name: String
 
     /// The property flags.
-    public var flags: Flags {
-        return Flags(rawValue: Int(palette.flags))
-    }
+    public let flags: Flags
 
-    /// The colors array.
-    public var colors: PrimitiveCollection<UIColor> {
-        return PrimitiveCollection(
-            CoreCollection(
-                owner: owner, pointer: palette.colorsPtr, count: Int(palette.colorCount)
-            ) { UIColor(coreValue: $0) }
-        )
+    /// The colors array, one for each palette entry.
+    public let colors: [UIColor]
+
+    init(palette: TRPredefinedPalette) {
+        self.name = String(palette.name)
+        self.flags = Flags(rawValue: Int(palette.flags))
+        self.colors = (0 ..< Int(palette.colorCount)).map {
+            UIColor(coreValue: palette.colorsPtr![$0])
+        }
     }
 }

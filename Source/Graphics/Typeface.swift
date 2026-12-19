@@ -35,6 +35,11 @@ public typealias TypeFamilyID = Int
 ///
 /// Everything a typeface tells is read from Core when it is asked for, or the first time it is, in
 /// a thread safe manner. The typeface of Core is immutable and safe to use from any thread.
+///
+/// The variation and color instances of a typeface tell the same axes, named styles, palettes and
+/// bitmap strikes as it does, as those belong to the font. They are read once and shared by all of
+/// the instances. What a font does not have, such as the axes of a font that is not variable, is
+/// `nil`, not an empty array.
 // Unchecked because everything is set once in the initializers.
 public final class Typeface: @unchecked Sendable {
     /// The typeface of Core that answers everything about the font.
@@ -48,14 +53,45 @@ public final class Typeface: @unchecked Sendable {
 
     private let names = Lazy<Names>()
 
+    /// The properties that belong to the font, so a typeface and all of its variation and color
+    /// instances share them. Each one is read from the typeface that is asked first, which tells
+    /// the same as the others, and then kept.
+    private final class SharedProperties: Sendable {
+        let variationAxes = Lazy<[VariationAxis]?>()
+        let namedStyles = Lazy<[NamedStyle]?>()
+        let paletteEntryNames = Lazy<[String]?>()
+        let predefinedPalettes = Lazy<[ColorPalette]?>()
+        let bitmapStrikes = Lazy<[BitmapStrike]>()
+    }
+
+    private let shared: SharedProperties
+
+    // What differs between the instances. An instance keeps the values that it was created with, as
+    // they were given, and a typeface of a font file reads its own from Core. The one that an
+    // instance does not change is the one of the typeface that it is derived from.
+    private let instanceCoordinates: Lazy<[CGFloat]?>
+    private let instanceColors: Lazy<[UIColor]?>
+
     /// Creates a typeface that retains the typeface of Core, so it can outlive its font file.
     init(retaining core: TRTypefaceRef) {
         self.core = TRTypefaceRetain(core)!
+        self.shared = SharedProperties()
+        self.instanceCoordinates = Lazy()
+        self.instanceColors = Lazy()
     }
 
-    /// Creates a typeface that takes over the reference of the typeface of Core.
-    private init(owning core: TRTypefaceRef) {
+    /// Creates a typeface that takes over the reference of the typeface of Core, and shares the
+    /// properties of the typeface that it is derived from.
+    private init(
+        owning core: TRTypefaceRef,
+        sharing shared: SharedProperties,
+        coordinates: Lazy<[CGFloat]?>,
+        colors: Lazy<[UIColor]?>
+    ) {
         self.core = core
+        self.shared = shared
+        self.instanceCoordinates = coordinates
+        self.instanceColors = colors
     }
 
     deinit {
@@ -69,31 +105,40 @@ public final class Typeface: @unchecked Sendable {
         return TRTypefaceIsVariable(core) != 0
     }
 
-    /// The variation axes of this typeface, which is empty if it is not variable.
-    public var variationAxes: PrimitiveCollection<VariationAxis> {
-        return PrimitiveCollection(CoreCollection(
-            owner: self,
-            pointer: TRTypefaceGetVariationAxesPtr(core),
-            count: Int(TRTypefaceGetVariationAxisCount(core))
-        ) {
-            VariationAxis(owner: self, axis: $0)
-        })
+    /// The variation axes of this typeface, or `nil` if it is not variable.
+    public var variationAxes: [VariationAxis]? {
+        return shared.variationAxes.get {
+            let pointer = TRTypefaceGetVariationAxesPtr(core)
+            let count = Int(TRTypefaceGetVariationAxisCount(core))
+
+            guard count > 0 else {
+                return nil
+            }
+
+            return (0 ..< count).map { VariationAxis(axis: pointer![$0]) }
+        }
     }
 
-    /// The named styles of this typeface, which is empty if it has none.
-    public var namedStyles: PrimitiveCollection<NamedStyle> {
-        return PrimitiveCollection(CoreCollection(
-            owner: self,
-            pointer: TRTypefaceGetNamedStylesPtr(core),
-            count: Int(TRTypefaceGetNamedStyleCount(core))
-        ) {
-            NamedStyle(owner: self, style: $0)
-        })
+    /// The named styles of this typeface, or `nil` if it is not variable or has none.
+    public var namedStyles: [NamedStyle]? {
+        return shared.namedStyles.get {
+            let pointer = TRTypefaceGetNamedStylesPtr(core)
+            let count = Int(TRTypefaceGetNamedStyleCount(core))
+
+            guard TRTypefaceGetVariationAxisCount(core) > 0 && count > 0 else {
+                return nil
+            }
+
+            return (0 ..< count).map { NamedStyle(style: pointer![$0]) }
+        }
     }
 
     /// Returns a variation instance of this typeface with the specified design coordinates.
     ///
-    /// - Parameter coordinates: The variation design coordinates.
+    /// Core limits each coordinate to the range of its axis. The instance still tells the
+    /// coordinates as they are given here, so they can be compared with what was passed.
+    ///
+    /// - Parameter coordinates: The variation design coordinates, one for each variation axis.
     /// - Returns: A variation instance of this typeface with the specified design coordinates, or
     ///            `nil` if this typeface is not variable.
     public func variationInstance(forCoordinates coordinates: [CGFloat]) -> Typeface? {
@@ -101,77 +146,114 @@ public final class Typeface: @unchecked Sendable {
             return nil
         }
 
+        precondition(
+            coordinates.count == Int(TRTypefaceGetVariationAxisCount(core)),
+            "The number of coordinates does not match the number of variation axes"
+        )
+
         let floats = coordinates.map { TRFloat($0) }
         guard let derivedCore = TRTypefaceCreateWithVariation(core, floats, TRUInteger(floats.count)) else {
             return nil
         }
 
-        return Typeface(owning: derivedCore)
+        return Typeface(
+            owning: derivedCore,
+            sharing: shared,
+            coordinates: Lazy<[CGFloat]?>(value: coordinates),
+            colors: instanceColors
+        )
     }
 
-    /// The design variation coordinates of this typeface.
-    public var variationCoordinates: PrimitiveCollection<CGFloat> {
-        return PrimitiveCollection(CoreCollection(
-            owner: self,
-            pointer: TRTypefaceGetVariationCoordinatesPtr(core),
-            count: Int(TRTypefaceGetVariationAxisCount(core))
-        ) {
-            CGFloat($0)
-        })
+    /// The design variation coordinates of this typeface, or `nil` if it is not variable. A
+    /// variation instance tells the ones that it was created with, as they were given.
+    public var variationCoordinates: [CGFloat]? {
+        return instanceCoordinates.get {
+            let pointer = TRTypefaceGetVariationCoordinatesPtr(core)
+            let count = Int(TRTypefaceGetVariationAxisCount(core))
+
+            guard count > 0 else {
+                return nil
+            }
+
+            return (0 ..< count).map { CGFloat(pointer![$0]) }
+        }
     }
 
     // MARK: Colors
 
-    /// The names of the palette entries of this typeface, which is empty if it has no color
-    /// palettes.
-    public var paletteEntryNames: PrimitiveCollection<String> {
-        return PrimitiveCollection(CoreCollection(
-            owner: self,
-            pointer: TRTypefaceGetPaletteEntriesPtr(core),
-            count: Int(TRTypefaceGetPaletteEntryCount(core))
-        ) {
-            String($0.name)
-        })
+    /// The names of the palette entries of this typeface, or `nil` if it has no color palettes.
+    public var paletteEntryNames: [String]? {
+        return shared.paletteEntryNames.get {
+            let pointer = TRTypefaceGetPaletteEntriesPtr(core)
+            let count = Int(TRTypefaceGetPaletteEntryCount(core))
+
+            guard count > 0 else {
+                return nil
+            }
+
+            return (0 ..< count).map { String(pointer![$0].name) }
+        }
     }
 
-    /// The predefined color palettes of this typeface.
-    public var predefinedPalettes: PrimitiveCollection<ColorPalette> {
-        return PrimitiveCollection(CoreCollection(
-            owner: self,
-            pointer: TRTypefaceGetPredefinedPalettesPtr(core),
-            count: Int(TRTypefaceGetPredefinedPaletteCount(core))
-        ) {
-            ColorPalette(owner: self, palette: $0)
-        })
+    /// The predefined color palettes of this typeface, or `nil` if it has no color palettes.
+    public var predefinedPalettes: [ColorPalette]? {
+        return shared.predefinedPalettes.get {
+            let pointer = TRTypefaceGetPredefinedPalettesPtr(core)
+            let count = Int(TRTypefaceGetPredefinedPaletteCount(core))
+
+            guard TRTypefaceGetPaletteEntryCount(core) > 0 && count > 0 else {
+                return nil
+            }
+
+            return (0 ..< count).map { ColorPalette(palette: pointer![$0]) }
+        }
     }
 
-    /// The colors associated with this typeface if it supports OpenType color palettes.
-    public var associatedColors: PrimitiveCollection<UIColor> {
-        return PrimitiveCollection(CoreCollection(
-            owner: self,
-            pointer: TRTypefaceGetAssociatedColorsPtr(core),
-            count: Int(TRTypefaceGetPaletteEntryCount(core))
-        ) {
-            UIColor(coreValue: $0)
-        })
+    /// The colors associated with this typeface, or `nil` if it has no color palettes. A color
+    /// instance tells the ones that it was created with, as they were given.
+    public var associatedColors: [UIColor]? {
+        return instanceColors.get {
+            let pointer = TRTypefaceGetAssociatedColorsPtr(core)
+            let count = Int(TRTypefaceGetPaletteEntryCount(core))
+
+            guard count > 0 else {
+                return nil
+            }
+
+            return (0 ..< count).map { UIColor(coreValue: pointer![$0]) }
+        }
     }
 
     /// Returns a color instance of this typeface with the specified colors array.
     ///
-    /// - Parameter colors: The colors array.
+    /// The instance tells the colors as they are given here, so they can be compared with what was
+    /// passed.
+    ///
+    /// - Parameter colors: The colors array, one for each palette entry.
     /// - Returns: A color instance of this typeface with the specified colors array, or `nil` if
     ///            this typeface has no color palettes.
     public func colorInstance(forColors colors: [UIColor]) -> Typeface? {
-        guard TRTypefaceGetPaletteEntryCount(core) > 0 else {
+        let entryCount = Int(TRTypefaceGetPaletteEntryCount(core))
+        guard entryCount > 0 else {
             return nil
         }
+
+        precondition(
+            colors.count == entryCount,
+            "The number of colors does not match the number of palette entries"
+        )
 
         let values = colors.map { $0.coreValue }
         guard let derivedCore = TRTypefaceCreateWithColors(core, values, TRUInteger(values.count)) else {
             return nil
         }
 
-        return Typeface(owning: derivedCore)
+        return Typeface(
+            owning: derivedCore,
+            sharing: shared,
+            coordinates: instanceCoordinates,
+            colors: Lazy<[UIColor]?>(value: colors)
+        )
     }
 
     // MARK: Description
@@ -281,14 +363,18 @@ public final class Typeface: @unchecked Sendable {
 
     /// The sizes at which this typeface has the images of its glyphs, which is empty for a typeface
     /// that has none.
-    public var bitmapStrikes: PrimitiveCollection<BitmapStrike> {
-        return PrimitiveCollection(CoreCollection(
-            owner: self,
-            pointer: TRTypefaceGetBitmapStrikesPtr(core),
-            count: Int(TRTypefaceGetBitmapStrikeCount(core))
-        ) {
-            BitmapStrike(pixelWidth: CGFloat($0.pixelWidth), pixelHeight: CGFloat($0.pixelHeight))
-        })
+    public var bitmapStrikes: [BitmapStrike] {
+        return shared.bitmapStrikes.get {
+            let pointer = TRTypefaceGetBitmapStrikesPtr(core)
+            let count = Int(TRTypefaceGetBitmapStrikeCount(core))
+
+            return (0 ..< count).map {
+                BitmapStrike(
+                    pixelWidth: CGFloat(pointer![$0].pixelWidth),
+                    pixelHeight: CGFloat(pointer![$0].pixelHeight)
+                )
+            }
+        }
     }
 
     // MARK: Tables

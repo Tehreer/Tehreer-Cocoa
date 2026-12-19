@@ -24,6 +24,11 @@ final class Lazy<Value>: @unchecked Sendable {
 
     init() { }
 
+    /// Creates a value that is known already.
+    init(value: Value) {
+        stored = value
+    }
+
     /// Returns the value, making it with the closure if it was not made yet.
     func get(_ make: () -> Value) -> Value {
         return mutex.synchronized {

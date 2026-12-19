@@ -46,7 +46,6 @@ Source/
   Layout/      Typesetter (struct over a storage class), BoundaryType, FrameResolver, ComposedFrame/Line, GlyphRun, TextReplacement, ...
   SFNT/        ShapingEngine, ShapingResult, SFNTTag, Tables/ (Head, Hhea, Maxp, OS2, Post, Name)
   Unicode/     SheenBidi wrappers (Bidi*, Script, CodePoint, BidiClass, GeneralCategory)
-  Collections/ IntrinsicCollection, CoreCollection, PrimitiveCollection (lazy views over Core memory)
   Utilities/   Mutex, Locked, Lazy, CoreBacked
   Views/ SwiftUI/   UI only
 Tests/         XCTest, uses the fixture fonts of Core (TestFonts.path → Libraries/TehreerCore/Tests/Fonts)

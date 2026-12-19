@@ -19,10 +19,11 @@ internal import Tehreer
 import CoreGraphics
 import Foundation
 
-/// Represents font variation axis. It reads what it tells from Core when it is asked for.
-public struct VariationAxis: @unchecked Sendable {
+/// Represents font variation axis. It is a plain value that does not depend on the typeface that
+/// it was read from.
+public struct VariationAxis: Hashable, Sendable {
     /// Flags for variation axis.
-    public struct Flags: OptionSet, Sendable {
+    public struct Flags: OptionSet, Hashable, Sendable {
         /// The axis should not be exposed directly in user interfaces.
         public static let hiddenAxis = Flags(rawValue: 0x0001)
 
@@ -37,42 +38,30 @@ public struct VariationAxis: @unchecked Sendable {
         }
     }
 
-    // The typeface owns the memory that the axis of Core points to.
-    private let owner: Typeface
-    private let axis: TRVariationAxis
-
-    init(owner: Typeface, axis: TRVariationAxis) {
-        self.owner = owner
-        self.axis = axis
-    }
-
     /// The tag identifying the design variation.
-    public var tag: SFNTTag {
-        return SFNTTag(rawValue: axis.tag)!
-    }
+    public let tag: SFNTTag
 
     /// The display name.
-    public var name: String {
-        return String(axis.name)
-    }
+    public let name: String
 
     /// The axis qualifiers.
-    public var flags: Flags {
-        return Flags(rawValue: Int(axis.flags))
-    }
+    public let flags: Flags
 
     /// The default coordinate value.
-    public var defaultValue: CGFloat {
-        return CGFloat(axis.defaultValue)
-    }
+    public let defaultValue: CGFloat
 
     /// The minimum coordinate value.
-    public var minValue: CGFloat {
-        return CGFloat(axis.minValue)
-    }
+    public let minValue: CGFloat
 
     /// The maximum coordinate value.
-    public var maxValue: CGFloat {
-        return CGFloat(axis.maxValue)
+    public let maxValue: CGFloat
+
+    init(axis: TRVariationAxis) {
+        self.tag = SFNTTag(rawValue: axis.tag)!
+        self.name = String(axis.name)
+        self.flags = Flags(rawValue: Int(axis.flags))
+        self.defaultValue = CGFloat(axis.defaultValue)
+        self.minValue = CGFloat(axis.minValue)
+        self.maxValue = CGFloat(axis.maxValue)
     }
 }
