@@ -149,11 +149,70 @@ final class ShapingEngineTests: XCTestCase {
         XCTAssertEqual(Array(result.glyphIDs), [1, 2, 3])
     }
 
+    func testResultIsAValue() throws {
+        let engine = try makeEngine()
+        let result = engine.shape(string: "abc", codeUnitRange: 0 ..< 3)
+
+        // A copy shares the glyphs of Core, and outlives the result that it was copied from.
+        var copy: ShapingResult? = result
+        XCTAssertEqual(copy, result)
+
+        let glyphs = copy!.glyphIDs
+        copy = nil
+        XCTAssertEqual(Array(glyphs), [1, 2, 3])
+
+        // A result that was shaped again is equal to the first one, by what it holds.
+        XCTAssertEqual(engine.shape(string: "abc", codeUnitRange: 0 ..< 3), result)
+        XCTAssertEqual(engine.shape(string: "xabc", codeUnitRange: 1 ..< 4).glyphIDs.count, 3)
+        XCTAssertNotEqual(engine.shape(string: "xabc", codeUnitRange: 1 ..< 4), result)
+        XCTAssertNotEqual(engine.shape(string: "abd", codeUnitRange: 0 ..< 3), result)
+        XCTAssertNotEqual(engine.shape(string: "ab", codeUnitRange: 0 ..< 2), result)
+
+        engine.writingDirection = .rightToLeft
+        XCTAssertNotEqual(engine.shape(string: "abc", codeUnitRange: 0 ..< 3), result)
+    }
+
+    func testResultIsUsedFromManyThreads() throws {
+        let engine = try makeEngine()
+        let result = engine.shape(string: "abc", codeUnitRange: 0 ..< 3)
+        let wrong = Counter()
+
+        DispatchQueue.concurrentPerform(iterations: 400) { _ in
+            let copy = result
+            wrong.record(
+                Array(copy.glyphIDs) == [1, 2, 3]
+                    && copy.glyphAdvances.reduce(0, +) == 3335.0
+                    && copy.makeCaretEdges(caretStops: nil).count == 4
+            )
+        }
+
+        XCTAssertEqual(wrong.value, 0)
+    }
+
     func testFeatures() throws {
         let engine = try makeEngine()
         engine.openTypeFeatures = ["kern": 0, "liga": 1]
 
         let result = engine.shape(string: "abc", codeUnitRange: 0 ..< 3)
         XCTAssertEqual(Array(result.glyphIDs), [1, 2, 3])
+    }
+}
+
+/// Counts the results that went wrong, from any thread.
+private final class Counter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+
+    var value: Int {
+        lock.lock()
+        defer { lock.unlock() }
+
+        return count
+    }
+
+    func record(_ isRight: Bool) {
+        lock.lock()
+        count += isRight ? 0 : 1
+        lock.unlock()
     }
 }
