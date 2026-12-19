@@ -65,6 +65,37 @@ final class TypesetterTests: XCTestCase {
         XCTAssertEqual(run.indexOfCodeUnit(at: 1200.0), 1)
     }
 
+    func testLineIsAValueThatOutlivesTheTypesetter() throws {
+        var line: ComposedLine?
+
+        do {
+            line = makeTypesetter("abc").makeSimpleLine(codeUnitRange: 0 ..< 3)
+        }
+
+        // The line keeps what it needs to find its typeface after the typesetter is gone, and the
+        // copies of it make and share the runs, even when they are first asked on many threads.
+        let copy = try XCTUnwrap(line)
+        line = nil
+
+        XCTAssertEqual(copy.codeUnitRange, 0 ..< 3)
+        XCTAssertEqual(copy.width, 3335.0)
+
+        let failures = RunCounter()
+
+        DispatchQueue.concurrentPerform(iterations: 400) { _ in
+            let local = copy
+            let runs = local.runs
+
+            failures.record(
+                runs.count == 1
+                    && Array(runs[0].glyphIDs) == [1, 2, 3]
+                    && local.distance(forCodeUnitAt: 2) == 2263.0
+            )
+        }
+
+        XCTAssertEqual(failures.value, 0)
+    }
+
     func testRunIsAValueThatOutlivesTheLine() throws {
         var run: GlyphRun?
 

@@ -20,13 +20,18 @@ internal import Tehreer
 import CoreGraphics
 import Foundation
 
-/// Represents a line of text consisting of an array of `GlyphRun` objects in visual order.
-// Unchecked because the line of Core is immutable, and the rest is set once in the initializer.
-public final class ComposedLine: @unchecked Sendable {
+/// What a `ComposedLine` and its copies share: the line of Core, which never changes, what the line
+/// needs to find the objects of the text that made it, and the glyph runs that are made for it the
+/// first time they are asked for.
+// Unchecked because the line of Core is immutable, the rest is set once in the initializer, and the
+// run cache is locked.
+final class ComposedLineStorage: @unchecked Sendable {
     let core: TRComposedLineRef
-    private let string: String
-    private let objects: CoreTextObjects
+    let string: String
+    let objects: CoreTextObjects
+    let runCache = Lazy<[GlyphRun]>()
 
+    /// Takes over the reference of the line of Core.
     init(core: TRComposedLineRef, string: String, objects: CoreTextObjects) {
         self.core = core
         self.string = string
@@ -35,6 +40,29 @@ public final class ComposedLine: @unchecked Sendable {
 
     deinit {
         TRComposedLineRelease(core)
+    }
+}
+
+/// Represents a line of text consisting of an array of `GlyphRun` values in visual order.
+///
+/// A composed line is an immutable value. Copying it is cheap, as the copies share the line.
+public struct ComposedLine: Sendable {
+    private let storage: ComposedLineStorage
+
+    init(core: TRComposedLineRef, string: String, objects: CoreTextObjects) {
+        self.storage = ComposedLineStorage(core: core, string: string, objects: objects)
+    }
+
+    var core: TRComposedLineRef {
+        return storage.core
+    }
+
+    private var string: String {
+        return storage.string
+    }
+
+    private var objects: CoreTextObjects {
+        return storage.objects
     }
 
     /// The UTF-16 range of this line in source string.
@@ -103,11 +131,10 @@ public final class ComposedLine: @unchecked Sendable {
         return CGFloat(TRComposedLineGetTrailingWhitespaceExtent(core))
     }
 
-    private let runCache = Lazy<[GlyphRun]>()
-
-    /// The glyph runs of this line in visual order. They are made the first time they are asked for.
+    /// The glyph runs of this line in visual order. They are made the first time they are asked for,
+    /// by whichever copy of the line is asked first, and shared by all of them.
     public var runs: Runs {
-        return Runs(runCache.get {
+        return Runs(storage.runCache.get {
             (0 ..< TRComposedLineGetGlyphRunCount(core)).map {
                 GlyphRun(
                     core: TRComposedLineGetGlyphRun(core, $0)!,
