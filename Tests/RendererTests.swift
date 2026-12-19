@@ -113,6 +113,36 @@ final class RendererTests: XCTestCase {
         XCTAssertNil(Renderer().strokeImage(forGlyph: 1))
     }
 
+    func testGlyphImageIsAValueThatOutlivesTheRenderer() throws {
+        var image: GlyphImage?
+
+        do {
+            image = try makeRenderer().glyphImage(forGlyph: 1)
+        }
+
+        // The image keeps its pixels after the renderer that made it is gone, and the copies of it
+        // share the layer that is made the first time that one of them is asked.
+        let copy = try XCTUnwrap(image)
+        image = nil
+
+        let first = copy
+        let layer = try XCTUnwrap(copy.layer)
+        XCTAssertTrue(first.layer === layer)
+        XCTAssertEqual(layer.size, CGSize(width: copy.width, height: copy.height))
+
+        // Many threads ask for the layer of a new image at once, and all of them get the same one.
+        let fresh = try XCTUnwrap(makeRenderer().glyphImage(forGlyph: 2))
+        let layers = ImageLayers()
+
+        DispatchQueue.concurrentPerform(iterations: 400) { _ in
+            let local = fresh
+            layers.add(local.layer)
+        }
+
+        XCTAssertEqual(layers.count, 400)
+        XCTAssertTrue(layers.allAreSame)
+    }
+
     func testRunPath() throws {
         let renderer = try makeRenderer()
         let ids: [GlyphID] = [1, 2]
@@ -346,5 +376,35 @@ final class RendererTests: XCTestCase {
         XCTAssertEqual(renderer.shadowDy, -1.0)
         XCTAssertEqual(renderer.shadowColor.coreValue, 0xFFFF0000)
         XCTAssertEqual(renderer.foregroundColor.coreValue, 0xFF0000FF)
+    }
+}
+
+/// Collects the layers that the threads got, to tell whether they are the same one.
+private final class ImageLayers: @unchecked Sendable {
+    private let lock = NSLock()
+    private var layers: [CGLayer?] = []
+
+    var count: Int {
+        lock.lock()
+        defer { lock.unlock() }
+
+        return layers.count
+    }
+
+    var allAreSame: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+
+        guard let first = layers.first, first != nil else {
+            return false
+        }
+
+        return layers.allSatisfy { $0 === first }
+    }
+
+    func add(_ layer: CGLayer?) {
+        lock.lock()
+        layers.append(layer)
+        lock.unlock()
     }
 }
