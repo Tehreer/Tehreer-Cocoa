@@ -223,6 +223,24 @@ public struct GlyphRun: Sendable {
         return TRGlyphRunGetDecorationColor(core, &color) != 0 ? UIColor(coreValue: color) : nil
     }
 
+    /// The address that this run links to, or `nil` if it is not a link.
+    public var link: URL? {
+        guard let attributes = TRGlyphRunGetAttributes(core) else {
+            return nil
+        }
+
+        for index in 0 ..< TRAttributeListGetCount(attributes) {
+            let attribute = TRAttributeListGetItem(attributes, index)!.pointee
+
+            if Int(attribute.type) == TRCustomAttributeInfo.linkType {
+                return Unmanaged<NSURL>.fromOpaque(attribute.value.custom!).takeUnretainedValue()
+                    as URL
+            }
+        }
+
+        return nil
+    }
+
     private var glyphCount: Int {
         return Int(TRGlyphRunGetGlyphCount(core))
     }

@@ -85,6 +85,13 @@ extension TRAttribute {
         return TRAttribute(type: Int(TRAttributeFontFeatures)) { $0.fontFeatures = features }
     }
 
+    /// The attribute of a link, which Core retains once it is set.
+    static func link(_ url: NSURL) -> TRAttribute {
+        return TRAttribute(type: TRCustomAttributeInfo.linkType) {
+            $0.custom = UnsafeRawPointer(Unmanaged.passUnretained(url).toOpaque())
+        }
+    }
+
     static func number(_ type: Int, _ amount: CGFloat, _ assign: (inout TRAttributeValue, TRFloat) -> Void) -> TRAttribute {
         return TRAttribute(type: type) { assign(&$0, TRFloat(amount)) }
     }
@@ -151,6 +158,9 @@ extension TRAttribute {
             }
 
             return (.fontFeatures(features.core), features)
+        case .link(let url):
+            let address = url as NSURL
+            return (.link(address), address)
         case .textAlignment(let alignment):
             return (.textAlignment(alignment), nil)
         case .firstLineHeadIndent(let amount):
@@ -229,6 +239,7 @@ extension Attribute.Name {
         case .decorationColor: return Int(TRAttributeDecorationColor)
         case .language: return Int(TRAttributeLanguage)
         case .fontFeatures: return Int(TRAttributeFontFeatures)
+        case .link: return TRCustomAttributeInfo.linkType
         case .textAlignment: return Int(TRAttributeTextAlignment)
         case .firstLineHeadIndent: return Int(TRAttributeFirstLineHeadIndent)
         case .headIndent: return Int(TRAttributeHeadIndent)

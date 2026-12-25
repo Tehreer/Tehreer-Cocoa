@@ -272,6 +272,28 @@ final class TTextViewTests: TTextViewTestCase {
         XCTAssertNil(textView.container.interactionTarget(at: CGPoint(x: rect.midX, y: rect.maxY + 200.0)))
     }
 
+    func testALinkOfAGivenTypesetterIsFound() {
+        let url = URL(string: "https://example.com")!
+        var typesetter = Typesetter(
+            string: urduText(2),
+            defaultAttributes: [.typeface(TTextViewTestCase.typeface), .typeSize(16.0)]
+        )
+        typesetter.setAttribute(.link(url), in: 5 ..< 17)
+
+        textView.typesetter = typesetter
+        awaitFrame()
+
+        let rect = textView.selectionRects(forCodeUnitRange: 5 ..< 17).first!
+        let target = textView.container.interactionTarget(at: CGPoint(x: rect.midX, y: rect.midY))
+
+        guard case .link(let found, let foundRange)? = target else {
+            return XCTFail("There is no link at \(rect)")
+        }
+
+        XCTAssertEqual(found, url)
+        XCTAssertEqual(foundRange, 5 ..< 17)
+    }
+
     func testALinkIsFoundOnTheTrailingHalfOfItsLastCharacter() {
         let text = NSMutableAttributedString(string: urduText(2))
         text.addAttribute(.link, value: URL(string: "https://example.com")!, range: NSRange(location: 5, length: 12))

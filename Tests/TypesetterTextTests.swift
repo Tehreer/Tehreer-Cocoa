@@ -79,7 +79,8 @@ final class TypesetterTextTests: XCTestCase {
             .typeface(typeface), .typeSize(12.0), .scaleX(1.5), .scaleY(2.0), .baselineOffset(3.0),
             .obliqueness(0.25), .replacement(Box()), .foregroundColor(.red), .backgroundColor(.blue),
             .underline(true), .strikethrough(true), .decorationColor(.green),
-            .language(SFNTTag("URD ")), .fontFeatures([SFNTTag("liga"): 0]), .textAlignment(.trailing),
+            .language(SFNTTag("URD ")), .fontFeatures([SFNTTag("liga"): 0]),
+            .link(URL(string: "https://example.com")!), .textAlignment(.trailing),
             .firstLineHeadIndent(4.0), .headIndent(5.0), .tailIndent(-6.0), .firstIndentLineCount(2),
             .paragraphSpacingBefore(7.0), .paragraphSpacing(8.0), .lineHeightMultiple(1.25),
             .minimumLineHeight(9.0), .maximumLineHeight(90.0), .lineSpacing(10.0)
@@ -126,6 +127,7 @@ final class TypesetterTextTests: XCTestCase {
             .typeSize(24.0), .scaleX(1.5), .scaleY(2.0), .baselineOffset(3.0), .obliqueness(0.25),
             .foregroundColor(.red), .backgroundColor(.blue), .underline(true), .strikethrough(true),
             .decorationColor(.green), .language(SFNTTag("URD ")), .fontFeatures([SFNTTag("liga"): 0]),
+            .link(try XCTUnwrap(URL(string: "https://example.com/a-long-path"))),
             .textAlignment(.center), .firstLineHeadIndent(4.0), .headIndent(5.0), .tailIndent(-6.0),
             .firstIndentLineCount(2), .paragraphSpacingBefore(7.0), .paragraphSpacing(8.0),
             .lineHeightMultiple(1.25), .minimumLineHeight(90.0), .maximumLineHeight(9.0),
@@ -178,6 +180,28 @@ final class TypesetterTextTests: XCTestCase {
 
             return "\(line.codeUnitRange) \(line.origin) \(line.width) \(line.height) \(runs)"
         }
+    }
+
+    func testRunsAreSplitByALinkAndTellIt() throws {
+        let url = try XCTUnwrap(URL(string: "https://example.com/a-long-path"))
+        let other = try XCTUnwrap(URL(string: "https://example.com/another-path"))
+        let plain = Typesetter(string: "abcabc", defaultAttributes: [.typeface(typeface)])
+
+        func line(linking address: URL) -> ComposedLine {
+            var text = plain
+            text.setAttribute(.link(address), in: 3 ..< 6)
+            return text.makeSimpleLine(codeUnitRange: 0 ..< 6)
+        }
+
+        let runs = line(linking: url).runs
+
+        XCTAssertEqual(runs.map { $0.codeUnitRange }, [0 ..< 3, 3 ..< 6])
+        XCTAssertEqual(runs.map { $0.link }, [nil, url])
+        XCTAssertEqual(line(linking: other).runs.map { $0.link }, [nil, other])
+
+        let defaulted = Typesetter(string: "abc", defaultAttributes: [.typeface(typeface), .link(url)])
+
+        XCTAssertEqual(defaulted.makeSimpleLine(codeUnitRange: 0 ..< 3).runs.first?.link, url)
     }
 
     func testADefaultColorPaintsTheRuns() {
@@ -352,14 +376,85 @@ final class TypesetterTextTests: XCTestCase {
 
     func testKeysThatStandForNoAttributeAreNotKept() throws {
         let defaults: [Attribute] = [.typeface(typeface), .typeSize(10.0)]
-        let url = try XCTUnwrap(URL(string: "https://example.com"))
+        let key = NSAttributedString.Key("note")
         let source = NSMutableAttributedString(string: "abcabc")
-        source.addAttribute(.link, value: url, range: NSRange(location: 3, length: 3))
+        source.addAttribute(key, value: "mine", range: NSRange(location: 3, length: 3))
 
-        let linked = Typesetter(text: source, defaultAttributes: defaults)
+        let noted = Typesetter(text: source, defaultAttributes: defaults)
 
-        XCTAssertEqual(linked, Typesetter(string: "abcabc", defaultAttributes: defaults))
-        XCTAssertNil(linked.attributedString.attribute(.link, at: 3, effectiveRange: nil))
+        XCTAssertEqual(noted, Typesetter(string: "abcabc", defaultAttributes: defaults))
+        XCTAssertNil(noted.attributedString.attribute(key, at: 3, effectiveRange: nil))
+    }
+
+    func testALinkIsSetReadAndRemoved() throws {
+        // Longer than what fits in a tagged pointer.
+        let url = try XCTUnwrap(URL(string: "https://example.com/a-long-path?query=1"))
+        var text = Typesetter(string: "abc abc", defaultAttributes: [.typeface(typeface)])
+
+        XCTAssertTrue(text.setAttribute(.link(url), in: 4 ..< 7))
+        XCTAssertNil(text.attribute(.link, at: 3))
+        XCTAssertEqual(text.attribute(.link, at: 4), .link(url))
+
+        XCTAssertTrue(text.insert("cab ", at: 0))
+        XCTAssertNil(text.attribute(.link, at: 7))
+        XCTAssertEqual(text.attribute(.link, at: 8), .link(url))
+
+        // Text that is typed right after a link is a part of it.
+        XCTAssertTrue(text.append("c"))
+        XCTAssertEqual(text.attribute(.link, at: text.length - 1), .link(url))
+
+        XCTAssertTrue(text.removeAttribute(.link, in: 0 ..< text.length))
+        XCTAssertNil(text.attribute(.link, at: 8))
+    }
+
+    func testLinksAreComparedByTheirURL() throws {
+        let defaults: [Attribute] = [.typeface(typeface)]
+
+        func linked(_ address: String) throws -> Typesetter {
+            var text = Typesetter(string: "abc", defaultAttributes: defaults)
+            text.setAttribute(.link(try XCTUnwrap(URL(string: address))), in: 0 ..< 3)
+            return text
+        }
+
+        let first = try linked("https://example.com/a-long-path")
+
+        XCTAssertEqual(first, try linked("https://example.com/a-long-path"))
+        XCTAssertNotEqual(first, try linked("https://example.com/another-path"))
+        XCTAssertNotEqual(first, Typesetter(string: "abc", defaultAttributes: defaults))
+    }
+
+    func testALinkIsConvertedFromAndToAnAttributedString() throws {
+        let url = try XCTUnwrap(URL(string: "https://example.com/a-long-path"))
+        let source = NSMutableAttributedString(string: "abcabc")
+        source.addAttribute(.link, value: url, range: NSRange(location: 0, length: 3))
+        source.addAttribute(.link, value: url.absoluteString, range: NSRange(location: 3, length: 3))
+
+        let text = Typesetter(text: source, defaultAttributes: [.typeface(typeface)])
+
+        XCTAssertEqual(text.attribute(.link, at: 0), .link(url))
+        XCTAssertEqual(text.attribute(.link, at: 3), .link(url))
+
+        var range = NSRange()
+        let value = text.attributedString.attribute(
+            .link,
+            at: 0,
+            longestEffectiveRange: &range,
+            in: NSRange(location: 0, length: 6)
+        )
+
+        XCTAssertEqual(value as? URL, url)
+        XCTAssertEqual(range, NSRange(location: 0, length: 6))
+    }
+
+    func testALinkIsReadOnceItsTypesetterIsGone() throws {
+        let url = try XCTUnwrap(URL(string: "https://example.com/a-long-path"))
+        var original: Typesetter? = Typesetter(string: "abc", defaultAttributes: [.typeface(typeface)])
+        original?.setAttribute(.link(try XCTUnwrap(URL(string: url.absoluteString))), in: 0 ..< 3)
+
+        let copy = try XCTUnwrap(original)
+        original = nil
+
+        XCTAssertEqual(copy.attribute(.link, at: 0), .link(url))
     }
 
     func testRunsTellTheirObliqueness() {

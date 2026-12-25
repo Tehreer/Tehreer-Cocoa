@@ -419,15 +419,23 @@ final class LazyTextManager: ObservableObject {
 
     /// Finds the link at a code unit, if the text has one there.
     func link(atCodeUnit index: Int) -> (url: URL, codeUnitRange: Range<Int>)? {
-        // The links are those of the string that was given, as the typesetter keeps none.
-        guard typesetter != nil, let attributedString = properties.attributedString,
-              index >= 0, index < attributedString.length else {
+        // A typesetter that was given has the links itself. One that is made here is not ready until
+        // `typesetter` is set, and its links are those of the string.
+        let source = properties.typesetter?.attributedString
+            ?? (typesetter == nil ? nil : properties.attributedString)
+
+        guard let attributedString = source, index >= 0, index < attributedString.length else {
             return nil
         }
 
         var linkTarget: (url: URL, codeUnitRange: Range<Int>)?
         var effectiveRange = NSRange()
-        let value = attributedString.attribute(.link, at: index, effectiveRange: &effectiveRange)
+        let value = attributedString.attribute(
+            .link,
+            at: index,
+            longestEffectiveRange: &effectiveRange,
+            in: NSRange(location: 0, length: attributedString.length)
+        )
 
         if let url = (value as? URL) ?? (value as? String).flatMap({ URL(string: $0) }) {
             linkTarget = (url, effectiveRange.location ..< NSMaxRange(effectiveRange))

@@ -220,7 +220,7 @@ extension TextContainer {
             return nil
         }
 
-        // A typesetter that is converted to a string keeps the replacements, but no links.
+        // A typesetter that is converted to a string keeps the replacements and the links.
         return isTypesetterUserDefined ? typesetter?.attributedString : attributedText
     }
 

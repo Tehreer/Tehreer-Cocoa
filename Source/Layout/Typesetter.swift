@@ -115,6 +115,8 @@ public struct Typesetter: @unchecked Sendable {
     /// - Parameter defaultAttributes: The attributes that apply where the text does not set its own.
     ///                                A text replacement is not used as a default.
     public init(defaultAttributes: [Attribute]) {
+        _ = TRCustomAttributeInfo.registerAttributes
+
         var objects = CoreTextObjects()
         let defaults = TRAttribute.defaults(from: defaultAttributes, objects: &objects)
         let core = withExtendedLifetime(defaults) {
@@ -138,6 +140,8 @@ public struct Typesetter: @unchecked Sendable {
     ///   - defaultAttributes: The attributes that apply where the text does not set its own. A text
     ///                        replacement is not used as a default.
     public init(string: String, defaultAttributes: [Attribute]) {
+        _ = TRCustomAttributeInfo.registerAttributes
+
         var objects = CoreTextObjects()
         let defaults = TRAttribute.defaults(from: defaultAttributes, objects: &objects)
         let units = Array(string.utf16)
@@ -159,9 +163,10 @@ public struct Typesetter: @unchecked Sendable {
         )
     }
 
-    /// Creates a typesetter of the attributed string. It is converted: each key of
-    /// `NSAttributedString.Key` that stands for an `Attribute`, and `.paragraphStyle`, is set on
-    /// its range, while the other keys, such as `.link`, are not kept.
+    /// Creates a typesetter of the attributed string. This is a convenience that converts it: each
+    /// key of `NSAttributedString.Key` that stands for an `Attribute`, and `.paragraphStyle`, is
+    /// set on its range. The other keys, and the settings of a paragraph style that no `Attribute`
+    /// stands for, such as its line break mode, are not kept.
     ///
     /// - Parameters:
     ///   - text: The text that needs to be typeset.
@@ -312,6 +317,8 @@ public struct Typesetter: @unchecked Sendable {
             return SFNTTag(rawValue: value.language).map { .language($0) }
         case Int(TRAttributeFontFeatures):
             return .fontFeatures(Typesetter.makeFeatures(of: value.fontFeatures))
+        case TRCustomAttributeInfo.linkType:
+            return .link(Unmanaged<NSURL>.fromOpaque(value.custom!).takeUnretainedValue() as URL)
         case Int(TRAttributeTextAlignment):
             return .textAlignment(TextAlignment(coreValue: value.textAlignment))
         case Int(TRAttributeFirstLineHeadIndent):

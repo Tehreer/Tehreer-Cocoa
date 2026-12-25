@@ -17,9 +17,11 @@ Conversions between a Core value type and a Swift/Foundation/CG/UIKit type live 
 | `Renderer+Tehreer` | `coreValue` for `Renderer.DrawStyle`, `StrokeCap`, `StrokeJoin` |
 | `Typeface+Tehreer` | `init(coreValue:)`/`coreValue` (via `rawValue`) for `Typeface.Weight`, `Width`, `Slope` |
 | `TRAttribute+Tehreer` | builders (`.typeSize(_)`, `.backgroundColor(_)`, `.underline(_)` …), `make(_:objects:)`, the one conversion from an `Attribute`, and `defaults(from:objects:)`, which uses it |
+| `TRCustomAttributeInfo+Tehreer` | the attributes that the wrapper registers with Core (`.link`): their types, callbacks and `registerAttributes` |
 | `TextReplacement+Tehreer` | `makeCoreReplacement()` (callbacks box) |
 
 Rules:
+- **Registered attributes.** Core takes them once for the whole process, all in one call, and only before the first typesetter exists. So every initializer of `Typesetter` that creates a Core typesetter reads `TRCustomAttributeInfo.registerAttributes` first, and a new attribute is added to that one list (the order gives the types). The value is an object that Core retains and releases through the callbacks.
 - Enum mappings are **explicit switches**, never `rawValue` casts, when the Swift raw values differ from Core's (`BreakMode.character` is 0, `TRBreakModeCharacter` is 1). `Typeface.Weight/Width/Slope` are the exception: their raw values are Core's constants, so they convert through `rawValue`.
 - Naming: `coreValue` for Swift → Core, `init(coreValue:)` for Core → Swift. Use `CGRect(x)`, `CGPoint(x)` for Core structs.
 - A wrapper class keeps its own `core` reference, lifetime and public API in its own file (`Typeface.swift`); only conversions go to `+Tehreer` files. New conversion needed → add to the existing file for that type, or create `<Type>+Tehreer.swift`.

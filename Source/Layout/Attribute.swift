@@ -52,6 +52,8 @@ public enum Attribute {
     case language(SFNTTag)
     /// The OpenType feature settings. A value of zero turns a feature off.
     case fontFeatures([SFNTTag: Int])
+    /// The address that the text links to.
+    case link(URL)
     /// The alignment of the lines. This and the ones below apply to whole paragraphs.
     case textAlignment(TextAlignment)
     /// The indent of the first lines at the leading edge.
@@ -79,7 +81,7 @@ public enum Attribute {
     public enum Name: CaseIterable, Sendable {
         case typeface, typeSize, scaleX, scaleY, baselineOffset, obliqueness, replacement
         case foregroundColor, backgroundColor, underline, strikethrough, decorationColor
-        case language, fontFeatures
+        case language, fontFeatures, link
         case textAlignment, firstLineHeadIndent, headIndent, tailIndent, firstIndentLineCount
         case paragraphSpacingBefore, paragraphSpacing, lineHeightMultiple, minimumLineHeight
         case maximumLineHeight, lineSpacing
@@ -101,6 +103,7 @@ public enum Attribute {
         case .decorationColor: return .decorationColor
         case .language: return .language
         case .fontFeatures: return .fontFeatures
+        case .link: return .link
         case .textAlignment: return .textAlignment
         case .firstLineHeadIndent: return .firstLineHeadIndent
         case .headIndent: return .headIndent
@@ -139,6 +142,7 @@ extension Attribute: Equatable {
         case .underline(let isDrawn), .strikethrough(let isDrawn): return isDrawn
         case .language(let tag): return tag
         case .fontFeatures(let features): return features
+        case .link(let url): return url
         case .textAlignment(let alignment): return alignment
         case .firstIndentLineCount(let count): return count
         }
@@ -177,6 +181,13 @@ extension Attribute {
         addNumber(.strikethroughStyle) { .strikethrough($0 != 0) }
         add(.language) { (name: String) in .language(ShapingEngine.languageTag(forName: name)) }
         add(.fontFeatures, Attribute.fontFeatures)
+
+        // A link can be given as a string too.
+        let link = dictionary[.link]
+
+        if let url = (link as? URL) ?? (link as? String).flatMap({ URL(string: $0) }) {
+            result.append(.link(url))
+        }
 
         // Core has one color for both decorations.
         let color = dictionary[.underlineColor] ?? dictionary[.strikethroughColor]
@@ -254,6 +265,7 @@ extension Attribute {
                 result[.underlineColor] = color
                 result[.strikethroughColor] = color
             case .fontFeatures(let features): result[.fontFeatures] = features
+            case .link(let url): result[.link] = url
             case .textAlignment(let alignment):
                 switch alignment {
                 case .left: style().alignment = .left
