@@ -144,8 +144,8 @@ public final class Renderer {
     /// The horizontal skew of glyphs, as the ratio of the shift of a glyph to its height. Its default
     /// value is zero.
     public var skewX: CGFloat {
-        get { CGFloat(TRRendererGetSkewX(core)) }
-        set { TRRendererSetSkewX(core, TRFloat(newValue)) }
+        get { CGFloat(-TRRendererGetObliqueness(core)) }
+        set { TRRendererSetObliqueness(core, TRFloat(-newValue)) }
     }
 
     /// The scale factor applied to the glyphs and their metrics such as offsets and advances.
