@@ -41,9 +41,9 @@ public enum Attribute {
     case foregroundColor(UIColor)
     /// The color that is filled behind the text.
     case backgroundColor(UIColor)
-    /// Whether a line is drawn below the text. Setting `false` removes the attribute.
+    /// Whether a line is drawn below the text. `false` draws none, even where a default draws one.
     case underline(Bool)
-    /// Whether a line is drawn through the text. Setting `false` removes the attribute.
+    /// Whether a line is drawn through the text. `false` draws none, even where a default draws one.
     case strikethrough(Bool)
     /// The color of the underline and of the strikethrough.
     case decorationColor(UIColor)

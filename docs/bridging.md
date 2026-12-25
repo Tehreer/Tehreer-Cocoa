@@ -16,7 +16,7 @@ Conversions between a Core value type and a Swift/Foundation/CG/UIKit type live 
 | `WritingDirection/ShapingOrder/BreakMode/TruncationPlace/TextAlignment/VerticalAlignment+Tehreer` | `coreValue` (+ `init(coreValue:)` when read back) |
 | `Renderer+Tehreer` | `coreValue` for `Renderer.DrawStyle`, `StrokeCap`, `StrokeJoin` |
 | `Typeface+Tehreer` | `init(coreValue:)`/`coreValue` (via `rawValue`) for `Typeface.Weight`, `Width`, `Slope` |
-| `TRAttribute+Tehreer` | builders (`.typeSize(_)`, `.backgroundColor(_)`, `.underline()` …), `attributes(of: NSParagraphStyle)`, `defaults(from:objects:)` |
+| `TRAttribute+Tehreer` | builders (`.typeSize(_)`, `.backgroundColor(_)`, `.underline(_)` …), `make(_:objects:)`, the one conversion from an `Attribute`, and `defaults(from:objects:)`, which uses it |
 | `TextReplacement+Tehreer` | `makeCoreReplacement()` (callbacks box) |
 
 Rules:

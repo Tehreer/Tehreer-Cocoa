@@ -100,14 +100,112 @@ final class TypesetterTextTests: XCTestCase {
         }
     }
 
-    func testAFalseDecorationRemovesIt() {
-        var text = Typesetter(defaultAttributes: [])
-        text.append("abc")
-        text.setAttributes([.underline(true), .strikethrough(true)], in: 0 ..< 3)
+    func testAFalseDecorationSwitchesOffADefaultOne() {
+        var text = Typesetter(
+            string: "abc abc",
+            defaultAttributes: [.typeface(typeface), .underline(true), .strikethrough(true)]
+        )
 
-        XCTAssertTrue(text.setAttribute(.underline(false), in: 0 ..< 3))
-        XCTAssertNil(text.attribute(.underline, at: 0))
-        XCTAssertEqual(text.attribute(.strikethrough, at: 0), .strikethrough(true))
+        func runs() -> [GlyphRun] {
+            return text.makeSimpleLine(codeUnitRange: 0 ..< text.length).runs.map { $0 }
+        }
+
+        XCTAssertTrue(text.setAttribute(.underline(false), in: 4 ..< 7))
+        XCTAssertEqual(text.attribute(.underline, at: 4), .underline(false))
+        XCTAssertEqual(runs().map { $0.hasUnderline }, [true, false])
+        XCTAssertEqual(runs().map { $0.hasStrikethrough }, [true, true])
+
+        // Without the attribute, the default one applies again.
+        XCTAssertTrue(text.removeAttribute(.underline, in: 4 ..< 7))
+        XCTAssertNil(text.attribute(.underline, at: 4))
+        XCTAssertFalse(runs().contains { !$0.hasUnderline })
+    }
+
+    func testADefaultAttributeActsAsOneThatIsSetOnTheWholeText() throws {
+        let attributes: [Attribute] = [
+            .typeSize(24.0), .scaleX(1.5), .scaleY(2.0), .baselineOffset(3.0), .obliqueness(0.25),
+            .foregroundColor(.red), .backgroundColor(.blue), .underline(true), .strikethrough(true),
+            .decorationColor(.green), .language(SFNTTag("URD ")), .fontFeatures([SFNTTag("liga"): 0]),
+            .textAlignment(.center), .firstLineHeadIndent(4.0), .headIndent(5.0), .tailIndent(-6.0),
+            .firstIndentLineCount(2), .paragraphSpacingBefore(7.0), .paragraphSpacing(8.0),
+            .lineHeightMultiple(1.25), .minimumLineHeight(90.0), .maximumLineHeight(9.0),
+            .lineSpacing(10.0)
+        ]
+        // The typeface is a default in every text here, and a replacement is not used as one.
+        XCTAssertEqual(
+            attributes.map { $0.name },
+            Attribute.Name.allCases.filter { $0 != .typeface && $0 != .replacement }
+        )
+
+        func frame(_ typesetter: Typesetter) -> ComposedFrame? {
+            let resolver = FrameResolver()
+            resolver.typesetter = typesetter
+            resolver.frameWidth = 100.0
+            resolver.frameHeight = 2000.0
+
+            return resolver.makeFrame(codeUnitRange: 0 ..< typesetter.length)
+        }
+
+        let string = "abc abc abc abc abc abc\nabc abc"
+
+        for attribute in attributes {
+            let plain = Typesetter(string: string, defaultAttributes: [.typeface(typeface)])
+            let defaulted = Typesetter(string: string, defaultAttributes: [.typeface(typeface), attribute])
+            var whole = plain
+            XCTAssertTrue(whole.setAttribute(attribute, in: 0 ..< whole.length), "\(attribute.name)")
+
+            XCTAssertNotEqual(defaulted, plain, "\(attribute.name)")
+            XCTAssertNil(defaulted.attribute(attribute.name, at: 0), "\(attribute.name)")
+            XCTAssertEqual(
+                layout(try XCTUnwrap(frame(defaulted))),
+                layout(try XCTUnwrap(frame(whole))),
+                "\(attribute.name)"
+            )
+        }
+    }
+
+    // What a frame looks like, to compare two of them.
+    private func layout(_ frame: ComposedFrame) -> [String] {
+        return frame.lines.map { (line) in
+            let runs = line.runs.map { (run) in
+                "\(run.origin) \(run.typeSize) \(run.scaleX) \(run.scaleY) \(run.obliqueness) " +
+                "\(Array(run.glyphIDs)) \(Array(run.glyphOffsets)) \(Array(run.glyphAdvances)) " +
+                "\(String(describing: run.foregroundColor)) " +
+                "\(String(describing: run.backgroundColor)) " +
+                "\(String(describing: run.decorationColor)) " +
+                "\(run.hasUnderline) \(run.hasStrikethrough)"
+            }
+
+            return "\(line.codeUnitRange) \(line.origin) \(line.width) \(line.height) \(runs)"
+        }
+    }
+
+    func testADefaultColorPaintsTheRuns() {
+        let text = Typesetter(string: "abc", defaultAttributes: [.typeface(typeface), .foregroundColor(.red)])
+        let runs = text.makeSimpleLine(codeUnitRange: 0 ..< 3).runs
+
+        XCTAssertEqual(runs.first?.foregroundColor, .red)
+    }
+
+    func testAReplacementIsNotUsedAsADefault() {
+        final class Box: TextReplacement {
+            var ascent: CGFloat { 10.0 }
+            var descent: CGFloat { 2.0 }
+            var leading: CGFloat { 0.0 }
+            var width: CGFloat { 30.0 }
+            func draw(in context: CGContext) { }
+        }
+
+        let replaced = Typesetter(
+            string: "abc",
+            defaultAttributes: [.typeface(typeface), .replacement(Box())]
+        )
+        let plain = Typesetter(string: "abc", defaultAttributes: [.typeface(typeface)])
+
+        XCTAssertEqual(
+            replaced.makeSimpleLine(codeUnitRange: 0 ..< 3).width,
+            plain.makeSimpleLine(codeUnitRange: 0 ..< 3).width
+        )
     }
 
     func testAttributedStringFollowsTheEdits() throws {

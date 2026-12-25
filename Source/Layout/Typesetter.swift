@@ -112,15 +112,18 @@ public struct Typesetter: @unchecked Sendable {
 
     /// Creates a typesetter of an empty text, which can be edited.
     ///
-    /// - Parameter defaultAttributes: The default attributes that should be applied on the text.
+    /// - Parameter defaultAttributes: The attributes that apply where the text does not set its own.
+    ///                                A text replacement is not used as a default.
     public init(defaultAttributes: [Attribute]) {
         var objects = CoreTextObjects()
         let defaults = TRAttribute.defaults(from: defaultAttributes, objects: &objects)
-        let core = TRTypesetterCreateMutable(
-            TRStringEncoding(TRStringEncodingUTF16),
-            defaults,
-            TRUInteger(defaults.count)
-        )
+        let core = withExtendedLifetime(defaults) {
+            TRTypesetterCreateMutable(
+                TRStringEncoding(TRStringEncodingUTF16),
+                defaults.map { $0.value },
+                TRUInteger(defaults.count)
+            )
+        }
 
         self.init(
             storage: TypesetterStorage(core: core!, isMutable: true, objects: objects),
@@ -132,19 +135,22 @@ public struct Typesetter: @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - string: The string of the text.
-    ///   - defaultAttributes: The default attributes that should be applied on the text.
+    ///   - defaultAttributes: The attributes that apply where the text does not set its own. A text
+    ///                        replacement is not used as a default.
     public init(string: String, defaultAttributes: [Attribute]) {
         var objects = CoreTextObjects()
         let defaults = TRAttribute.defaults(from: defaultAttributes, objects: &objects)
         let units = Array(string.utf16)
-        let core = units.withUnsafeBufferPointer { (pointer) in
-            TRTypesetterCreate(
-                pointer.baseAddress,
-                TRUInteger(pointer.count),
-                TRStringEncoding(TRStringEncodingUTF16),
-                defaults,
-                TRUInteger(defaults.count)
-            )
+        let core = withExtendedLifetime(defaults) {
+            units.withUnsafeBufferPointer { (pointer) in
+                TRTypesetterCreate(
+                    pointer.baseAddress,
+                    TRUInteger(pointer.count),
+                    TRStringEncoding(TRStringEncodingUTF16),
+                    defaults.map { $0.value },
+                    TRUInteger(defaults.count)
+                )
+            }
         }
 
         self.init(
@@ -159,7 +165,8 @@ public struct Typesetter: @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - text: The text that needs to be typeset.
-    ///   - defaultAttributes: The default attributes that should be applied on the text.
+    ///   - defaultAttributes: The attributes that apply where the text does not set its own. A text
+    ///                        replacement is not used as a default.
     public init(text attributedString: NSAttributedString, defaultAttributes: [Attribute]) {
         var editable = Typesetter(defaultAttributes: defaultAttributes)
 
@@ -224,9 +231,12 @@ public struct Typesetter: @unchecked Sendable {
         return isCopied != 0 ? String(decoding: units, as: UTF16.self) : nil
     }
 
-    /// The text and its attributes converted to an attributed string, as `.paragraphStyle` and the
-    /// keys of `NSAttributedString.Key` that stand for an `Attribute`. The language and the
-    /// number of first indent lines are left out.
+    /// A conversion of this text to an attributed string, for the APIs that take one, with
+    /// `.paragraphStyle` and the keys of `NSAttributedString.Key` that stand for an `Attribute`.
+    ///
+    /// It does not carry everything: the language, the number of first indent lines and the
+    /// default attributes are left out, and an underline or strikethrough is a single line. Read
+    /// `attributes(at:)` and `defaultAttributes` for the attributes of the text itself.
     public var attributedString: NSAttributedString {
         return storage.attributedStringCache.get { makeAttributedString() }
     }
@@ -852,94 +862,32 @@ public struct Typesetter: @unchecked Sendable {
 
     // Gives an attribute to Core, keeping the object that it stands for.
     private func set(_ attribute: Attribute, in range: Range<Int>) -> Bool {
-        switch attribute {
-        case .typeface(let typeface):
-            storage.objects.typefaces[typeface.core] = typeface
-            return setCore(.typeface(typeface.core), in: range)
-        case .typeSize(let size):
-            return setCore(.typeSize(size), in: range)
-        case .scaleX(let scale):
-            return setCore(.scaleX(scale), in: range)
-        case .scaleY(let scale):
-            return setCore(.scaleY(scale), in: range)
-        case .baselineOffset(let offset):
-            return setCore(.baselineOffset(offset), in: range)
-        case .obliqueness(let skew):
-            return setCore(.obliqueness(skew), in: range)
-        case .replacement(let replacement):
+        let converted = TRAttribute.make(attribute, objects: &storage.objects) { (replacement) in
             let identifier = ObjectIdentifier(replacement)
 
-            guard let core = storage.replacementCores[identifier]
-                    ?? replacement.makeCoreReplacement() else {
-                return false
+            if let core = storage.replacementCores[identifier] ?? replacement.makeCoreReplacement() {
+                storage.replacementCores[identifier] = core
+                return core
             }
 
-            storage.replacementCores[identifier] = core
-            storage.objects.replacements[UnsafeRawPointer(core)] = replacement
-            return setCore(.replacement(core), in: range)
-        case .foregroundColor(let color):
-            return setCore(.foregroundColor(color), in: range)
-        case .backgroundColor(let color):
-            return setCore(.backgroundColor(color), in: range)
-        case .underline:
-            return setCore(.underline(), in: range)
-        case .strikethrough:
-            return setCore(.strikethrough(), in: range)
-        case .decorationColor(let color):
-            return setCore(.decorationColor(color), in: range)
-        case .language(let tag):
-            return setCore(.language(tag), in: range)
-        case .fontFeatures(let dictionary):
-            let items = dictionary.map { TROpenTypeFeature(
-                tag: $0.key.rawValue,
-                value: UInt32(clamping: max($0.value, 0))
-            ) }
+            return nil
+        }
 
-            guard let features = TRFontFeaturesCreate(items, TRUInteger(items.count)) else {
-                return false
-            }
-            // The text holds the font features once they are set.
-            defer { TRFontFeaturesRelease(features) }
+        guard let converted else {
+            return false
+        }
 
-            return setCore(.fontFeatures(features), in: range)
-        case .textAlignment(let alignment):
-            return setCore(.textAlignment(alignment), in: range)
-        case .firstLineHeadIndent(let amount):
-            return setCore(.number(attribute.name.coreType, amount) { $0.firstLineHeadIndent = $1 }, in: range)
-        case .headIndent(let amount):
-            return setCore(.number(attribute.name.coreType, amount) { $0.headIndent = $1 }, in: range)
-        case .tailIndent(let amount):
-            return setCore(.number(attribute.name.coreType, amount) { $0.tailIndent = $1 }, in: range)
-        case .firstIndentLineCount(let count):
-            return setCore(.firstIndentLineCount(count), in: range)
-        case .paragraphSpacingBefore(let amount):
-            return setCore(.number(attribute.name.coreType, amount) { $0.paragraphSpacingBefore = $1 }, in: range)
-        case .paragraphSpacing(let amount):
-            return setCore(.number(attribute.name.coreType, amount) { $0.paragraphSpacing = $1 }, in: range)
-        case .lineHeightMultiple(let amount):
-            return setCore(.number(attribute.name.coreType, amount) { $0.lineHeightMultiple = $1 }, in: range)
-        case .minimumLineHeight(let amount):
-            return setCore(.number(attribute.name.coreType, amount) { $0.minimumLineHeight = $1 }, in: range)
-        case .maximumLineHeight(let amount):
-            return setCore(.number(attribute.name.coreType, amount) { $0.maximumLineHeight = $1 }, in: range)
-        case .lineSpacing(let amount):
-            return setCore(.number(attribute.name.coreType, amount) { $0.lineSpacing = $1 }, in: range)
+        return withExtendedLifetime(converted.owner) {
+            setCore(converted.value, in: range)
         }
     }
 
     /// Sets an attribute on a range of this text. A paragraph attribute applies to the whole
-    /// paragraphs that the range touches. An underline or strikethrough of `false` removes it.
+    /// paragraphs that the range touches.
     ///
     /// - Returns: `true` if the attribute was set, `false` if the range is not within the text.
     @discardableResult
     public mutating func setAttribute(_ attribute: Attribute, in range: Range<Int>) -> Bool {
-        switch attribute {
-        case .underline(false), .strikethrough(false):
-            return removeAttribute(attribute.name, in: range)
-        default:
-            break
-        }
-
         guard range.lowerBound >= 0 else {
             return false
         }
@@ -966,7 +914,8 @@ public struct Typesetter: @unchecked Sendable {
         }
     }
 
-    /// Removes an attribute from a range of this text.
+    /// Removes an attribute from a range of this text. A paragraph attribute is only removed from
+    /// the paragraphs that lie wholly within the range.
     ///
     /// - Returns: `true` if the attribute was removed, `false` if the range is not within the text.
     @discardableResult

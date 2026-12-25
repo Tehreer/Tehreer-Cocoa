@@ -65,12 +65,12 @@ extension TRAttribute {
         return TRAttribute(type: Int(TRAttributeBackgroundColor)) { $0.backgroundColor = color.coreValue }
     }
 
-    static func underline() -> TRAttribute {
-        return TRAttribute(type: Int(TRAttributeUnderline)) { $0.underline = 1 }
+    static func underline(_ isDrawn: Bool) -> TRAttribute {
+        return TRAttribute(type: Int(TRAttributeUnderline)) { $0.underline = isDrawn ? 1 : 0 }
     }
 
-    static func strikethrough() -> TRAttribute {
-        return TRAttribute(type: Int(TRAttributeStrikethrough)) { $0.strikethrough = 1 }
+    static func strikethrough(_ isDrawn: Bool) -> TRAttribute {
+        return TRAttribute(type: Int(TRAttributeStrikethrough)) { $0.strikethrough = isDrawn ? 1 : 0 }
     }
 
     static func decorationColor(_ color: UIColor) -> TRAttribute {
@@ -99,31 +99,115 @@ extension TRAttribute {
         }
     }
 
-    /// The default attributes of Core from those of the wrapper, noting the typeface.
-    static func defaults(from attributes: [Attribute], objects: inout CoreTextObjects) -> [TRAttribute] {
-        var result: [TRAttribute] = []
+    /// An attribute of Core, with what was made for it. The latter has to be kept alive until Core
+    /// has taken the attribute, which it then retains.
+    typealias Converted = (value: TRAttribute, owner: AnyObject?)
 
-        for attribute in attributes {
-            switch attribute {
-            case .typeface(let typeface):
-                result.append(.typeface(typeface.core))
-                objects.typefaces[typeface.core] = typeface
-            case .typeSize(let size):
-                result.append(.typeSize(size))
-            case .scaleX(let scale):
-                result.append(.scaleX(scale))
-            case .scaleY(let scale):
-                result.append(.scaleY(scale))
-            case .baselineOffset(let offset):
-                result.append(.baselineOffset(offset))
-            case .obliqueness(let skew):
-                result.append(.obliqueness(skew))
-            default:
-                break
+    /// The attribute of Core that stands for one of the wrapper, noting in `objects` what it refers
+    /// to. It is `nil` if the attribute could not be made.
+    static func make(
+        _ attribute: Attribute,
+        objects: inout CoreTextObjects,
+        replacementCore: (any TextReplacement) -> TRReplacementRef? = { _ in nil }
+    ) -> Converted? {
+        let type = attribute.name.coreType
+
+        switch attribute {
+        case .typeface(let typeface):
+            objects.typefaces[typeface.core] = typeface
+            return (.typeface(typeface.core), nil)
+        case .typeSize(let size):
+            return (.typeSize(size), nil)
+        case .scaleX(let scale):
+            return (.scaleX(scale), nil)
+        case .scaleY(let scale):
+            return (.scaleY(scale), nil)
+        case .baselineOffset(let offset):
+            return (.baselineOffset(offset), nil)
+        case .obliqueness(let skew):
+            return (.obliqueness(skew), nil)
+        case .replacement(let replacement):
+            guard let core = replacementCore(replacement) else {
+                return nil
             }
+
+            objects.replacements[UnsafeRawPointer(core)] = replacement
+            return (.replacement(core), nil)
+        case .foregroundColor(let color):
+            return (.foregroundColor(color), nil)
+        case .backgroundColor(let color):
+            return (.backgroundColor(color), nil)
+        case .underline(let isDrawn):
+            return (.underline(isDrawn), nil)
+        case .strikethrough(let isDrawn):
+            return (.strikethrough(isDrawn), nil)
+        case .decorationColor(let color):
+            return (.decorationColor(color), nil)
+        case .language(let tag):
+            return (.language(tag), nil)
+        case .fontFeatures(let dictionary):
+            guard let features = FontFeaturesOwner(dictionary) else {
+                return nil
+            }
+
+            return (.fontFeatures(features.core), features)
+        case .textAlignment(let alignment):
+            return (.textAlignment(alignment), nil)
+        case .firstLineHeadIndent(let amount):
+            return (.number(type, amount) { $0.firstLineHeadIndent = $1 }, nil)
+        case .headIndent(let amount):
+            return (.number(type, amount) { $0.headIndent = $1 }, nil)
+        case .tailIndent(let amount):
+            return (.number(type, amount) { $0.tailIndent = $1 }, nil)
+        case .firstIndentLineCount(let count):
+            return (.firstIndentLineCount(count), nil)
+        case .paragraphSpacingBefore(let amount):
+            return (.number(type, amount) { $0.paragraphSpacingBefore = $1 }, nil)
+        case .paragraphSpacing(let amount):
+            return (.number(type, amount) { $0.paragraphSpacing = $1 }, nil)
+        case .lineHeightMultiple(let amount):
+            return (.number(type, amount) { $0.lineHeightMultiple = $1 }, nil)
+        case .minimumLineHeight(let amount):
+            return (.number(type, amount) { $0.minimumLineHeight = $1 }, nil)
+        case .maximumLineHeight(let amount):
+            return (.number(type, amount) { $0.maximumLineHeight = $1 }, nil)
+        case .lineSpacing(let amount):
+            return (.number(type, amount) { $0.lineSpacing = $1 }, nil)
+        }
+    }
+
+    /// The default attributes of Core from those of the wrapper. A replacement is left out, as it
+    /// would stand for the whole of each paragraph.
+    static func defaults(from attributes: [Attribute], objects: inout CoreTextObjects) -> [Converted] {
+        return attributes.compactMap { (attribute) in
+            if case .replacement = attribute {
+                return nil
+            }
+
+            return make(attribute, objects: &objects)
+        }
+    }
+}
+
+/// Font features of Core, which are released along with this.
+private final class FontFeaturesOwner {
+    let core: TRFontFeaturesRef
+
+    init?(_ features: [SFNTTag: Int]) {
+        let items = features.map { TROpenTypeFeature(
+            tag: $0.key.rawValue,
+            value: UInt32(clamping: max($0.value, 0))
+        ) }
+
+        guard let core = TRFontFeaturesCreate(items, TRUInteger(items.count)) else {
+            return nil
         }
 
-        return result
+        self.core = core
+    }
+
+    deinit {
+        TRFontFeaturesRelease(core)
     }
 }
 
