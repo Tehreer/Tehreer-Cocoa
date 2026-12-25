@@ -315,6 +315,37 @@ public struct ComposedLine: Sendable {
     }
 }
 
+// MARK: - Equatable
+
+extension ComposedLine: Equatable {
+    /// Two lines are equal if they were made from the same text, have the same place and metrics,
+    /// and have equal runs.
+    public static func == (lhs: ComposedLine, rhs: ComposedLine) -> Bool {
+        if lhs.storage === rhs.storage {
+            return true
+        }
+
+        guard lhs.codeUnitRange == rhs.codeUnitRange,
+              lhs.paragraphLevel == rhs.paragraphLevel,
+              lhs.origin == rhs.origin,
+              lhs.width == rhs.width else {
+            return false
+        }
+
+        guard lhs.ascent == rhs.ascent,
+              lhs.descent == rhs.descent,
+              lhs.leading == rhs.leading,
+              lhs.trailingWhitespaceExtent == rhs.trailingWhitespaceExtent,
+              lhs.isTruncated == rhs.isTruncated,
+              lhs.isBlock == rhs.isBlock,
+              lhs.string == rhs.string else {
+            return false
+        }
+
+        return lhs.runs.elementsEqual(rhs.runs)
+    }
+}
+
 // MARK: - Collections
 
 extension ComposedLine {

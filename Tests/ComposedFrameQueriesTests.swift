@@ -39,10 +39,8 @@ final class ComposedFrameQueriesTests: XCTestCase {
         let frame = try makeFrame()
         let copy = frame
 
-        XCTAssertTrue(ComposedFrame.isSame(frame, copy))
-        XCTAssertFalse(ComposedFrame.isSame(frame, try makeFrame()))
-        XCTAssertFalse(ComposedFrame.isSame(frame, nil))
-        XCTAssertTrue(ComposedFrame.isSame(nil, nil))
+        XCTAssertEqual(frame, copy)
+        XCTAssertEqual(frame, try makeFrame())
 
         // The copies make and share the lines, even when they are first asked on many threads.
         let lineCount = frame.lines.count
@@ -61,6 +59,57 @@ final class ComposedFrameQueriesTests: XCTestCase {
         }
 
         XCTAssertEqual(failures.value, 0)
+    }
+
+    private func makeFrame(
+        _ string: String,
+        width: CGFloat = 150.0,
+        adding attributes: [NSAttributedString.Key: Any] = [:]
+    ) throws -> ComposedFrame {
+        let text = NSMutableAttributedString(string: string)
+        text.addAttributes(attributes, range: NSRange(location: 0, length: min(3, text.length)))
+
+        let resolver = FrameResolver()
+        resolver.typesetter = Typesetter(
+            text: text,
+            defaultAttributes: [.typeface(typeface), .typeSize(20.0)]
+        )
+        resolver.frameWidth = width
+        resolver.frameHeight = 100_000.0
+
+        return try XCTUnwrap(resolver.makeFrame(codeUnitRange: 0 ..< text.length))
+    }
+
+    func testEqualityIsByContent() throws {
+        let string = String(repeating: "abc ", count: 20)
+        let frame = try makeFrame(string)
+        let same = try makeFrame(string)
+
+        // Frames, lines and runs that are resolved separately from the same input are equal.
+        XCTAssertEqual(frame, same)
+        XCTAssertEqual(Array(frame.lines), Array(same.lines))
+        XCTAssertEqual(Array(frame.lines[0].runs), Array(same.lines[0].runs))
+        XCTAssertNotEqual(frame.lines[0], frame.lines[1])
+
+        // The width of the frame, the text, and the looks of a part of it make a difference.
+        XCTAssertNotEqual(frame, try makeFrame(string, width: 200.0))
+        XCTAssertNotEqual(frame, try makeFrame(string + "abc"))
+
+        let looks: [[NSAttributedString.Key: Any]] = [
+            [.typeSize: CGFloat(21.0)],
+            [.foregroundColor: UIColor.red],
+            [.backgroundColor: UIColor.red],
+            [.underlineStyle: NSUnderlineStyle.single.rawValue],
+            [.strikethroughStyle: NSUnderlineStyle.single.rawValue],
+        ]
+
+        for attributes in looks {
+            let changed = try makeFrame(string, adding: attributes)
+
+            XCTAssertNotEqual(frame, changed, "\(attributes.keys)")
+            XCTAssertNotEqual(frame.lines[0], changed.lines[0], "\(attributes.keys)")
+            XCTAssertNotEqual(frame.lines[0].runs[0], changed.lines[0].runs[0], "\(attributes.keys)")
+        }
     }
 
     func testSelectionRectsFollowTheLines() throws {

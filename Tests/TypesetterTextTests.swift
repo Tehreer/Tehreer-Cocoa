@@ -158,28 +158,20 @@ final class TypesetterTextTests: XCTestCase {
 
             XCTAssertNotEqual(defaulted, plain, "\(attribute.name)")
             XCTAssertNil(defaulted.attribute(attribute.name, at: 0), "\(attribute.name)")
-            XCTAssertEqual(
-                layout(try XCTUnwrap(frame(defaulted))),
-                layout(try XCTUnwrap(frame(whole))),
-                "\(attribute.name)"
-            )
+            XCTAssertEqual(try XCTUnwrap(frame(defaulted)), frame(whole), "\(attribute.name)")
         }
     }
 
-    // What a frame looks like, to compare two of them.
-    private func layout(_ frame: ComposedFrame) -> [String] {
-        return frame.lines.map { (line) in
-            let runs = line.runs.map { (run) in
-                "\(run.origin) \(run.typeSize) \(run.scaleX) \(run.scaleY) \(run.obliqueness) " +
-                "\(Array(run.glyphIDs)) \(Array(run.glyphOffsets)) \(Array(run.glyphAdvances)) " +
-                "\(String(describing: run.foregroundColor)) " +
-                "\(String(describing: run.backgroundColor)) " +
-                "\(String(describing: run.decorationColor)) " +
-                "\(run.hasUnderline) \(run.hasStrikethrough)"
-            }
+    func testRunsTellTheirObliqueness() {
+        let defaults: [Attribute] = [.typeface(typeface)]
+        let upright = Typesetter(string: "abc", defaultAttributes: defaults)
+        var slanted = upright
+        slanted.setAttribute(.obliqueness(0.25), in: 0 ..< 3)
 
-            return "\(line.codeUnitRange) \(line.origin) \(line.width) \(line.height) \(runs)"
-        }
+        let line = slanted.makeSimpleLine(codeUnitRange: 0 ..< 3)
+
+        XCTAssertEqual(line.runs.first?.obliqueness, 0.25)
+        XCTAssertNotEqual(line, upright.makeSimpleLine(codeUnitRange: 0 ..< 3))
     }
 
     func testRunsAreSplitByALinkAndTellIt() throws {
@@ -197,11 +189,84 @@ final class TypesetterTextTests: XCTestCase {
 
         XCTAssertEqual(runs.map { $0.codeUnitRange }, [0 ..< 3, 3 ..< 6])
         XCTAssertEqual(runs.map { $0.link }, [nil, url])
-        XCTAssertEqual(line(linking: other).runs.map { $0.link }, [nil, other])
+        XCTAssertEqual(line(linking: url), line(linking: url))
+        XCTAssertNotEqual(line(linking: url), line(linking: other))
 
         let defaulted = Typesetter(string: "abc", defaultAttributes: [.typeface(typeface), .link(url)])
 
         XCTAssertEqual(defaulted.makeSimpleLine(codeUnitRange: 0 ..< 3).runs.first?.link, url)
+    }
+
+    func testEveryAttributeThatShowsTellsFramesApart() throws {
+        final class Box: TextReplacement {
+            var ascent: CGFloat { 10.0 }
+            var descent: CGFloat { 2.0 }
+            var leading: CGFloat { 0.0 }
+            var width: CGFloat { 30.0 }
+            func draw(in context: CGContext) { }
+        }
+
+        let another = try XCTUnwrap(FontFile(path: TestFonts.path("Roboto-Variable.abc.ttf"))).typefaces[0]
+        let url = try XCTUnwrap(URL(string: "https://example.com/a-long-path"))
+        let otherURL = try XCTUnwrap(URL(string: "https://example.com/another-path"))
+
+        // A value that shows, with what it needs to show. A new attribute does not build until it
+        // is here. The language and the font features show as other glyphs, which these fonts lack.
+        func change(of name: Attribute.Name) -> (base: [Attribute], changed: Attribute)? {
+            switch name {
+            case .typeface: return ([], .typeface(another))
+            case .typeSize: return ([], .typeSize(24.0))
+            case .scaleX: return ([], .scaleX(1.5))
+            case .scaleY: return ([], .scaleY(2.0))
+            case .baselineOffset: return ([], .baselineOffset(3.0))
+            case .obliqueness: return ([], .obliqueness(0.25))
+            case .replacement: return ([], .replacement(Box()))
+            case .foregroundColor: return ([], .foregroundColor(.red))
+            case .backgroundColor: return ([], .backgroundColor(.blue))
+            case .underline: return ([], .underline(true))
+            case .strikethrough: return ([], .strikethrough(true))
+            case .decorationColor: return ([.underline(true)], .decorationColor(.green))
+            case .language, .fontFeatures: return nil
+            case .link: return ([.link(url)], .link(otherURL))
+            case .textAlignment: return ([], .textAlignment(.center))
+            case .firstLineHeadIndent: return ([], .firstLineHeadIndent(4.0))
+            case .headIndent: return ([], .headIndent(5.0))
+            case .tailIndent: return ([], .tailIndent(-60.0))
+            case .firstIndentLineCount:
+                return ([.firstLineHeadIndent(20.0)], .firstIndentLineCount(2))
+            case .paragraphSpacingBefore: return ([], .paragraphSpacingBefore(7.0))
+            case .paragraphSpacing: return ([], .paragraphSpacing(8.0))
+            case .lineHeightMultiple: return ([], .lineHeightMultiple(2.0))
+            case .minimumLineHeight: return ([], .minimumLineHeight(90.0))
+            case .maximumLineHeight: return ([], .maximumLineHeight(9.0))
+            case .lineSpacing: return ([], .lineSpacing(10.0))
+            }
+        }
+
+        let string = "abc abc abc abc abc abc\nabc abc"
+        let resolver = FrameResolver()
+        resolver.frameWidth = 100.0
+        resolver.frameHeight = 2000.0
+
+        for name in Attribute.Name.allCases {
+            guard let (base, changed) = change(of: name) else {
+                continue
+            }
+
+            var text = Typesetter(string: string, defaultAttributes: [.typeface(typeface)])
+            if !base.isEmpty {
+                text.setAttributes(base, in: 0 ..< text.length)
+            }
+            var other = text
+            XCTAssertTrue(other.setAttribute(changed, in: 0 ..< other.length), "\(name)")
+
+            resolver.typesetter = text
+            let first = try XCTUnwrap(resolver.makeFrame(codeUnitRange: 0 ..< text.length))
+            resolver.typesetter = other
+            let second = try XCTUnwrap(resolver.makeFrame(codeUnitRange: 0 ..< other.length))
+
+            XCTAssertNotEqual(first, second, "\(name)")
+        }
     }
 
     func testADefaultColorPaintsTheRuns() {
@@ -451,11 +516,53 @@ final class TypesetterTextTests: XCTestCase {
         XCTAssertEqual(copy.attribute(.link, at: 0), .link(url))
     }
 
-    func testRunsTellTheirObliqueness() {
-        var text = Typesetter(string: "abc", defaultAttributes: [.typeface(typeface)])
-        text.setAttribute(.obliqueness(0.25), in: 0 ..< 3)
+    func testEqualityWithReplacements() {
+        final class Box: TextReplacement {
+            var ascent: CGFloat { 10.0 }
+            var descent: CGFloat { 2.0 }
+            var leading: CGFloat { 0.0 }
+            var width: CGFloat { 30.0 }
+            func draw(in context: CGContext) { }
+        }
 
-        XCTAssertEqual(text.makeSimpleLine(codeUnitRange: 0 ..< 3).runs.first?.obliqueness, 0.25)
+        let defaults: [Attribute] = [.typeface(typeface), .typeSize(10.0)]
+        weak var weakBox: Box?
+
+        autoreleasepool {
+            let box = Box()
+            weakBox = box
+
+            let source = NSMutableAttributedString(string: "a\u{FFFC}b")
+            source.addAttribute(.replacement, value: box, range: NSRange(location: 1, length: 1))
+
+            // Separate texts that hold the same replacement are equal, however they were built.
+            let first = Typesetter(text: source, defaultAttributes: defaults)
+            var built = Typesetter(defaultAttributes: defaults)
+            built.append("a\u{FFFC}b")
+            built.setAttribute(.replacement(box), in: 1 ..< 2)
+
+            XCTAssertEqual(first, Typesetter(text: source, defaultAttributes: defaults))
+            XCTAssertEqual(first, built)
+
+            // Another replacement makes a difference.
+            var other = built
+            other.setAttribute(.replacement(Box()), in: 1 ..< 2)
+            XCTAssertNotEqual(built, other)
+        }
+
+        // Nothing keeps the replacement once the texts are gone.
+        XCTAssertNil(weakBox)
+    }
+
+    func testDefaultColorsAreCompared() {
+        let defaults: [Attribute] = [.typeface(typeface), .typeSize(10.0)]
+        var colored = defaults
+        colored.append(.foregroundColor(.red))
+
+        XCTAssertNotEqual(
+            Typesetter(string: "abc", defaultAttributes: defaults),
+            Typesetter(string: "abc", defaultAttributes: colored)
+        )
     }
 
     func testAttributesAreSetInOneBatch() throws {

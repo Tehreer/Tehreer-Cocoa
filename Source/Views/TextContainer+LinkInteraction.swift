@@ -54,7 +54,7 @@ public extension TTextViewDelegate {
 }
 
 /// What a touch can press in a `TTextView`.
-enum InteractionTarget {
+enum InteractionTarget: Equatable {
     case link(URL, Range<Int>)
     case replacement(TextReplacement, Range<Int>)
 
@@ -73,12 +73,12 @@ enum InteractionTarget {
         return false
     }
 
-    func isSame(as other: InteractionTarget) -> Bool {
-        switch (self, other) {
-        case (.link(_, let first), .link(_, let second)):
-            return first == second
-        case (.replacement(let first, _), .replacement(let second, _)):
-            return first === second
+    static func == (lhs: InteractionTarget, rhs: InteractionTarget) -> Bool {
+        switch (lhs, rhs) {
+        case (.link(let lhsURL, let lhsRange), .link(let rhsURL, let rhsRange)):
+            return lhsURL == rhsURL && lhsRange == rhsRange
+        case (.replacement(let lhsValue, let lhsRange), .replacement(let rhsValue, let rhsRange)):
+            return lhsValue === rhsValue && lhsRange == rhsRange
         default:
             return false
         }
@@ -190,7 +190,7 @@ final class LinkInteractionRecognizer: UIGestureRecognizer, UIGestureRecognizerD
         let position = touch.location(in: container)
         let isSlop = abs(position.x - startPosition.x) > touchSlop || abs(position.y - startPosition.y) > touchSlop
 
-        if isSlop || container.interactionTarget(at: position)?.isSame(as: pressed) != true {
+        if isSlop || container.interactionTarget(at: position) != pressed {
             fail()
         }
     }

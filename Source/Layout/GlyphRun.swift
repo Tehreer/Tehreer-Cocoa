@@ -429,6 +429,64 @@ public struct GlyphRun: Sendable {
     }
 }
 
+// MARK: - Equatable
+
+extension GlyphRun: Equatable {
+    /// Two runs are equal if they were made from the same text and have the same glyphs at the same
+    /// places with the same looks. The typeface and the replacement are compared by identity.
+    public static func == (lhs: GlyphRun, rhs: GlyphRun) -> Bool {
+        if lhs.storage === rhs.storage {
+            return true
+        }
+
+        return lhs.hasSamePlacement(as: rhs)
+            && lhs.hasSameLooks(as: rhs)
+            && lhs.hasSameGlyphs(as: rhs)
+            && lhs.string == rhs.string
+    }
+
+    private func hasSamePlacement(as other: GlyphRun) -> Bool {
+        guard codeUnitRange == other.codeUnitRange,
+              startExtraLength == other.startExtraLength,
+              endExtraLength == other.endExtraLength,
+              bidiLevel == other.bidiLevel,
+              writingDirection == other.writingDirection else {
+            return false
+        }
+
+        return origin == other.origin
+            && width == other.width
+            && ascent == other.ascent
+            && descent == other.descent
+            && leading == other.leading
+    }
+
+    private func hasSameLooks(as other: GlyphRun) -> Bool {
+        guard TRGlyphRunGetTypeface(core) == TRGlyphRunGetTypeface(other.core),
+              typeSize == other.typeSize,
+              scaleX == other.scaleX,
+              scaleY == other.scaleY,
+              obliqueness == other.obliqueness,
+              replacement === other.replacement else {
+            return false
+        }
+
+        return foregroundColor == other.foregroundColor
+            && link == other.link
+            && backgroundColor == other.backgroundColor
+            && decorationColor == other.decorationColor
+            && hasUnderline == other.hasUnderline
+            && hasStrikethrough == other.hasStrikethrough
+    }
+
+    private func hasSameGlyphs(as other: GlyphRun) -> Bool {
+        return glyphIDs.elementsEqual(other.glyphIDs)
+            && glyphOffsets.elementsEqual(other.glyphOffsets)
+            && glyphAdvances.elementsEqual(other.glyphAdvances)
+            && clusterMap.elementsEqual(other.clusterMap)
+    }
+}
+
 // MARK: - Collections
 
 extension GlyphRun {

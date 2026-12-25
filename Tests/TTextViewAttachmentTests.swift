@@ -176,7 +176,7 @@ final class TTextViewAttachmentTests: TTextViewTestCase {
         block.contentHeight = 200.0
         block.setNeedsResize()
 
-        wait("the reframe") { textView.textFrame != nil && !ComposedFrame.isSame(textView.textFrame, oldFrame) }
+        wait("the reframe") { textView.textFrame != nil && textView.textFrame != oldFrame }
         spin(0.2)
         textView.layoutIfNeeded()
 
@@ -195,7 +195,8 @@ final class TTextViewAttachmentTests: TTextViewTestCase {
 
         spin(0.5)
 
-        XCTAssertTrue(ComposedFrame.isSame(textView.textFrame, oldFrame))
+        // The same frame of Core, as an equal one could also come from a new layout.
+        XCTAssertEqual(textView.textFrame?.core, oldFrame.core)
     }
 
     func testTheViewIsKeptOutOfSightWhileItIsResizedUnlessTheAttachmentSaysOtherwise() {
@@ -328,7 +329,7 @@ final class TTextViewAttachmentTests: TTextViewTestCase {
         let oldFrame = textView.textFrame!
 
         textView.extraLineSpacing = 6.0
-        wait("the reframe") { textView.textFrame != nil && !ComposedFrame.isSame(textView.textFrame, oldFrame) }
+        wait("the reframe") { textView.textFrame != nil && textView.textFrame != oldFrame }
         spin(0.2)
         textView.layoutIfNeeded()
 

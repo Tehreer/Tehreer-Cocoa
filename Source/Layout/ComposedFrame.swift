@@ -64,12 +64,6 @@ public struct ComposedFrame: Sendable {
         return storage.objects
     }
 
-    /// Returns whether two frames are the same frame of Core, which is the case for a frame and
-    /// its copies. The views tell with it whether they were laid out again.
-    static func isSame(_ first: ComposedFrame?, _ second: ComposedFrame?) -> Bool {
-        return first?.storage === second?.storage
-    }
-
     /// The UTF-16 range of this frame in source string.
     public var codeUnitRange: Range<Int> {
         return Int(TRComposedFrameGetStartIndex(core)) ..< Int(TRComposedFrameGetEndIndex(core))
@@ -228,6 +222,28 @@ public struct ComposedFrame: Sendable {
                 TRPoint(x: TRFloat(point.x), y: TRFloat(point.y))
             )
         }
+    }
+}
+
+// MARK: - Equatable
+
+extension ComposedFrame: Equatable {
+    /// Two frames are equal if they were made from the same text and have the same size and the
+    /// same lines. They need not be the same frame: two frames that are resolved separately from
+    /// the same input are equal.
+    public static func == (lhs: ComposedFrame, rhs: ComposedFrame) -> Bool {
+        if lhs.storage === rhs.storage {
+            return true
+        }
+
+        guard lhs.codeUnitRange == rhs.codeUnitRange,
+              lhs.width == rhs.width,
+              lhs.height == rhs.height,
+              lhs.string == rhs.string else {
+            return false
+        }
+
+        return lhs.lines.elementsEqual(rhs.lines)
     }
 }
 
