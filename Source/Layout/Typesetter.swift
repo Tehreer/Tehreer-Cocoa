@@ -88,20 +88,14 @@ final class TypesetterStorage: @unchecked Sendable {
     }
 }
 
-/// The `Typesetter` structure represents the text of Core: UTF-16 code units along with the
-/// attributes of their ranges, such as typeface, type size, colors, decorations, language and font
-/// features. A typesetter lays out a text.
+/// The `Typesetter` structure represents a text, as UTF-16 code units along with the attributes of
+/// their ranges, such as typeface, type size, colors, decorations, language and font features. A
+/// typesetter lays out a text.
 ///
-/// A typesetter is a value. A copy of it is independent: editing one never changes another, so a
-/// text that is shared stays the same for those who use it. Copies can be used and edited from
-/// different threads, but one variable cannot, as with an `Array`: it must not be changed while
-/// another thread reads or changes it, because the check that the text is not shared is not
-/// synchronized. Declare it with `var` to edit it. The first edit of a copy that shares its text with another
-/// makes a copy of the text, which takes time in proportion to its length; the edits after it
-/// change the text in place.
-///
-/// A text that was made from a string or an attributed string is not editable in Core until it is
-/// edited the first time, which makes a copy of it in the same way.
+/// A typesetter is a value. A copy of it is independent: editing one never changes another. Copies
+/// can be used and edited from different threads, but one variable cannot, as with an `Array`: it
+/// must not be changed while another thread reads or changes it. Declare it with `var` to edit
+/// it.
 public struct Typesetter: @unchecked Sendable {
     // The storage is only edited while it is not shared, see `makeEditable()`.
     var storage: TypesetterStorage
@@ -166,8 +160,8 @@ public struct Typesetter: @unchecked Sendable {
         )
     }
 
-    /// Creates a typesetter of the attributed string. The attributes that Core knows are set on the
-    /// ranges: the keys of `NSAttributedString.Key` that are listed in `setAttribute(_:value:in:)`.
+    /// Creates a typesetter of the attributed string. The attributes of the keys that are listed in
+    /// `setAttribute(_:value:in:)` are set on the ranges.
     ///
     /// - Parameters:
     ///   - text: The text that needs to be typeset.
@@ -205,8 +199,6 @@ public struct Typesetter: @unchecked Sendable {
     }
 
     /// The string of this text.
-    ///
-    /// The string is made the first time it is asked for after the text is edited.
     public var string: String {
         return storage.stringCache.get { string(in: 0 ..< length) ?? "" }
     }
@@ -232,7 +224,7 @@ public struct Typesetter: @unchecked Sendable {
     }
 
     /// The attributed string of this text. It is the one that this text was made from, if it was,
-    /// and otherwise it is made of the attributes of Core.
+    /// and otherwise it is made of the text and its attributes.
     public var attributedString: NSAttributedString {
         if let source = storage.source {
             return source
@@ -715,10 +707,10 @@ public struct Typesetter: @unchecked Sendable {
         }
     }
 
-    /// Begins a batch of edits, which Core handles together when `endEditing()` is called. No line
-    /// can be made, and no copy can be edited, until it ends. The attributes can be set and removed in a batch, and each
-    /// paragraph that they change is shaped once, at its end, so a text with many attributes is
-    /// built in a batch. Batches do not nest.
+    /// Begins a batch of edits, which are handled together when `endEditing()` is called. No line
+    /// can be made, and no copy can be edited, until it ends. The attributes can be set and removed
+    /// in a batch, and each paragraph that they change is shaped once, at its end, so a text with
+    /// many attributes is built in a batch. Batches do not nest.
     ///
     /// - Precondition: This typesetter is not in a batch already.
     public mutating func beginEditing() {
@@ -1077,11 +1069,9 @@ extension Typesetter: Equatable {
     /// Returns whether two typesetters have the same text, with the same attributes and the same
     /// default attributes.
     ///
-    /// A typesetter and its copies are equal at once until one of them is edited. Otherwise the
-    /// texts are compared, which takes time that is proportional to their lengths. The attributes
-    /// are those that Core knows, as `attributes(at:)` returns them, so an attribute that it does
-    /// not know does not count. Values that are not `Equatable`, such as the typeface or a text
-    /// replacement, are equal if they are the same object.
+    /// The attributes are those that `attributes(at:)` returns, so any other one does not count.
+    /// Values that are not `Equatable`, such as the typeface or a text replacement, are equal if
+    /// they are the same object.
     public static func == (lhs: Typesetter, rhs: Typesetter) -> Bool {
         if lhs.storage === rhs.storage {
             return true

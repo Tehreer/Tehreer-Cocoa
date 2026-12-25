@@ -41,8 +41,6 @@ final class GlyphRunStorage: @unchecked Sendable {
 }
 
 /// A glyph run is a collection of consecutive glyphs sharing the same attributes and direction.
-///
-/// A glyph run is an immutable value. Copying it is cheap, as the copies share the glyphs.
 public struct GlyphRun: Sendable {
     private let storage: GlyphRunStorage
 

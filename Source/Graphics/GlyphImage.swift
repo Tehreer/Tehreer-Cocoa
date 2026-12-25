@@ -37,9 +37,6 @@ final class GlyphImageStorage: @unchecked Sendable {
 
 /// The `GlyphImage` structure represents the image of a glyph that a renderer gets from its glyph
 /// cache. The pixels are not exposed, the image is drawn through its layer.
-///
-/// A glyph image is an immutable value. Copying it is cheap, as the copies share the image and its
-/// layer.
 public struct GlyphImage: Sendable {
     /// Specifies how the pixels of a glyph image are stored.
     public enum Format: Sendable {
@@ -86,8 +83,7 @@ public struct GlyphImage: Sendable {
         return Int(TRGlyphImageGetHeight(core))
     }
 
-    /// The layer that this image is drawn from, which is made the first time it is asked for and is
-    /// kept with the image. It is `nil` if the image has no pixels.
+    /// The layer that this image is drawn from. It is `nil` if the image has no pixels.
     public var layer: CGLayer? {
         return GlyphLayers.layer(of: core)
     }

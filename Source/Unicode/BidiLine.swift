@@ -40,8 +40,6 @@ final class BidiLineStorage: @unchecked Sendable {
 /// Algorithm. Instead of reordering the characters as stated by rule L2, it allows to query and
 /// iterate over reordered level runs. The caller is responsible to reorder the characters manually,
 /// if required.
-///
-/// A line is an immutable value. Copying it is cheap, as the copies share the runs.
 public struct BidiLine: Sendable {
     private let storage: BidiLineStorage
 
@@ -155,9 +153,10 @@ extension BidiLine {
         }
     }
 
-    /// An iterator over the mirrored characters. It is a class, unlike the line, because it owns a
-    /// mirror locator that moves on with each element and that a copy must not share.
+    /// An iterator over the mirrored characters.
     public final class MirrorIterator: IteratorProtocol {
+        // A class, unlike the line: it owns a mirror locator that moves on with each element, and
+        // a copy must not share it.
         private let owner: BidiLine
         private let locator: SBMirrorLocatorRef
         private let agent: UnsafePointer<SBMirrorAgent>

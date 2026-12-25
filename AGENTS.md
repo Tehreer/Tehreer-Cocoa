@@ -25,6 +25,9 @@ Read the doc before working in its area; each is loaded only when needed.
 ## Code style of the wrapper
 
 - **Copyright header.** A newly introduced file says `Copyright (C) 2026 Muhammad Tayyab Akram`. A file that already existed and is touched gets a range from its first year to 2026 (`2019-2026`; a single old year becomes `2019-2026`; a file first written in 2026 stays `2026`). Check with `git status`: new/untracked files have one year, modified files end with `-2026`.
+- **Public documentation.** The doc comment of a public declaration describes what a caller can
+  observe. It does not mention Core, storage, sharing, caching, laziness or temporary buffers; those
+  belong in the guides of `docs/` and in the comments of internal code.
 - **No dots in file names** besides the extension: `Renderer+Tehreer.swift`, not `Renderer.RenderingStyle+Tehreer.swift`. Put the conversions of nested types in the file of their outer type (`Typeface+Tehreer.swift` has `Weight`, `Width`, `Slope`).
 - **Calls break only when they do not fit in 100 columns.** A call that fits stays on one line, however many arguments it has. A call that does not fit uses the modern style: the line ends with the opening parenthesis, every argument has a line of its own (indented 4 more than the line that holds the call), and the closing parenthesis starts a line with the indentation of the call:
   ```swift

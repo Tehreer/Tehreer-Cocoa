@@ -282,9 +282,6 @@ public final class Renderer {
     ///   - offsets: The glyph offsets.
     ///   - advances: The glyph advances.
     /// - Returns: A rectangle that tightly encloses the images of specified glyphs.
-    ///
-    /// The collections of a glyph run or a shaping result are read without being copied. Any other
-    /// collection is converted into temporary buffers.
     public func computeInkBox<GS, OS, AS>(forGlyphs glyphIDs: GS, offsets: OS, advances: AS) -> CGRect
         where GS: RandomAccessCollection, GS.Index == Int, GS.Element == GlyphID,
               OS: RandomAccessCollection, OS.Index == Int, OS.Element == CGPoint,
@@ -596,9 +593,6 @@ public final class Renderer {
     ///   - offsets: The glyph offsets.
     ///   - advances: The glyph advances.
     /// - Returns: The cumulative path of specified glyphs.
-    ///
-    /// The collections of a glyph run or a shaping result are read without being copied. Any other
-    /// collection is converted into temporary buffers.
     public func generatePath<GS, OS, AS>(glyphIDs: GS, offsets: OS, advances: AS) -> CGPath?
         where GS: RandomAccessCollection, GS.Index == Int, GS.Element == GlyphID,
               OS: RandomAccessCollection, OS.Index == Int, OS.Element == CGPoint,

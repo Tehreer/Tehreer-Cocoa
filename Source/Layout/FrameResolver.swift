@@ -21,9 +21,8 @@ import CoreGraphics
 import Foundation
 import UIKit
 
-/// This class resolves text frames by using a typesetter object. It is backed by the frame resolver
-/// of Core, which holds every setting. It is a configuration object, so it must not be
-/// used from several threads at a time.
+/// This class resolves text frames by using a typesetter object. It is a configuration object, so
+/// it must not be used from several threads at a time.
 public final class FrameResolver {
     private let core: TRFrameResolverRef
 

@@ -45,8 +45,6 @@ final class ComposedFrameStorage: @unchecked Sendable {
 
 /// Represents a frame containing multiple lines of text. It is the output resulting from
 /// text-framing process performed by a typesetter.
-///
-/// A composed frame is an immutable value. Copying it is cheap, as the copies share the frame.
 public struct ComposedFrame: Sendable {
     private let storage: ComposedFrameStorage
 
@@ -97,8 +95,7 @@ public struct ComposedFrame: Sendable {
         return CGFloat(TRComposedFrameGetHeight(core))
     }
 
-    /// The lines of this frame. They are made the first time they are asked for, by whichever copy
-    /// of the frame is asked first, and shared by all of them.
+    /// The lines of this frame.
     public var lines: Lines {
         return Lines(storage.lineCache.get {
             (0 ..< TRComposedFrameGetLineCount(core)).map {

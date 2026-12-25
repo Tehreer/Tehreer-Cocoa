@@ -44,8 +44,6 @@ final class ComposedLineStorage: @unchecked Sendable {
 }
 
 /// Represents a line of text consisting of an array of `GlyphRun` values in visual order.
-///
-/// A composed line is an immutable value. Copying it is cheap, as the copies share the line.
 public struct ComposedLine: Sendable {
     private let storage: ComposedLineStorage
 
@@ -131,8 +129,7 @@ public struct ComposedLine: Sendable {
         return CGFloat(TRComposedLineGetTrailingWhitespaceExtent(core))
     }
 
-    /// The glyph runs of this line in visual order. They are made the first time they are asked for,
-    /// by whichever copy of the line is asked first, and shared by all of them.
+    /// The glyph runs of this line in visual order.
     public var runs: Runs {
         return Runs(storage.runCache.get {
             (0 ..< TRComposedLineGetGlyphRunCount(core)).map {

@@ -33,13 +33,11 @@ public typealias TypeFamilyID = Int
 /// renderer, along with optionally `Renderer` settings like `typeSize`, `skewX`, `scaleX`, to
 /// specify how text appears when drawn (and measured).
 ///
-/// Everything a typeface tells is read from Core when it is asked for, or the first time it is, in
-/// a thread safe manner. The typeface of Core is immutable and safe to use from any thread.
+/// A typeface is immutable and can be used from any thread.
 ///
 /// The variation and color instances of a typeface tell the same axes, named styles, palettes and
-/// bitmap strikes as it does, as those belong to the font. They are read once and shared by all of
-/// the instances. What a font does not have, such as the axes of a font that is not variable, is
-/// `nil`, not an empty array.
+/// bitmap strikes as it does, as those belong to the font. What a font does not have, such as the
+/// axes of a font that is not variable, is `nil`, not an empty array.
 // Unchecked because everything is set once in the initializers.
 public final class Typeface: @unchecked Sendable {
     /// The typeface of Core that answers everything about the font.
@@ -135,8 +133,8 @@ public final class Typeface: @unchecked Sendable {
 
     /// Returns a variation instance of this typeface with the specified design coordinates.
     ///
-    /// Core limits each coordinate to the range of its axis. The instance still tells the
-    /// coordinates as they are given here, so they can be compared with what was passed.
+    /// A coordinate outside the range of its axis is limited to that range, while the
+    /// `variationCoordinates` of the instance stay as they are given here.
     ///
     /// - Parameter coordinates: The variation design coordinates, one for each variation axis.
     /// - Returns: A variation instance of this typeface with the specified design coordinates, or

@@ -18,10 +18,9 @@ internal import Tehreer
 
 import Foundation
 
-/// The `TypefaceManager` class provides management activities related to typefaces. The registry
-/// itself lives in Tehreer Core, which identifies typefaces by integer tags, groups them into
-/// families and picks the typeface of a family that is closest to a requested width, weight and
-/// slope, as described by CSS Fonts Level 4.
+/// The `TypefaceManager` class provides management activities related to typefaces. It identifies
+/// typefaces by integer tags, groups them into families and picks the typeface of a family that is
+/// closest to a requested width, weight and slope, as described by CSS Fonts Level 4.
 public final class TypefaceManager: Sendable {
     public static let `default` = TypefaceManager()
 
