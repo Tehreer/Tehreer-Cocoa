@@ -14,14 +14,20 @@
 // limitations under the License.
 //
 
+import Testing
 import UIKit
-import XCTest
 @testable import TehreerCocoa
+
+/// The suites that show views. They run one at a time, as they share the main thread and the
+/// screen, so a suite that shows a view has to be in here.
+@MainActor
+@Suite(.serialized)
+enum ViewTests {}
 
 /// A fixture that shows a `TTextView` in a window and waits for the text to be framed. The test
 /// font is the one of the demo.
 @MainActor
-class TTextViewTestCase: XCTestCase {
+class TTextViewFixture {
     static let typeface: Typeface = {
         let path = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
@@ -32,62 +38,64 @@ class TTextViewTestCase: XCTestCase {
         return FontFile(path: path)!.typefaces[0]
     }()
 
-    var window: UIWindow!
-    var textView: TTextView!
+    let window: UIWindow
+    let textView: TTextView
 
-    override func setUp() async throws {
-        try await super.setUp()
-
+    init() {
         window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
         window.makeKeyAndVisible()
 
         textView = TTextView(frame: window.bounds)
-        textView.typeface = TTextViewTestCase.typeface
+        textView.typeface = TTextViewFixture.typeface
         textView.textSize = 24.0
         textView.contentInsetAdjustmentBehavior = .never
         window.addSubview(textView)
     }
 
-    override func tearDown() async throws {
-        textView = nil
-        window = nil
-
-        try await super.tearDown()
-    }
+    // The views are released on the main thread, wherever the test ends.
+    isolated deinit {}
 
     func urduText(_ count: Int) -> String {
         return String(repeating: "یہ ایک لمبی کہانی کا حصہ ہے جو کئی سطروں پر پھیلی ہوئی ہے۔ ", count: count)
     }
 
-    func spin(_ seconds: TimeInterval = 0.05) {
-        RunLoop.current.run(until: Date(timeIntervalSinceNow: seconds))
+    /// Lets the main thread do what is waiting for it. A run loop that is run by a test does not do
+    /// so, as the test itself is a job of the main queue.
+    func spin(_ seconds: TimeInterval = 0.05) async throws {
+        try await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000.0))
     }
 
-    /// Waits until `condition` holds, running the main loop and laying the view out.
-    func wait(_ message: String, timeout: TimeInterval = 10.0, until condition: () -> Bool) {
+    /// Waits until `condition` holds, letting the main thread work and laying the view out.
+    func wait(
+        _ message: String,
+        timeout: TimeInterval = 10.0,
+        sourceLocation: SourceLocation = #_sourceLocation,
+        until condition: () -> Bool
+    ) async throws {
         let deadline = Date(timeIntervalSinceNow: timeout)
 
         while !condition() && Date() < deadline {
             textView.layoutIfNeeded()
-            spin()
+            try await spin()
         }
 
-        XCTAssertTrue(condition(), "Timed out waiting for \(message)")
+        let isMet = condition()
+        #expect(isMet, "Timed out waiting for \(message)", sourceLocation: sourceLocation)
     }
 
     /// Waits until the text is framed and its line boxes are in, which is when its lines show.
-    func awaitFrame(file: StaticString = #filePath, line: UInt = #line) {
-        wait("the frame") {
+    func awaitFrame(sourceLocation: SourceLocation = #_sourceLocation) async throws {
+        try await wait("the frame", sourceLocation: sourceLocation) {
             textView.textFrame != nil && textView.container.subviews.contains { $0 is LineView }
         }
 
-        spin(0.2)
+        try await spin(0.2)
         textView.layoutIfNeeded()
     }
 
-    func show(_ text: String) {
+    func show(_ text: String, sourceLocation: SourceLocation = #_sourceLocation) async throws {
         textView.text = text
-        awaitFrame()
+        try await awaitFrame(sourceLocation: sourceLocation)
     }
 
     var lines: [ComposedLine] {
