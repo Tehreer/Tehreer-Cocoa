@@ -51,7 +51,9 @@ Source/
   Unicode/     SheenBidi wrappers (Bidi*, Script, CodePoint, BidiClass, GeneralCategory)
   Utilities/   Mutex, Locked, Lazy, CoreBacked
   Views/ SwiftUI/   UI only
-Tests/         Swift Testing, uses the fixture fonts of Core (TestFonts.path → Libraries/TehreerCore/Tests/Fonts)
+Tests/         Swift Testing, uses the fixture fonts of Core (TestFonts.path → Libraries/TehreerCore/Tests/Fonts).
+               A test file is in the folder that its source file has in Source/ (Graphics, Layout, SFNT/Tables, ...);
+               the helpers that all of them share are at the top
 ```
 
 Every file that touches `TR*` has `internal import Tehreer` (SheenBidi: `internal import SheenBidi`). Core types must never appear in a public or `@inlinable` signature; keep them in `private`/internal members.

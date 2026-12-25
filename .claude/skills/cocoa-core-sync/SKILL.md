@@ -21,7 +21,7 @@ Repo rules (principles, style, build, tests, commits) are in `AGENTS.md`; wrappe
    (`swift build` fails on macOS: no UIKit.) Fix bridging files first, then wrappers, then views, tests, Demo.
 4. **Coverage check.** List `TR_PUBLIC` functions and the ones never used in Swift:
    ```bash
-   cat Source/*/*.swift Source/*/*/*.swift Tests/*.swift > /tmp/_all.swift
+   cat Source/*/*.swift Source/*/*/*.swift Tests/*.swift Tests/*/*.swift Tests/*/*/*.swift > /tmp/_all.swift
    for f in Libraries/TehreerCore/Headers/Tehreer/TR*.h; do grep TR_PUBLIC $f | grep -oE 'TR[A-Za-z0-9]+\(' | tr -d '(' | sort -u | while read fn; do grep -qw $fn /tmp/_all.swift || echo "$(basename $f .h): $fn"; done; done
    ```
    What remains must be deliberate (Retain/Release pairs, `TRReplacementComputeRoom`, `TRSheenBidi`, `TehreerCore.version` reads `TRVersionGetString`).

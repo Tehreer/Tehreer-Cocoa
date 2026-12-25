@@ -32,6 +32,7 @@ class TTextViewFixture {
         let path = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
+            .deletingLastPathComponent()
             .appendingPathComponent("Demo/Fonts/NafeesWeb.ttf")
             .path
 
