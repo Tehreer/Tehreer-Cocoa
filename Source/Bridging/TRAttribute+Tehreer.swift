@@ -112,11 +112,7 @@ extension TRAttribute {
 
     /// The attribute of Core that stands for one of the wrapper, noting in `objects` what it refers
     /// to. It is `nil` if the attribute could not be made.
-    static func make(
-        _ attribute: Attribute,
-        objects: inout CoreTextObjects,
-        replacementCore: (any TextReplacement) -> TRReplacementRef? = { _ in nil }
-    ) -> Converted? {
+    static func make(_ attribute: Attribute, objects: inout CoreTextObjects) -> Converted? {
         let type = attribute.name.coreType
 
         switch attribute {
@@ -134,7 +130,7 @@ extension TRAttribute {
         case .obliqueness(let skew):
             return (.obliqueness(skew), nil)
         case .replacement(let replacement):
-            guard let core = replacementCore(replacement) else {
+            guard let core = ReplacementManager.shared.core(for: replacement) else {
                 return nil
             }
 

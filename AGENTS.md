@@ -71,5 +71,5 @@ xcodebuild build -project Demo/Demo.xcodeproj -scheme DemoSwiftUI -destination '
 ```
 - Run long jobs in the background with output to a file; keep derived data in the scratchpad and delete it afterwards (the disk is tight). A "Restarting after unexpected exit" line means a crash; read the lines before it.
 - Never `pkill -f "xcodebuild test"` from a command containing that text (it kills its own shell).
-- Tests: `RendererTests`, `TypesetterTests`, `TypesetterTextTests`, `DrawTests` (pixel counts on a bitmap), `TypefaceManagerTests` (unregister in `tearDown`; the manager is process-global), `TypefaceTests`, `FontFileTests`, `SFNTTableTests`, `TTextView*Tests`, `LazyTextManagerTests` (the SwiftUI `ScrollableText`). Fixtures are the fonts of Core. Add a test for every bridged capability, next to the neighbouring one.
+- Tests: `RendererTests`, `TypesetterTests`, `TypesetterTextTests`, `DrawTests` (pixel counts on a bitmap), `TypefaceManagerTests` (unregister in `tearDown`; the manager is process-global), `TypefaceTests`, `FontFileTests`, `SFNTTableTests`, `TTextView*Tests`, `LazyTextManagerTests` (the SwiftUI `ScrollableText`), `ReplacementManagerTests`. Fixtures are the fonts of Core. Add a test for every bridged capability, next to the neighbouring one.
 - Commit only when asked; tag `[lib]`/`[test]`; stage explicit files (not `.build/`).

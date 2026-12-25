@@ -40,10 +40,6 @@ final class TypesetterStorage: @unchecked Sendable {
 
     var objects: CoreTextObjects
 
-    // The replacements of Core that are made for the replacements of the wrapper. One is made for
-    // each of them, so that Core takes the ranges of it as a single run if nothing else changes.
-    var replacementCores: [ObjectIdentifier: TRReplacementRef] = [:]
-
     var isEditing = false
 
     private(set) var stringCache = Lazy<String>()
@@ -57,11 +53,6 @@ final class TypesetterStorage: @unchecked Sendable {
     }
 
     deinit {
-        // The text holds the replacements too.
-        for replacement in replacementCores.values {
-            TRReplacementRelease(replacement)
-        }
-
         TRTypesetterRelease(core)
     }
 
@@ -869,18 +860,7 @@ public struct Typesetter: @unchecked Sendable {
 
     // Gives an attribute to Core, keeping the object that it stands for.
     private func set(_ attribute: Attribute, in range: Range<Int>) -> Bool {
-        let converted = TRAttribute.make(attribute, objects: &storage.objects) { (replacement) in
-            let identifier = ObjectIdentifier(replacement)
-
-            if let core = storage.replacementCores[identifier] ?? replacement.makeCoreReplacement() {
-                storage.replacementCores[identifier] = core
-                return core
-            }
-
-            return nil
-        }
-
-        guard let converted else {
+        guard let converted = TRAttribute.make(attribute, objects: &storage.objects) else {
             return false
         }
 
@@ -948,12 +928,6 @@ extension Typesetter: Equatable {
     ///
     /// The typeface and a text replacement are equal if they are the same object.
     public static func == (lhs: Typesetter, rhs: Typesetter) -> Bool {
-        if lhs.storage === rhs.storage {
-            return true
-        }
-
-        return lhs.length == rhs.length
-            && lhs.defaultAttributes == rhs.defaultAttributes
-            && lhs.attributedString.isEqual(rhs.attributedString)
+        return lhs.storage === rhs.storage || TRTypesetterIsEqual(lhs.core, rhs.core) != 0
     }
 }

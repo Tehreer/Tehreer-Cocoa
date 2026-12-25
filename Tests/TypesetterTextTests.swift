@@ -220,15 +220,9 @@ final class TypesetterTextTests: XCTestCase {
             func draw(in context: CGContext) { }
         }
 
-        let replaced = Typesetter(
-            string: "abc",
-            defaultAttributes: [.typeface(typeface), .replacement(Box())]
-        )
-        let plain = Typesetter(string: "abc", defaultAttributes: [.typeface(typeface)])
-
         XCTAssertEqual(
-            replaced.makeSimpleLine(codeUnitRange: 0 ..< 3).width,
-            plain.makeSimpleLine(codeUnitRange: 0 ..< 3).width
+            Typesetter(string: "abc", defaultAttributes: [.typeface(typeface), .replacement(Box())]),
+            Typesetter(string: "abc", defaultAttributes: [.typeface(typeface)])
         )
     }
 

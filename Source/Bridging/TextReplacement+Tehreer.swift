@@ -19,10 +19,10 @@ internal import Tehreer
 import CoreGraphics
 import Foundation
 
-/// The replacement of Core for a `TextReplacement` of the wrapper, which keeps the object that
-/// decides the room.
+/// What a replacement of Core asks for its room, which is the `TextReplacement` of the wrapper.
 private final class ReplacementBox {
-    let replacement: TextReplacement
+    // Weak, because `ReplacementManager` keeps the replacement of Core, which keeps this box.
+    weak var replacement: TextReplacement?
 
     init(_ replacement: TextReplacement) {
         self.replacement = replacement
@@ -40,9 +40,9 @@ private final class ReplacementBox {
         }
 
         return TRReplacementRoom(
-            ascent: TRFloat(replacement.ascent),
-            descent: TRFloat(replacement.descent),
-            extent: TRFloat(replacement.width)
+            ascent: TRFloat(replacement?.ascent ?? 0),
+            descent: TRFloat(replacement?.descent ?? 0),
+            extent: TRFloat(replacement?.width ?? 0)
         )
     }
 }
@@ -50,7 +50,7 @@ private final class ReplacementBox {
 extension TextReplacement {
     /// Creates the replacement of Core for this replacement, which the caller owns. Core only uses
     /// its room to lay out the line, while the drawing is left to the wrapper.
-    func makeCoreReplacement() -> TRReplacementRef? {
+    func makeCoreReplacement(isBlock: Bool) -> TRReplacementRef? {
         var callbacks = TRReplacementCallbacks()
         callbacks.computeRoom = { (user, layoutWidth, room) in
             let box = Unmanaged<ReplacementBox>.fromOpaque(user!).takeUnretainedValue()
@@ -60,7 +60,6 @@ extension TextReplacement {
             Unmanaged<ReplacementBox>.fromOpaque(user!).release()
         }
 
-        let isBlock = (self as? ViewAttachment)?.isBlock == true
         let box = Unmanaged.passRetained(ReplacementBox(self))
 
         let kind = isBlock ? TRReplacementKind(TRReplacementKindBlock)
