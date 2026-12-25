@@ -14,51 +14,51 @@
 // limitations under the License.
 //
 
-import XCTest
+import Testing
 @testable import TehreerCocoa
 
 /// Tests of the additions to typefaces: table reads, scalability, bitmap strikes and glyph names.
-final class TypefaceTests: XCTestCase {
+struct TypefaceTests {
     private func makeTypeface(_ name: String) throws -> Typeface {
-        return try XCTUnwrap(FontFile(path: TestFonts.path(name))).typefaces[0]
+        return try #require(FontFile(path: TestFonts.path(name))).typefaces[0]
     }
 
-    func testTables() throws {
+    @Test func tables() throws {
         let typeface = try makeTypeface("Roboto-Regular.abc.ttf")
         let size = typeface.sizeOfTable("head")
 
-        XCTAssertGreaterThan(size, 0)
-        XCTAssertEqual(typeface.dataOfTable("head")?.count, size)
-        XCTAssertEqual(typeface.dataOfTable("head", offset: 4, length: 8)?.count, 8)
-        XCTAssertEqual(typeface.dataOfTable("head", offset: size - 2, length: 8)?.count, 2)
-        XCTAssertNil(typeface.dataOfTable("head", offset: size, length: 8))
-        XCTAssertEqual(typeface.sizeOfTable("ZZZZ"), 0)
-        XCTAssertNil(typeface.dataOfTable("ZZZZ"))
+        #expect(size > 0)
+        #expect(typeface.dataOfTable("head")?.count == size)
+        #expect(typeface.dataOfTable("head", offset: 4, length: 8)?.count == 8)
+        #expect(typeface.dataOfTable("head", offset: size - 2, length: 8)?.count == 2)
+        #expect(typeface.dataOfTable("head", offset: size, length: 8) == nil)
+        #expect(typeface.sizeOfTable("ZZZZ") == 0)
+        #expect(typeface.dataOfTable("ZZZZ") == nil)
     }
 
-    func testIsVariable() throws {
-        XCTAssertFalse(try makeTypeface("Roboto-Regular.abc.ttf").isVariable)
-        XCTAssertTrue(try makeTypeface("Roboto-Variable.abc.ttf").isVariable)
+    @Test func `is variable`() throws {
+        try #expect(!makeTypeface("Roboto-Regular.abc.ttf").isVariable)
+        try #expect(makeTypeface("Roboto-Variable.abc.ttf").isVariable)
     }
 
-    func testScalableAndStrikes() throws {
+    @Test func `scalable and strikes`() throws {
         let outline = try makeTypeface("Roboto-Regular.abc.ttf")
-        XCTAssertTrue(outline.isScalable)
-        XCTAssertTrue(outline.bitmapStrikes.isEmpty)
+        #expect(outline.isScalable)
+        #expect(outline.bitmapStrikes.isEmpty)
 
         let emoji = try makeTypeface("NotoColorEmoji-CBDT.flags.ttf")
-        XCTAssertFalse(emoji.isScalable)
-        XCTAssertFalse(emoji.bitmapStrikes.isEmpty)
+        #expect(!emoji.isScalable)
+        #expect(!emoji.bitmapStrikes.isEmpty)
     }
 
-    func testGlyphNames() throws {
+    @Test func `glyph names`() throws {
         // The names come from the post table of the font.
         let typeface = try makeTypeface("Roboto-Regular.names.ttf")
 
-        XCTAssertEqual(typeface.glyphName(forGlyph: 1), "a")
-        XCTAssertEqual(typeface.glyphName(forGlyph: 0), ".notdef")
-        XCTAssertNil(typeface.glyphName(forGlyph: 100))
-        XCTAssertEqual(typeface.variantGlyphID(forCodePoint: 0x61, selector: 0xFE00), 0)
-        XCTAssertFalse(TehreerCore.version.isEmpty)
+        #expect(typeface.glyphName(forGlyph: 1) == "a")
+        #expect(typeface.glyphName(forGlyph: 0) == ".notdef")
+        #expect(typeface.glyphName(forGlyph: 100) == nil)
+        #expect(typeface.variantGlyphID(forCodePoint: 0x61, selector: 0xFE00) == 0)
+        #expect(!TehreerCore.version.isEmpty)
     }
 }

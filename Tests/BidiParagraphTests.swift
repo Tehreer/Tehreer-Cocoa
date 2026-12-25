@@ -14,43 +14,44 @@
 // limitations under the License.
 //
 
-import XCTest
+import Foundation
+import Testing
 @testable import TehreerCocoa
 
 /// Tests of the paragraphs of the bidirectional algorithm. In the text "abc " + three Hebrew
 /// letters, the first four code units are left-to-right and the last three right-to-left.
-final class BidiParagraphTests: XCTestCase {
+struct BidiParagraphTests {
     private let text = "abc \u{05D0}\u{05D1}\u{05D2}"
 
     private func makeParagraph(of text: String, direction: BaseDirection = .leftToRight) throws -> BidiParagraph {
-        let algorithm = try XCTUnwrap(BidiAlgorithm(string: text))
+        let algorithm = try #require(BidiAlgorithm(string: text))
 
-        return try XCTUnwrap(algorithm.makeParagraph(
+        return try #require(algorithm.makeParagraph(
             codeUnitRange: 0 ..< text.utf16.count,
             direction: direction
         ))
     }
 
-    func testLevelsAndRuns() throws {
+    @Test func `levels and runs`() throws {
         let paragraph = try makeParagraph(of: text)
 
-        XCTAssertEqual(paragraph.codeUnitRange, 0 ..< 7)
-        XCTAssertEqual(paragraph.baseLevel, 0)
-        XCTAssertEqual(Array(paragraph.embeddingLevels), [0, 0, 0, 0, 1, 1, 1])
-        XCTAssertEqual(paragraph.embeddingLevels[text.index(text.startIndex, offsetBy: 5)], 1)
+        #expect(paragraph.codeUnitRange == 0 ..< 7)
+        #expect(paragraph.baseLevel == 0)
+        #expect(Array(paragraph.embeddingLevels) == [0, 0, 0, 0, 1, 1, 1])
+        #expect(paragraph.embeddingLevels[text.index(text.startIndex, offsetBy: 5)] == 1)
 
         let runs = Array(paragraph.logicalRuns)
-        XCTAssertEqual(runs.map { $0.codeUnitRange }, [0 ..< 4, 4 ..< 7])
-        XCTAssertEqual(runs.map { $0.embeddingLevel }, [0, 1])
+        #expect(runs.map { $0.codeUnitRange } == [0 ..< 4, 4 ..< 7])
+        #expect(runs.map { $0.embeddingLevel } == [0, 1])
 
-        let line = try XCTUnwrap(paragraph.makeLine(codeUnitRange: 0 ..< 7))
-        XCTAssertEqual(line.visualRuns.map { $0.codeUnitRange }, [0 ..< 4, 4 ..< 7])
-        XCTAssertNil(paragraph.makeLine(codeUnitRange: 9 ..< 12))
+        let line = try #require(paragraph.makeLine(codeUnitRange: 0 ..< 7))
+        #expect(line.visualRuns.map { $0.codeUnitRange } == [0 ..< 4, 4 ..< 7])
+        #expect(paragraph.makeLine(codeUnitRange: 9 ..< 12) == nil)
 
-        XCTAssertEqual(try makeParagraph(of: text, direction: .rightToLeft).baseLevel, 1)
+        try #expect(makeParagraph(of: text, direction: .rightToLeft).baseLevel == 1)
     }
 
-    func testParagraphIsAValueThatOutlivesTheAlgorithm() throws {
+    @Test func `paragraph is a value that outlives the algorithm`() throws {
         var paragraph: BidiParagraph?
 
         do {
@@ -59,17 +60,17 @@ final class BidiParagraphTests: XCTestCase {
 
         // The paragraph keeps the levels and the string after the algorithm that made it is gone,
         // and so does a collection that was taken from it after the paragraph itself is gone.
-        var copy: BidiParagraph? = try XCTUnwrap(paragraph)
+        var copy = paragraph
         paragraph = nil
 
-        let levels = try XCTUnwrap(copy).embeddingLevels
+        let levels = try #require(copy).embeddingLevels
         copy = nil
 
-        XCTAssertEqual(Array(levels), [0, 0, 0, 0, 1, 1, 1])
-        XCTAssertEqual(levels[text.index(text.startIndex, offsetBy: 4)], 1)
+        #expect(Array(levels) == [0, 0, 0, 0, 1, 1, 1])
+        #expect(levels[text.index(text.startIndex, offsetBy: 4)] == 1)
     }
 
-    func testLineIsAValueThatOutlivesTheParagraph() throws {
+    @Test func `line is a value that outlives the paragraph`() throws {
         let mirrored = "\u{05D0}(\u{05D1})"
         var line: BidiLine?
 
@@ -79,33 +80,33 @@ final class BidiParagraphTests: XCTestCase {
 
         // The line keeps its runs and the string after the paragraph and the algorithm that made it
         // are gone, and so do the sequences that were taken from it.
-        var copy: BidiLine? = try XCTUnwrap(line)
+        var copy = line
         line = nil
 
-        let runs = try XCTUnwrap(copy).visualRuns
-        let pairs = try XCTUnwrap(copy).mirroringPairs
-        let range = try XCTUnwrap(copy).codeUnitRange
+        let runs = try #require(copy).visualRuns
+        let pairs = try #require(copy).mirroringPairs
+        let range = try #require(copy).codeUnitRange
         copy = nil
 
-        XCTAssertEqual(range, 0 ..< 4)
-        XCTAssertEqual(runs.map { $0.codeUnitRange }, [0 ..< 4])
-        XCTAssertEqual(runs.map { $0.embeddingLevel }, [1])
-        XCTAssertEqual(pairs.map { $0.codeUnitIndex }, [1, 3])
-        XCTAssertEqual(pairs.map { $0.actualCodePoint }, ["(", ")"])
-        XCTAssertEqual(pairs.map { $0.pairingCodePoint }, [")", "("])
+        #expect(range == 0 ..< 4)
+        #expect(runs.map { $0.codeUnitRange } == [0 ..< 4])
+        #expect(runs.map { $0.embeddingLevel } == [1])
+        #expect(pairs.map { $0.codeUnitIndex } == [1, 3])
+        #expect(pairs.map { $0.actualCodePoint } == ["(", ")"])
+        #expect(pairs.map { $0.pairingCodePoint } == [")", "("])
 
         // Every iterator has a locator of its own, which moves on without the others.
         let first = pairs.makeIterator()
         let second = pairs.makeIterator()
-        XCTAssertEqual(first.next()?.codeUnitIndex, 1)
-        XCTAssertEqual(first.next()?.codeUnitIndex, 3)
-        XCTAssertNil(first.next())
-        XCTAssertEqual(second.next()?.codeUnitIndex, 1)
+        #expect(first.next()?.codeUnitIndex == 1)
+        #expect(first.next()?.codeUnitIndex == 3)
+        #expect(first.next() == nil)
+        #expect(second.next()?.codeUnitIndex == 1)
     }
 
-    func testParagraphIsUsedFromManyThreads() throws {
+    @Test func `paragraph is used from many threads`() throws {
         let paragraph = try makeParagraph(of: text)
-        let failures = ParagraphCounter()
+        let failures = FailureCounter()
 
         DispatchQueue.concurrentPerform(iterations: 400) { _ in
             let local = paragraph
@@ -119,25 +120,6 @@ final class BidiParagraphTests: XCTestCase {
             )
         }
 
-        XCTAssertEqual(failures.value, 0)
-    }
-}
-
-/// Counts the results that went wrong, from any thread.
-private final class ParagraphCounter: @unchecked Sendable {
-    private let lock = NSLock()
-    private var count = 0
-
-    var value: Int {
-        lock.lock()
-        defer { lock.unlock() }
-
-        return count
-    }
-
-    func record(_ isRight: Bool) {
-        lock.lock()
-        count += isRight ? 0 : 1
-        lock.unlock()
+        #expect(failures.value == 0)
     }
 }

@@ -14,7 +14,8 @@
 // limitations under the License.
 //
 
-import XCTest
+import Testing
+import UIKit
 @testable import TehreerCocoa
 
 private final class Box: TextReplacement {
@@ -33,19 +34,19 @@ private actor ActorBox: TextReplacement {
     nonisolated func draw(in context: CGContext) { }
 }
 
-final class ReplacementManagerTests: XCTestCase {
-    func testAnObjectHasOneReplacement() {
+struct ReplacementManagerTests {
+    @Test func `an object has one replacement`() {
         let manager = ReplacementManager()
         let box = Box()
 
         let core = manager.core(for: box)
 
-        XCTAssertNotNil(core)
-        XCTAssertEqual(manager.core(for: box), core)
-        XCTAssertNotEqual(manager.core(for: Box()), core)
+        #expect(core != nil)
+        #expect(manager.core(for: box) == core)
+        #expect(manager.core(for: Box()) != core)
     }
 
-    func testAnActorCanBeAReplacement() {
+    @Test func `an actor can be a replacement`() {
         let typeface = FontFile(path: TestFonts.path("Roboto-Regular.abc.ttf"))!.typefaces[0]
         let box = ActorBox()
 
@@ -55,11 +56,11 @@ final class ReplacementManagerTests: XCTestCase {
         let defaults: [Attribute] = [.typeface(typeface), .typeSize(10.0)]
         let text = Typesetter(text: source, defaultAttributes: defaults)
 
-        XCTAssertEqual(text, Typesetter(text: source, defaultAttributes: defaults))
-        XCTAssertEqual(text.attribute(.replacement, at: 1), .replacement(box))
+        #expect(text == Typesetter(text: source, defaultAttributes: defaults))
+        #expect(text.attribute(.replacement, at: 1) == .replacement(box))
     }
 
-    func testObjectsThatAreGoneDoNotPileUp() {
+    @Test func `objects that are gone do not pile up`() {
         let manager = ReplacementManager()
         let kept = Box()
         let core = manager.core(for: kept)
@@ -68,19 +69,22 @@ final class ReplacementManagerTests: XCTestCase {
             _ = manager.core(for: Box())
         }
 
-        XCTAssertLessThanOrEqual(manager.count, ReplacementManager.minimumSweepCount)
-        XCTAssertEqual(manager.core(for: kept), core)
+        #expect(manager.count <= ReplacementManager.minimumSweepCount)
+        #expect(manager.core(for: kept) == core)
     }
 
-    func testManyThreadsGetTheSameReplacement() {
+    @Test func `many threads get the same replacement`() {
         let manager = ReplacementManager()
         let box = Box()
         // The pointer is compared as its address, which can be sent to the other threads.
         let address = manager.core(for: box).map { Int(bitPattern: $0) }
+        let failures = FailureCounter()
 
         DispatchQueue.concurrentPerform(iterations: 400) { _ in
             _ = manager.core(for: Box())
-            XCTAssertEqual(manager.core(for: box).map { Int(bitPattern: $0) }, address)
+            failures.record(manager.core(for: box).map { Int(bitPattern: $0) } == address)
         }
+
+        #expect(failures.value == 0)
     }
 }

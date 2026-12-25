@@ -14,62 +14,61 @@
 // limitations under the License.
 //
 
-import XCTest
+import Testing
 @testable import TehreerCocoa
 
 /// Tests of the SFNT tables and the Unicode properties of code points.
-final class SFNTTableTests: XCTestCase {
+struct SFNTTableTests {
     private func makeTypeface(_ name: String = "Roboto-Regular.names.ttf") throws -> Typeface {
-        return try XCTUnwrap(FontFile(path: TestFonts.path(name))).typefaces[0]
+        return try #require(FontFile(path: TestFonts.path(name))).typefaces[0]
     }
 
-    func testTables() throws {
+    @Test func tables() throws {
         let typeface = try makeTypeface()
 
-        let head = try XCTUnwrap(HeadTable(typeface: typeface))
-        XCTAssertEqual(head.unitsPerEm, typeface.unitsPerEm)
-        XCTAssertEqual(head.magicNumber, 0x5F0F3CF5)
+        let head = try #require(HeadTable(typeface: typeface))
+        #expect(head.unitsPerEm == typeface.unitsPerEm)
+        #expect(head.magicNumber == 0x5F0F3CF5)
 
-        let maxp = try XCTUnwrap(MaxpTable(typeface: typeface))
-        XCTAssertEqual(maxp.numGlyphs, typeface.glyphCount)
+        let maxp = try #require(MaxpTable(typeface: typeface))
+        #expect(maxp.numGlyphs == typeface.glyphCount)
 
-        let hhea = try XCTUnwrap(HheaTable(typeface: typeface))
-        XCTAssertEqual(Int(hhea.ascender), typeface.ascent)
+        let hhea = try #require(HheaTable(typeface: typeface))
+        #expect(Int(hhea.ascender) == typeface.ascent)
 
-        let os2 = try XCTUnwrap(OS2Table(typeface: typeface))
-        XCTAssertEqual(os2.panose.count, 10)
+        let os2 = try #require(OS2Table(typeface: typeface))
+        #expect(os2.panose.count == 10)
 
-        let post = try XCTUnwrap(PostTable(typeface: typeface))
-        XCTAssertEqual(post.numberOfGlyphs, typeface.glyphCount)
-        XCTAssertEqual(post.glyphName(at: 1), "a")
+        let post = try #require(PostTable(typeface: typeface))
+        #expect(post.numberOfGlyphs == typeface.glyphCount)
+        #expect(post.glyphName(at: 1) == "a")
     }
 
-    func testNameTable() throws {
+    @Test func `name table`() throws {
         let typeface = try makeTypeface()
-        let table = try XCTUnwrap(NameTable(typeface: typeface))
+        let table = try #require(NameTable(typeface: typeface))
 
-        XCTAssertGreaterThan(table.recordCount, 0)
+        #expect(table.recordCount > 0)
 
         let family = table.records.first { $0.nameID == 1 && $0.string != nil }
-        XCTAssertEqual(family?.string, typeface.familyName)
+        #expect(family?.string == typeface.familyName)
     }
 
-    func testCodePoints() {
-        XCTAssertEqual(CodePoint.bidiClass(of: "a"), .leftToRight)
-        XCTAssertEqual(CodePoint.bidiClass(of: "\u{0627}"), .arabicLetter)
-        XCTAssertEqual(CodePoint.generalCategory(of: "A"), .uppercaseLetter)
-        XCTAssertEqual(CodePoint.script(of: "\u{0627}"), .arabic)
-        XCTAssertEqual(CodePoint.mirror(of: "("), ")")
-        XCTAssertNil(CodePoint.mirror(of: "a"))
-        XCTAssertEqual(Script.arabic.unicodeTag, "Arab")
+    @Test func `code points`() {
+        #expect(CodePoint.bidiClass(of: "a") == .leftToRight)
+        #expect(CodePoint.bidiClass(of: "\u{0627}") == .arabicLetter)
+        #expect(CodePoint.generalCategory(of: "A") == .uppercaseLetter)
+        #expect(CodePoint.script(of: "\u{0627}") == .arabic)
+        #expect(CodePoint.mirror(of: "(") == ")")
+        #expect(CodePoint.mirror(of: "a") == nil)
+        #expect(Script.arabic.unicodeTag == "Arab")
     }
 
-    func testBidiClasses() throws {
-        let algorithm = try XCTUnwrap(BidiAlgorithm(string: "a\u{0627}1"))
+    @Test func `bidi classes`() throws {
+        let algorithm = try #require(BidiAlgorithm(string: "a\u{0627}1"))
 
-        XCTAssertEqual(
-            Array(algorithm.characterBidiClasses),
-            [.leftToRight, .arabicLetter, .europeanNumber]
+        #expect(
+            Array(algorithm.characterBidiClasses) == [.leftToRight, .arabicLetter, .europeanNumber]
         )
     }
 }
