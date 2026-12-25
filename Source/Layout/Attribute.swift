@@ -35,7 +35,9 @@ public enum Attribute {
     case baselineOffset(CGFloat)
     /// The slant of the glyphs: a positive value leans to the right, as italic text does.
     case obliqueness(CGFloat)
-    /// The content that is shown in place of the text.
+    /// The content that is shown in place of the text. Set it on a single character, ideally the
+    /// object replacement character `U+FFFC`, as a line can break inside a longer range. A space or
+    /// a newline under it is still treated as one.
     case replacement(any TextReplacement)
     /// The color that the text is painted with.
     case foregroundColor(UIColor)

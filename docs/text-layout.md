@@ -24,6 +24,8 @@ Core shapes each paragraph when it is made or changed, and an editing batch defe
 | `.link` (`URL`, or `String` on the way in) | `.link` (`URL`) |
 | `.paragraphStyle` | `.textAlignment` (always), indents, spacing, line heights (only when non-zero) |
 
+A `.replacement` is meant for a single character, ideally the object replacement character `U+FFFC`: a line can break inside a longer range. A space or a newline under it is still treated as one.
+
 Core ignores the removal of a paragraph attribute from a part of a paragraph, so two paragraph styles on one paragraph add up. The first edit of an immutable text copies it, as above. To support a new Core attribute: a case and a name in `Attribute`, their Core type and builder in `TRAttribute+Tehreer`, both directions in `Typesetter` (`set`, `makeAttribute`), the string conversions if it has a key, and `testEveryAttributeIsReadBackAsItWasSet`.
 
 Core has no view-level object: `TLabel` and `TTextView` (a `UIScrollView` over a `TextContainer`) keep the platform logic (typesetting in the background, line views and their recycling, the line locator operation, link interaction, view attachments, the scroll anchor) and use `FrameResolver`, `ComposedFrame`, `LineLocator` and the `Typesetter` directly. Taps on links are a view matter: `TTextView` and `ScrollableText` read `.link` from the string that they were given, or from the `attributedString` of a `typesetter` of their own.
