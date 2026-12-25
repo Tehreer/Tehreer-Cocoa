@@ -14,27 +14,9 @@
 // limitations under the License.
 //
 
-import XCTest
+import Testing
+import UIKit
 @testable import TehreerCocoa
-
-/// Counts the results that went wrong, from any thread.
-private final class Counter: @unchecked Sendable {
-    private let lock = NSLock()
-    private var count = 0
-
-    var value: Int {
-        lock.lock()
-        defer { lock.unlock() }
-
-        return count
-    }
-
-    func record(_ isRight: Bool) {
-        lock.lock()
-        count += isRight ? 0 : 1
-        lock.unlock()
-    }
-}
 
 private let typeface = FontFile(path: TestFonts.path("Roboto-Regular.abc.ttf"))!.typefaces[0]
 private var defaults: [Attribute] {
@@ -61,14 +43,14 @@ private func read(_ text: Typesetter) -> Int {
 
 /// Tests of a `Typesetter` that is used from many threads. They are meant to run under the Thread
 /// Sanitizer too, which reports the races that the assertions cannot see.
-final class TypesetterThreadingTests: XCTestCase {
+struct TypesetterThreadingTests {
     private let iterations = 400
 
     /// An immutable text is read by many threads, which share its caches.
-    func testReadingAnImmutableText() {
+    @Test func `reading an immutable text`() {
         let text = Typesetter(text: makeAttributedString(), defaultAttributes: defaults)
         let expected = read(text)
-        let wrong = Counter()
+        let wrong = FailureCounter()
 
         DispatchQueue.concurrentPerform(iterations: iterations) { _ in
             let fresh = Typesetter(text: makeAttributedString(), defaultAttributes: defaults)
@@ -77,17 +59,17 @@ final class TypesetterThreadingTests: XCTestCase {
             wrong.record(read(text) == expected)
         }
 
-        XCTAssertEqual(wrong.value, 0)
+        #expect(wrong.value == 0)
     }
 
     /// Many threads edit their own copies of a text that they share, which an immutable text and an
     /// editable text both do: every one of them clones the storage that they share.
-    func testEditingCopiesOfASharedText() {
+    @Test func `editing copies of a shared text`() {
         var editable = Typesetter(defaultAttributes: defaults)
         editable.append(String(repeating: "abc ", count: 50))
 
         let immutable = Typesetter(text: makeAttributedString(), defaultAttributes: defaults)
-        let wrong = Counter()
+        let wrong = FailureCounter()
 
         for shared in [editable, immutable] {
             DispatchQueue.concurrentPerform(iterations: iterations) { index in
@@ -102,20 +84,20 @@ final class TypesetterThreadingTests: XCTestCase {
             }
         }
 
-        XCTAssertEqual(wrong.value, 0)
-        XCTAssertEqual(editable.length, 200)
-        XCTAssertEqual(immutable.length, 200)
+        #expect(wrong.value == 0)
+        #expect(editable.length == 200)
+        #expect(immutable.length == 200)
     }
 
     /// A text is edited while the threads that got a copy of it still read it, which is what
     /// handing a snapshot to a background thread does.
-    func testEditingWhileSnapshotsAreRead() {
+    @Test func `editing while snapshots are read`() {
         var text = Typesetter(defaultAttributes: defaults)
         text.append(String(repeating: "abc ", count: 50))
 
         let group = DispatchGroup()
         let queue = DispatchQueue(label: "snapshots", attributes: .concurrent)
-        let wrong = Counter()
+        let wrong = FailureCounter()
 
         for index in 0 ..< iterations {
             let snapshot = text
@@ -136,6 +118,6 @@ final class TypesetterThreadingTests: XCTestCase {
         }
 
         group.wait()
-        XCTAssertEqual(wrong.value, 0)
+        #expect(wrong.value == 0)
     }
 }

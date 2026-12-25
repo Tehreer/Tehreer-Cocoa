@@ -14,13 +14,14 @@
 // limitations under the License.
 //
 
-import XCTest
+import Testing
+import UIKit
 @testable import TehreerCocoa
 
 /// Tests of the drawing of runs, lines and frames, which is done by Core through the callbacks of
 /// the renderer. In the test font, the glyphs 'a', 'b' and 'c' are 1114, 1149 and 1072 units wide
 /// at a type size of 2048.
-final class DrawTests: XCTestCase {
+struct DrawTests {
     private let typeface = FontFile(path: TestFonts.path("Roboto-Regular.abc.ttf"))!.typefaces[0]
 
     private func makeTypesetter(_ attributes: [NSAttributedString.Key: Any] = [:]) -> Typesetter {
@@ -45,7 +46,7 @@ final class DrawTests: XCTestCase {
         var pixels = [UInt8](repeating: 0xFF, count: width * height * 4)
 
         try pixels.withUnsafeMutableBytes { (bytes) in
-            let context = try XCTUnwrap(CGContext(
+            let context = try #require(CGContext(
                 data: bytes.baseAddress,
                 width: width,
                 height: height,
@@ -76,7 +77,7 @@ final class DrawTests: XCTestCase {
         }.count
     }
 
-    func testRunAttributes() {
+    @Test func `run attributes`() {
         let typesetter = makeTypesetter([.backgroundColor: UIColor.red,
                                          .underlineStyle: 1,
                                          .strikethroughStyle: 1,
@@ -84,21 +85,21 @@ final class DrawTests: XCTestCase {
                                          .foregroundColor: UIColor.green])
         let run = typesetter.makeSimpleLine(codeUnitRange: 0 ..< 3).runs[0]
 
-        XCTAssertEqual(run.backgroundColor, UIColor.red)
-        XCTAssertTrue(run.hasUnderline)
-        XCTAssertTrue(run.hasStrikethrough)
-        XCTAssertEqual(run.decorationColor, UIColor.blue)
-        XCTAssertEqual(run.foregroundColor, UIColor.green)
+        #expect(run.backgroundColor == UIColor.red)
+        #expect(run.hasUnderline)
+        #expect(run.hasStrikethrough)
+        #expect(run.decorationColor == UIColor.blue)
+        #expect(run.foregroundColor == UIColor.green)
 
         let plain = makeTypesetter().makeSimpleLine(codeUnitRange: 0 ..< 3).runs[0]
-        XCTAssertNil(plain.backgroundColor)
-        XCTAssertFalse(plain.hasUnderline)
-        XCTAssertFalse(plain.hasStrikethrough)
-        XCTAssertNil(plain.decorationColor)
-        XCTAssertNil(plain.foregroundColor)
+        #expect(plain.backgroundColor == nil)
+        #expect(!plain.hasUnderline)
+        #expect(!plain.hasStrikethrough)
+        #expect(plain.decorationColor == nil)
+        #expect(plain.foregroundColor == nil)
     }
 
-    func testLineBackground() throws {
+    @Test func `line background`() throws {
         let line = makeTypesetter([.backgroundColor: UIColor.red])
             .makeSimpleLine(codeUnitRange: 0 ..< 3)
         let renderer = makeRenderer()
@@ -110,15 +111,15 @@ final class DrawTests: XCTestCase {
 
         // A point at the far right of the line is not covered by a glyph, so it is background.
         let background = pixel(pixels, x: 10 + Int(line.width) - 2, y: 10 + Int(line.height / 2))
-        XCTAssertEqual(background.r, 0xFF)
-        XCTAssertEqual(background.g, 0x00)
-        XCTAssertEqual(background.b, 0x00)
+        #expect(background.r == 0xFF)
+        #expect(background.g == 0x00)
+        #expect(background.b == 0x00)
 
         // Nothing is drawn outside of the line.
-        XCTAssertEqual(pixel(pixels, x: 2, y: 2).g, 0xFF)
+        #expect(pixel(pixels, x: 2, y: 2).g == 0xFF)
     }
 
-    func testDecorationsAndInkBox() throws {
+    @Test func `decorations and ink box`() throws {
         let renderer = makeRenderer()
         let plain = makeTypesetter().makeSimpleLine(codeUnitRange: 0 ..< 3)
         let underlined = makeTypesetter([.underlineStyle: 1]).makeSimpleLine(codeUnitRange: 0 ..< 3)
@@ -132,37 +133,33 @@ final class DrawTests: XCTestCase {
             underlined.draw(with: renderer, in: context)
         }
 
-        XCTAssertGreaterThan(inkCount(first), 0)
-        XCTAssertGreaterThan(inkCount(second), inkCount(first))
+        #expect(inkCount(first) > 0)
+        #expect(inkCount(second) > inkCount(first))
 
         let box = plain.computeInkBox(with: renderer)
-        XCTAssertFalse(box.isNull)
-        XCTAssertGreaterThan(box.width, 0.0)
-        XCTAssertEqual(
-            plain.runs[0].computeInkBox(with: renderer).width,
-            box.width,
-            accuracy: 1.0
-        )
+        #expect(!box.isNull)
+        #expect(box.width > 0.0)
+        expectClose(plain.runs[0].computeInkBox(with: renderer).width, box.width, within: 1.0)
     }
 
-    func testFrameDraw() throws {
+    @Test func `frame draw`() throws {
         let resolver = FrameResolver()
         resolver.typesetter = makeTypesetter()
         resolver.frameWidth = 100.0
         resolver.frameHeight = 1000.0
 
-        let frame = try XCTUnwrap(resolver.makeFrame(codeUnitRange: 0 ..< 3))
-        XCTAssertGreaterThan(frame.lines.count, 1)
+        let frame = try #require(resolver.makeFrame(codeUnitRange: 0 ..< 3))
+        #expect(frame.lines.count > 1)
 
         let renderer = makeRenderer()
         let pixels = try draw { (context) in
             frame.draw(with: renderer, in: context, at: CGPoint(x: 10.0, y: 10.0))
         }
 
-        XCTAssertGreaterThan(inkCount(pixels), 0)
+        #expect(inkCount(pixels) > 0)
     }
 
-    func testShadowIsDrawnByCore() throws {
+    @Test func `shadow is drawn by Core`() throws {
         let line = makeTypesetter().makeSimpleLine(codeUnitRange: 0 ..< 3)
         let renderer = makeRenderer()
         renderer.foregroundColor = .red
@@ -191,8 +188,8 @@ final class DrawTests: XCTestCase {
             ).filter { pixels[$0 + 2] > pixels[$0] &+ 30 && pixels[$0] < 0xFF }.count
         }
 
-        XCTAssertEqual(bluish(plain), 0)
-        XCTAssertGreaterThan(bluish(shadowed), 0)
+        #expect(bluish(plain) == 0)
+        #expect(bluish(shadowed) > 0)
 
         // The scope of the shadow ends with the draw call.
         renderer.shadowRadius = 0.0
@@ -200,10 +197,10 @@ final class DrawTests: XCTestCase {
             context.translateBy(x: 10.0, y: line.ascent + 10.0)
             line.draw(with: renderer, in: context)
         }
-        XCTAssertEqual(bluish(after), 0)
+        #expect(bluish(after) == 0)
     }
 
-    func testStrokeStyle() throws {
+    @Test func `stroke style`() throws {
         let line = makeTypesetter().makeSimpleLine(codeUnitRange: 0 ..< 3)
         let renderer = makeRenderer()
         renderer.strokeColor = .blue
@@ -215,12 +212,12 @@ final class DrawTests: XCTestCase {
         }
 
         // The outlines are blue, and the insides of the glyphs are left empty.
-        XCTAssertTrue(stride(from: 0, to: pixels.count, by: 4).contains {
+        #expect(stride(from: 0, to: pixels.count, by: 4).contains {
             pixels[$0] < 0x40 && pixels[$0 + 1] < 0x40 && pixels[$0 + 2] > 0xC0
         })
     }
 
-    func testFontFeaturesAndLanguage() {
+    @Test func `font features and language`() {
         let features: [SFNTTag: Int] = ["liga": 0]
         let text = NSAttributedString(
             string: "abc",
@@ -232,30 +229,30 @@ final class DrawTests: XCTestCase {
             defaultAttributes: [.typeface(typeface), .typeSize(100.0)]
         )
 
-        XCTAssertEqual(typesetter.makeSimpleLine(codeUnitRange: 0 ..< 3).runs.count, 1)
-        XCTAssertEqual(ShapingEngine.languageTag(forName: "ur-PK"), "URD ")
-        XCTAssertEqual(ShapingEngine.languageTag(forName: ""), "dflt")
+        #expect(typesetter.makeSimpleLine(codeUnitRange: 0 ..< 3).runs.count == 1)
+        #expect(ShapingEngine.languageTag(forName: "ur-PK") == "URD ")
+        #expect(ShapingEngine.languageTag(forName: "") == "dflt")
     }
 
-    func testSimpleLineWithLayoutWidth() {
+    @Test func `simple line with layout width`() {
         let typesetter = makeTypesetter()
         let line = typesetter.makeSimpleLine(codeUnitRange: 0 ..< 3, layoutWidth: 500.0)
 
-        XCTAssertEqual(line.codeUnitRange, 0 ..< 3)
-        XCTAssertFalse(line.isTruncated)
+        #expect(line.codeUnitRange == 0 ..< 3)
+        #expect(!line.isTruncated)
     }
 
-    func testGlyphCache() {
+    @Test func `glyph cache`() {
         let cache = GlyphCache(capacity: 1024 * 1024)
-        XCTAssertEqual(cache?.capacity, 1024 * 1024)
+        #expect(cache?.capacity == 1024 * 1024)
 
         let renderer = makeRenderer()
         renderer.glyphCache = cache!
         _ = renderer.glyphImage(forGlyph: 1)?.layer
-        XCTAssertGreaterThan(cache!.size, 0)
+        #expect(cache!.size > 0)
 
         cache!.clear()
-        XCTAssertEqual(cache!.size, 0)
-        XCTAssertEqual(GlyphCache.default.capacity, 8 * 1024 * 1024)
+        #expect(cache!.size == 0)
+        #expect(GlyphCache.default.capacity == 8 * 1024 * 1024)
     }
 }

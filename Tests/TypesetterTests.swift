@@ -15,14 +15,15 @@
 //
 
 
-import XCTest
+import Testing
+import UIKit
 @testable import TehreerCocoa
 
 /// Tests of the typesetter, the lines and the frames that come from Core. In the test font, the
 /// glyphs 'a', 'b' and 'c' are 1114, 1149 and 1072 units wide at a type size of 2048, and any other
 /// character, such as the space, shows the missing glyph that is 908 units wide. The ascent is 1900
 /// and the descent 500.
-final class TypesetterTests: XCTestCase {
+struct TypesetterTests {
     private let typeface = FontFile(path: TestFonts.path("Roboto-Regular.abc.ttf"))!.typefaces[0]
 
     private func makeTypesetter(_ string: String, paragraphStyle: NSParagraphStyle? = nil) -> Typesetter {
@@ -43,29 +44,29 @@ final class TypesetterTests: XCTestCase {
         return resolver
     }
 
-    func testSimpleLine() {
+    @Test func `simple line`() {
         let typesetter = makeTypesetter("abc")
         let line = typesetter.makeSimpleLine(codeUnitRange: 0 ..< 3)
 
-        XCTAssertEqual(line.codeUnitRange, 0 ..< 3)
-        XCTAssertEqual(line.width, 3335.0)
-        XCTAssertEqual(line.ascent, 1900.0)
-        XCTAssertEqual(line.descent, 500.0)
-        XCTAssertEqual(line.runs.count, 1)
+        #expect(line.codeUnitRange == 0 ..< 3)
+        #expect(line.width == 3335.0)
+        #expect(line.ascent == 1900.0)
+        #expect(line.descent == 500.0)
+        #expect(line.runs.count == 1)
 
         let run = line.runs[0]
-        XCTAssertTrue(run.typeface === typeface)
-        XCTAssertEqual(Array(run.glyphIDs), [1, 2, 3])
-        XCTAssertEqual(Array(run.glyphAdvances), [1114.0, 1149.0, 1072.0])
-        XCTAssertEqual(Array(run.clusterMap), [0, 1, 2])
-        XCTAssertFalse(run.isBackward)
-        XCTAssertEqual(run.scaleX, 1.0)
-        XCTAssertEqual(run.scaleY, 1.0)
-        XCTAssertEqual(run.distance(forCodeUnitAt: 2), 2263.0)
-        XCTAssertEqual(run.indexOfCodeUnit(at: 1200.0), 1)
+        #expect(run.typeface === typeface)
+        #expect(Array(run.glyphIDs) == [1, 2, 3])
+        #expect(Array(run.glyphAdvances) == [1114.0, 1149.0, 1072.0])
+        #expect(Array(run.clusterMap) == [0, 1, 2])
+        #expect(!run.isBackward)
+        #expect(run.scaleX == 1.0)
+        #expect(run.scaleY == 1.0)
+        #expect(run.distance(forCodeUnitAt: 2) == 2263.0)
+        #expect(run.indexOfCodeUnit(at: 1200.0) == 1)
     }
 
-    func testLineIsAValueThatOutlivesTheTypesetter() throws {
+    @Test func `line is a value that outlives the typesetter`() throws {
         var line: ComposedLine?
 
         do {
@@ -74,13 +75,13 @@ final class TypesetterTests: XCTestCase {
 
         // The line keeps what it needs to find its typeface after the typesetter is gone, and the
         // copies of it make and share the runs, even when they are first asked on many threads.
-        let copy = try XCTUnwrap(line)
+        let copy = try #require(line)
         line = nil
 
-        XCTAssertEqual(copy.codeUnitRange, 0 ..< 3)
-        XCTAssertEqual(copy.width, 3335.0)
+        #expect(copy.codeUnitRange == 0 ..< 3)
+        #expect(copy.width == 3335.0)
 
-        let failures = RunCounter()
+        let failures = FailureCounter()
 
         DispatchQueue.concurrentPerform(iterations: 400) { _ in
             let local = copy
@@ -93,10 +94,10 @@ final class TypesetterTests: XCTestCase {
             )
         }
 
-        XCTAssertEqual(failures.value, 0)
+        #expect(failures.value == 0)
     }
 
-    func testRunIsAValueThatOutlivesTheLine() throws {
+    @Test func `run is a value that outlives the line`() throws {
         var run: GlyphRun?
 
         do {
@@ -106,15 +107,15 @@ final class TypesetterTests: XCTestCase {
 
         // The run keeps its glyphs, and what it needs to find its typeface, after the line and the
         // typesetter that made it are gone.
-        let copy = try XCTUnwrap(run)
+        let copy = try #require(run)
         run = nil
 
-        XCTAssertTrue(copy.typeface === typeface)
-        XCTAssertEqual(Array(copy.glyphIDs), [1, 2, 3])
-        XCTAssertEqual(copy.codeUnitRange, 0 ..< 3)
-        XCTAssertEqual(copy.distance(forCodeUnitAt: 2), 2263.0)
+        #expect(copy.typeface === typeface)
+        #expect(Array(copy.glyphIDs) == [1, 2, 3])
+        #expect(copy.codeUnitRange == 0 ..< 3)
+        #expect(copy.distance(forCodeUnitAt: 2) == 2263.0)
 
-        let failures = RunCounter()
+        let failures = FailureCounter()
 
         DispatchQueue.concurrentPerform(iterations: 400) { _ in
             let local = copy
@@ -126,10 +127,10 @@ final class TypesetterTests: XCTestCase {
             )
         }
 
-        XCTAssertEqual(failures.value, 0)
+        #expect(failures.value == 0)
     }
 
-    func testRunGlyphCollectionsFeedRenderer() {
+    @Test func `run glyph collections feed renderer`() {
         let typesetter = makeTypesetter("abc")
         let run = typesetter.makeSimpleLine(codeUnitRange: 0 ..< 3).runs[0]
 
@@ -149,88 +150,103 @@ final class TypesetterTests: XCTestCase {
             advances: Array(run.glyphAdvances)
         )
 
-        XCTAssertEqual(fromRun, fromArrays)
-        XCTAssertFalse(fromRun.isEmpty)
-        XCTAssertEqual(run.glyphOffsets.count, 3)
-        XCTAssertEqual(run.glyphIDs[1 ..< 3].map { $0 }, [2, 3])
+        #expect(fromRun == fromArrays)
+        #expect(!fromRun.isEmpty)
+        #expect(run.glyphOffsets.count == 3)
+        #expect(run.glyphIDs[1 ..< 3].map { $0 } == [2, 3])
     }
 
-    func testLineDistances() {
+    @Test func `line distances`() {
         let typesetter = makeTypesetter("abc")
         let line = typesetter.makeSimpleLine(codeUnitRange: 0 ..< 3)
 
-        XCTAssertEqual(line.distance(forCodeUnitAt: 1), 1114.0)
-        XCTAssertEqual(line.indexOfCodeUnit(at: 1000.0), 1)
-        XCTAssertEqual(line.visualEdges(forCodeUnitRange: 1 ..< 3), [1114.0, 3335.0])
-        XCTAssertEqual(line.visualEdges(forCodeUnitRange: 1 ..< 1), [])
-        XCTAssertEqual(line.penOffset(forFlushFactor: 1.0, flushExtent: 5000.0), 5000.0 - 3335.0)
-    }
-
-    func testClusterStartAtDistance() {
-        let typesetter = makeTypesetter("abc")
-        let line = typesetter.makeSimpleLine(codeUnitRange: 0 ..< 3)
-
-        XCTAssertEqual(line.clusterStart(forCodeUnitAt: 0.0), 0)
-        XCTAssertEqual(line.clusterStart(forCodeUnitAt: 1500.0), 1)
-        XCTAssertEqual(
-            line.clusterStart(forCharacterAt: 1500.0),
-            "abc".index(after: "abc".startIndex)
+        #expect(line.distance(forCodeUnitAt: 1) == 1114.0)
+        #expect(line.indexOfCodeUnit(at: 1000.0) == 1)
+        #expect(line.visualEdges(forCodeUnitRange: 1 ..< 3) == [1114.0, 3335.0])
+        #expect(line.visualEdges(forCodeUnitRange: 1 ..< 1) == [])
+        #expect(
+            line.penOffset(forFlushFactor: 1.0, flushExtent: 5000.0) == CGFloat(5000.0 - 3335.0)
         )
-        XCTAssertNil(line.clusterStart(forCodeUnitAt: -10.0))
-        XCTAssertNil(line.clusterStart(forCodeUnitAt: 5000.0))
-        XCTAssertNil(line.clusterStart(forCodeUnitAt: .nan))
     }
 
-    func testBreaks() {
+    @Test func `cluster start at distance`() {
+        let typesetter = makeTypesetter("abc")
+        let line = typesetter.makeSimpleLine(codeUnitRange: 0 ..< 3)
+
+        #expect(line.clusterStart(forCodeUnitAt: 0.0) == 0)
+        #expect(line.clusterStart(forCodeUnitAt: 1500.0) == 1)
+        #expect(line.clusterStart(forCharacterAt: 1500.0) == "abc".index(after: "abc".startIndex))
+        #expect(line.clusterStart(forCodeUnitAt: -10.0) == nil)
+        #expect(line.clusterStart(forCodeUnitAt: 5000.0) == nil)
+        #expect(line.clusterStart(forCodeUnitAt: .nan) == nil)
+    }
+
+    @Test func breaks() {
         let typesetter = makeTypesetter("abc abc")
 
-        XCTAssertEqual(typesetter.suggestForwardBreak(inCodeUnitRange: 0 ..< 7, extent: 3500.0, breakMode: .line), 4)
+        #expect(typesetter.suggestForwardBreak(
+            inCodeUnitRange: 0 ..< 7,
+            extent: 3500.0,
+            breakMode: .line
+        ) == 4)
         // A whitespace at the end of a line takes no room, so the space still goes in it.
-        XCTAssertEqual(typesetter.suggestForwardBreak(inCodeUnitRange: 0 ..< 7, extent: 3500.0, breakMode: .character), 4)
-        XCTAssertEqual(typesetter.suggestForwardBreak(inCodeUnitRange: 0 ..< 7, extent: 2000.0, breakMode: .character), 1)
-        XCTAssertEqual(typesetter.suggestBackwardBreak(inCodeUnitRange: 0 ..< 7, extent: 3500.0, breakMode: .line), 4)
+        #expect(typesetter.suggestForwardBreak(
+            inCodeUnitRange: 0 ..< 7,
+            extent: 3500.0,
+            breakMode: .character
+        ) == 4)
+        #expect(typesetter.suggestForwardBreak(
+            inCodeUnitRange: 0 ..< 7,
+            extent: 2000.0,
+            breakMode: .character
+        ) == 1)
+        #expect(typesetter.suggestBackwardBreak(
+            inCodeUnitRange: 0 ..< 7,
+            extent: 3500.0,
+            breakMode: .line
+        ) == 4)
     }
 
-    func testTruncatedLine() {
+    @Test func `truncated line`() {
         let typesetter = makeTypesetter("abcabc")
 
         // The token is the three dots, as the font has no ellipsis.
         let end = typesetter.makeTruncatedLine(codeUnitRange: 0 ..< 6, extent: 6000.0,
                                                breakMode: .character, truncationPlace: .end,
                                                tokenString: nil)
-        XCTAssertEqual(end.width, 1114.0 + 1149.0 + 3.0 * 908.0)
+        #expect(end.width == CGFloat(1114.0 + 1149.0 + 3.0 * 908.0))
 
         let custom = typesetter.makeTruncatedLine(codeUnitRange: 0 ..< 6, extent: 3500.0,
                                                   breakMode: .character, truncationPlace: .end,
                                                   tokenString: "c")
-        XCTAssertEqual(custom.width, 1114.0 + 1149.0 + 1072.0)
+        #expect(custom.width == CGFloat(1114.0 + 1149.0 + 1072.0))
         // A truncated line covers the whole range, as the cut out text belongs to it.
-        XCTAssertEqual(custom.codeUnitRange, 0 ..< 6)
+        #expect(custom.codeUnitRange == 0 ..< 6)
     }
 
-    func testJustifiedLine() {
+    @Test func `justified line`() {
         let typesetter = makeTypesetter("a b")
         let line = typesetter.makeJustifiedLine(codeUnitRange: 0 ..< 3, justificationFactor: 1.0,
                                                 justificationExtent: 4000.0)
 
-        XCTAssertEqual(line.width, 4000.0, accuracy: 0.01)
+        expectClose(line.width, 4000.0, within: 0.01)
     }
 
-    func testResolverPropertiesAreReadFromCore() {
+    @Test func `resolver properties are read from Core`() {
         let resolver = FrameResolver()
 
-        XCTAssertFalse(resolver.fitsHorizontally)
-        XCTAssertFalse(resolver.fitsVertically)
-        XCTAssertEqual(resolver.textAlignment, .leading)
-        XCTAssertEqual(resolver.verticalAlignment, .top)
-        XCTAssertEqual(resolver.truncationMode, .line)
-        XCTAssertEqual(resolver.truncationPlace, .end)
-        XCTAssertFalse(resolver.isTruncationEnabled)
-        XCTAssertFalse(resolver.isJustificationEnabled)
-        XCTAssertEqual(resolver.justificationLevel, 1.0)
-        XCTAssertNil(resolver.maxLines)
-        XCTAssertEqual(resolver.extraLineSpacing, 0.0)
-        XCTAssertEqual(resolver.lineHeightMultiplier, 1.0)
+        #expect(!resolver.fitsHorizontally)
+        #expect(!resolver.fitsVertically)
+        #expect(resolver.textAlignment == .leading)
+        #expect(resolver.verticalAlignment == .top)
+        #expect(resolver.truncationMode == .line)
+        #expect(resolver.truncationPlace == .end)
+        #expect(!resolver.isTruncationEnabled)
+        #expect(!resolver.isJustificationEnabled)
+        #expect(resolver.justificationLevel == 1.0)
+        #expect(resolver.maxLines == nil)
+        #expect(resolver.extraLineSpacing == 0.0)
+        #expect(resolver.lineHeightMultiplier == 1.0)
 
         resolver.frameWidth = 100.0
         resolver.frameHeight = 50.0
@@ -247,93 +263,93 @@ final class TypesetterTests: XCTestCase {
         resolver.extraLineSpacing = 2.0
         resolver.lineHeightMultiplier = 1.5
 
-        XCTAssertEqual(resolver.frameWidth, 100.0)
-        XCTAssertEqual(resolver.frameHeight, 50.0)
-        XCTAssertTrue(resolver.fitsHorizontally)
-        XCTAssertTrue(resolver.fitsVertically)
-        XCTAssertEqual(resolver.textAlignment, .trailing)
-        XCTAssertEqual(resolver.verticalAlignment, .bottom)
-        XCTAssertEqual(resolver.truncationMode, .character)
-        XCTAssertEqual(resolver.truncationPlace, .middle)
-        XCTAssertTrue(resolver.isTruncationEnabled)
-        XCTAssertTrue(resolver.isJustificationEnabled)
-        XCTAssertEqual(resolver.justificationLevel, 0.5)
-        XCTAssertEqual(resolver.maxLines, 3)
-        XCTAssertEqual(resolver.extraLineSpacing, 2.0)
-        XCTAssertEqual(resolver.lineHeightMultiplier, 1.5)
+        #expect(resolver.frameWidth == 100.0)
+        #expect(resolver.frameHeight == 50.0)
+        #expect(resolver.fitsHorizontally)
+        #expect(resolver.fitsVertically)
+        #expect(resolver.textAlignment == .trailing)
+        #expect(resolver.verticalAlignment == .bottom)
+        #expect(resolver.truncationMode == .character)
+        #expect(resolver.truncationPlace == .middle)
+        #expect(resolver.isTruncationEnabled)
+        #expect(resolver.isJustificationEnabled)
+        #expect(resolver.justificationLevel == 0.5)
+        #expect(resolver.maxLines == 3)
+        #expect(resolver.extraLineSpacing == 2.0)
+        #expect(resolver.lineHeightMultiplier == 1.5)
 
         resolver.maxLines = nil
-        XCTAssertNil(resolver.maxLines)
+        #expect(resolver.maxLines == nil)
     }
 
-    func testFrameWrapsLines() throws {
+    @Test func `frame wraps lines`() throws {
         let typesetter = makeTypesetter("abc abc")
         let resolver = makeResolver(typesetter, width: 3500.0)
-        let frame = try XCTUnwrap(resolver.makeFrame(codeUnitRange: 0 ..< 7))
+        let frame = try #require(resolver.makeFrame(codeUnitRange: 0 ..< 7))
 
-        XCTAssertEqual(frame.lines.count, 2)
-        XCTAssertEqual(frame.lines[0].codeUnitRange, 0 ..< 4)
-        XCTAssertEqual(frame.lines[1].codeUnitRange, 4 ..< 7)
-        XCTAssertEqual(frame.lines[0].origin.y, 1900.0)
-        XCTAssertEqual(frame.lines[1].origin.y, 2400.0 + 1900.0)
-        XCTAssertEqual(frame.codeUnitRange, 0 ..< 7)
+        #expect(frame.lines.count == 2)
+        #expect(frame.lines[0].codeUnitRange == 0 ..< 4)
+        #expect(frame.lines[1].codeUnitRange == 4 ..< 7)
+        #expect(frame.lines[0].origin.y == 1900.0)
+        #expect(frame.lines[1].origin.y == CGFloat(2400.0 + 1900.0))
+        #expect(frame.codeUnitRange == 0 ..< 7)
 
-        XCTAssertEqual(frame.indexOfLine(forCodeUnitAt: 2), 0)
-        XCTAssertEqual(frame.indexOfLine(forCodeUnitAt: 5), 1)
+        #expect(frame.indexOfLine(forCodeUnitAt: 2) == 0)
+        #expect(frame.indexOfLine(forCodeUnitAt: 5) == 1)
         // The end of the frame belongs to the last line.
-        XCTAssertEqual(frame.indexOfLine(forCodeUnitAt: 7), 1)
-        XCTAssertEqual(frame.indexOfLine(at: CGPoint(x: 10.0, y: 3000.0)), 1)
+        #expect(frame.indexOfLine(forCodeUnitAt: 7) == 1)
+        #expect(frame.indexOfLine(at: CGPoint(x: 10.0, y: 3000.0)) == 1)
 
-        XCTAssertEqual(frame.clusterStart(forCodeUnitAt: CGPoint(x: 10.0, y: 3000.0)), 4)
-        XCTAssertEqual(frame.clusterStart(forCodeUnitAt: CGPoint(x: 1500.0, y: 3000.0)), 5)
-        XCTAssertNil(frame.clusterStart(forCodeUnitAt: CGPoint(x: -10.0, y: 3000.0)))
-        XCTAssertNil(frame.clusterStart(forCodeUnitAt: CGPoint(x: 10.0, y: -3000.0)))
+        #expect(frame.clusterStart(forCodeUnitAt: CGPoint(x: 10.0, y: 3000.0)) == 4)
+        #expect(frame.clusterStart(forCodeUnitAt: CGPoint(x: 1500.0, y: 3000.0)) == 5)
+        #expect(frame.clusterStart(forCodeUnitAt: CGPoint(x: -10.0, y: 3000.0)) == nil)
+        #expect(frame.clusterStart(forCodeUnitAt: CGPoint(x: 10.0, y: -3000.0)) == nil)
     }
 
-    func testFrameAlignmentAndStyle() throws {
+    @Test func `frame alignment and style`() throws {
         let style = NSMutableParagraphStyle()
         style.alignment = .right
         style.firstLineHeadIndent = 100.0
 
         let typesetter = makeTypesetter("abc", paragraphStyle: style)
         let resolver = makeResolver(typesetter, width: 5000.0)
-        let frame = try XCTUnwrap(resolver.makeFrame(codeUnitRange: 0 ..< 3))
+        let frame = try #require(resolver.makeFrame(codeUnitRange: 0 ..< 3))
 
         // The line is flush right, within the width that is left after the indent.
-        XCTAssertEqual(frame.lines[0].origin.x, 100.0 + (4900.0 - 3335.0), accuracy: 0.01)
+        expectClose(frame.lines[0].origin.x, 100.0 + (4900.0 - 3335.0), within: 0.01)
     }
 
-    func testFrameTruncation() throws {
+    @Test func `frame truncation`() throws {
         let typesetter = makeTypesetter("abc abc")
         let resolver = makeResolver(typesetter, width: 6000.0, height: 2400.0)
         resolver.truncationMode = .character
         resolver.truncationPlace = .end
         resolver.isTruncationEnabled = true
 
-        let frame = try XCTUnwrap(resolver.makeFrame(codeUnitRange: 0 ..< 7))
-        XCTAssertEqual(frame.lines.count, 1)
-        XCTAssertEqual(frame.codeUnitRange, 0 ..< 7)
-        XCTAssertEqual(frame.lines[0].width, 1114.0 + 1149.0 + 3.0 * 908.0)
+        let frame = try #require(resolver.makeFrame(codeUnitRange: 0 ..< 7))
+        #expect(frame.lines.count == 1)
+        #expect(frame.codeUnitRange == 0 ..< 7)
+        #expect(frame.lines[0].width == CGFloat(1114.0 + 1149.0 + 3.0 * 908.0))
     }
 
-    func testSelectionPath() throws {
+    @Test func `selection path`() throws {
         let typesetter = makeTypesetter("abc abc")
         let resolver = makeResolver(typesetter, width: 4300.0)
-        let frame = try XCTUnwrap(resolver.makeFrame(codeUnitRange: 0 ..< 7))
+        let frame = try #require(resolver.makeFrame(codeUnitRange: 0 ..< 7))
 
         let single = frame.selectionPath(forCodeUnitRange: 1 ..< 2)
-        XCTAssertEqual(single.boundingBox, CGRect(x: 1114.0, y: 0.0, width: 1149.0, height: 2400.0))
+        #expect(single.boundingBox == CGRect(x: 1114.0, y: 0.0, width: 1149.0, height: 2400.0))
 
         // The selection over two lines has the padding of the first one too.
         let spanning = frame.selectionPath(forCodeUnitRange: 2 ..< 6)
-        XCTAssertEqual(spanning.boundingBox.minX, 0.0)
-        XCTAssertEqual(spanning.boundingBox.maxX, 4300.0)
-        XCTAssertEqual(spanning.boundingBox.height, 4800.0)
+        #expect(spanning.boundingBox.minX == 0.0)
+        #expect(spanning.boundingBox.maxX == 4300.0)
+        #expect(spanning.boundingBox.height == 4800.0)
 
-        XCTAssertTrue(frame.selectionPath(forCodeUnitRange: 2 ..< 2).isEmpty)
+        #expect(frame.selectionPath(forCodeUnitRange: 2 ..< 2).isEmpty)
     }
 
-    func testReplacementsAreLaidOut() throws {
+    @Test func `replacements are laid out`() throws {
         final class Box: TextReplacement {
             var ascent: CGFloat { 3000.0 }
             var descent: CGFloat { 100.0 }
@@ -349,30 +365,30 @@ final class TypesetterTests: XCTestCase {
         let typesetter = Typesetter(text: text, defaultAttributes: [.typeface(typeface), .typeSize(2048.0)])
         let line = typesetter.makeSimpleLine(codeUnitRange: 0 ..< 3)
 
-        XCTAssertEqual(line.width, 1114.0 + 700.0 + 1149.0)
-        XCTAssertEqual(line.ascent, 3000.0)
-        XCTAssertEqual(line.runs.count, 3)
-        XCTAssertTrue(line.runs[1].replacement === box)
-        XCTAssertNil(line.runs[0].replacement)
+        #expect(line.width == CGFloat(1114.0 + 700.0 + 1149.0))
+        #expect(line.ascent == 3000.0)
+        #expect(line.runs.count == 3)
+        #expect(line.runs[1].replacement === box)
+        #expect(line.runs[0].replacement == nil)
     }
 
-    func testForegroundColorSplitsRuns() throws {
+    @Test func `foreground color splits runs`() throws {
         let text = NSMutableAttributedString(string: "abc")
         text.addAttribute(.foregroundColor, value: UIColor.red, range: NSRange(location: 1, length: 1))
 
         let typesetter = Typesetter(text: text, defaultAttributes: [.typeface(typeface), .typeSize(2048.0)])
         let line = typesetter.makeSimpleLine(codeUnitRange: 0 ..< 3)
 
-        XCTAssertEqual(line.runs.map { $0.codeUnitRange }, [0 ..< 1, 1 ..< 2, 2 ..< 3])
+        #expect(line.runs.map { $0.codeUnitRange } == [0 ..< 1, 1 ..< 2, 2 ..< 3])
     }
 
-    func testLinesOutliveTheTypesetter() throws {
+    @Test func `lines outlive the typesetter`() throws {
         var typesetter: Typesetter? = makeTypesetter("abc")
         let line = typesetter!.makeSimpleLine(codeUnitRange: 0 ..< 3)
         typesetter = nil
 
-        XCTAssertEqual(line.width, 3335.0)
-        XCTAssertTrue(line.runs[0].typeface === typeface)
+        #expect(line.width == 3335.0)
+        #expect(line.runs[0].typeface === typeface)
     }
 
     /// Draws the two lines that a cluster is split between, which makes each run hold only a part
@@ -383,17 +399,22 @@ final class TypesetterTests: XCTestCase {
         let lines = [typesetter.makeSimpleLine(codeUnitRange: 0 ..< split),
                      typesetter.makeSimpleLine(codeUnitRange: split ..< length)]
 
-        let run = try XCTUnwrap(lines[0].runs.first)
-        XCTAssertTrue(run.startExtraLength > 0 || run.endExtraLength > 0)
+        let run = try #require(lines[0].runs.first)
+        #expect(run.startExtraLength > 0 || run.endExtraLength > 0)
 
         let renderer = Renderer()
         var pixels = [UInt8](repeating: 0xFF, count: 200 * 100 * 4)
 
         try pixels.withUnsafeMutableBytes { (bytes) in
-            let context = try XCTUnwrap(CGContext(data: bytes.baseAddress, width: 200, height: 100,
-                                                  bitsPerComponent: 8, bytesPerRow: 200 * 4,
-                                                  space: CGColorSpaceCreateDeviceRGB(),
-                                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            let context = try #require(CGContext(
+                data: bytes.baseAddress,
+                width: 200,
+                height: 100,
+                bitsPerComponent: 8,
+                bytesPerRow: 200 * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
             for line in lines {
                 context.saveGState()
                 context.translateBy(x: 20.0, y: 50.0)
@@ -403,31 +424,12 @@ final class TypesetterTests: XCTestCase {
         }
     }
 
-    func testDrawsSplitClusterInLeftToRightRun() throws {
+    @Test func `draws split cluster in left to right run`() throws {
         // The combining mark is in the cluster of its base, and the lines cut it off.
         try drawSplitCluster("a\u{0301}b", splitAt: 1, length: 3)
     }
 
-    func testDrawsSplitClusterInRightToLeftRun() throws {
+    @Test func `draws split cluster in right to left run`() throws {
         try drawSplitCluster("\u{05D0}\u{0301}\u{05D1}", splitAt: 1, length: 3)
-    }
-}
-
-/// Counts the results that went wrong, from any thread.
-private final class RunCounter: @unchecked Sendable {
-    private let lock = NSLock()
-    private var count = 0
-
-    var value: Int {
-        lock.lock()
-        defer { lock.unlock() }
-
-        return count
-    }
-
-    func record(_ isRight: Bool) {
-        lock.lock()
-        count += isRight ? 0 : 1
-        lock.unlock()
     }
 }

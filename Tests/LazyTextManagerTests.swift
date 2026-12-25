@@ -14,12 +14,12 @@
 // limitations under the License.
 //
 
-import XCTest
+import Foundation
+import Testing
 @testable import TehreerCocoa
 
-@available(iOS 15.0, *)
 @MainActor
-final class LazyTextManagerTests: XCTestCase {
+struct LazyTextManagerTests {
     private let typeface = FontFile(path: TestFonts.path("Roboto-Regular.abc.ttf"))!.typefaces[0]
     private let url = URL(string: "https://example.com/a-long-path")!
 
@@ -32,6 +32,7 @@ final class LazyTextManagerTests: XCTestCase {
         return typesetter
     }
 
+    @available(iOS 15.0, *)
     private func manager(_ configure: (inout TextProperties) -> Void) async throws -> LazyTextManager {
         var properties = TextProperties()
         configure(&properties)
@@ -43,22 +44,24 @@ final class LazyTextManagerTests: XCTestCase {
         for _ in 0 ..< 500 where manager.textFrame == nil {
             try await Task.sleep(nanoseconds: 10_000_000)
         }
-        XCTAssertNotNil(manager.textFrame)
+        #expect(manager.textFrame != nil)
 
         return manager
     }
 
-    func testALinkOfAGivenTypesetterIsFound() async throws {
+    @available(iOS 15.0, *)
+    @Test func `a link of a given typesetter is found`() async throws {
         let manager = try await manager { $0.typesetter = self.typesetter(linking: 4 ..< 7) }
 
-        let link = try XCTUnwrap(manager.link(atCodeUnit: 5))
-        XCTAssertEqual(link.url, url)
-        XCTAssertEqual(link.codeUnitRange, 4 ..< 7)
-        XCTAssertNil(manager.link(atCodeUnit: 0))
-        XCTAssertNil(manager.link(atCodeUnit: 11))
+        let link = try #require(manager.link(atCodeUnit: 5))
+        #expect(link.url == url)
+        #expect(link.codeUnitRange == 4 ..< 7)
+        #expect(manager.link(atCodeUnit: 0) == nil)
+        #expect(manager.link(atCodeUnit: 11) == nil)
     }
 
-    func testALinkOfAnAttributedStringIsFound() async throws {
+    @available(iOS 15.0, *)
+    @Test func `a link of an attributed string is found`() async throws {
         let text = NSMutableAttributedString(string: "abc abc abc")
         text.addAttribute(.link, value: url, range: NSRange(location: 8, length: 3))
 
@@ -67,20 +70,21 @@ final class LazyTextManagerTests: XCTestCase {
             $0.typeface = self.typeface
         }
 
-        let link = try XCTUnwrap(manager.link(atCodeUnit: 9))
-        XCTAssertEqual(link.url, url)
-        XCTAssertEqual(link.codeUnitRange, 8 ..< 11)
-        XCTAssertNil(manager.link(atCodeUnit: 5))
+        let link = try #require(manager.link(atCodeUnit: 9))
+        #expect(link.url == url)
+        #expect(link.codeUnitRange == 8 ..< 11)
+        #expect(manager.link(atCodeUnit: 5) == nil)
     }
 
-    func testTheLinksFollowAChangeOfTheTypesetter() async throws {
+    @available(iOS 15.0, *)
+    @Test func `the links follow a change of the typesetter`() async throws {
         let manager = try await manager { $0.typesetter = self.typesetter(linking: 4 ..< 7) }
 
         var properties = TextProperties()
         properties.typesetter = typesetter(linking: 0 ..< 3)
         manager.updateProperties(properties)
 
-        XCTAssertNil(manager.link(atCodeUnit: 5))
-        XCTAssertEqual(manager.link(atCodeUnit: 1)?.codeUnitRange, 0 ..< 3)
+        #expect(manager.link(atCodeUnit: 5) == nil)
+        #expect(manager.link(atCodeUnit: 1)?.codeUnitRange == 0 ..< 3)
     }
 }

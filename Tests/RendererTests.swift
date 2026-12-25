@@ -15,14 +15,15 @@
 //
 
 
-import XCTest
+import Testing
+import UIKit
 @testable import TehreerCocoa
 
 /// Tests of the renderer. In the test font, the glyphs 'a', 'b' and 'c' are 1114, 1149 and 1072
 /// units wide, and have the ids 1, 2 and 3.
-final class RendererTests: XCTestCase {
+struct RendererTests {
     private func makeRenderer(fontName: String = "Roboto-Regular.abc.ttf") throws -> Renderer {
-        let fontFile = try XCTUnwrap(FontFile(path: TestFonts.path(fontName)))
+        let fontFile = try #require(FontFile(path: TestFonts.path(fontName)))
 
         let renderer = Renderer()
         renderer.typeface = fontFile.typefaces[0]
@@ -37,13 +38,15 @@ final class RendererTests: XCTestCase {
         var pixels = [UInt8](repeating: 0xFF, count: width * height * 4)
 
         try pixels.withUnsafeMutableBytes { (bytes) in
-            let context = try XCTUnwrap(CGContext(data: bytes.baseAddress,
-                                                  width: width,
-                                                  height: height,
-                                                  bitsPerComponent: 8,
-                                                  bytesPerRow: width * 4,
-                                                  space: CGColorSpaceCreateDeviceRGB(),
-                                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            let context = try #require(CGContext(
+                data: bytes.baseAddress,
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
 
             context.translateBy(x: 0.0, y: CGFloat(height))
             context.scaleBy(x: scale, y: -scale)
@@ -73,47 +76,47 @@ final class RendererTests: XCTestCase {
         return nil
     }
 
-    func testGlyphPath() throws {
+    @Test func `glyph path`() throws {
         let renderer = try makeRenderer()
-        let path = try XCTUnwrap(renderer.glyphPath(for: 1))
+        let path = try #require(renderer.glyphPath(for: 1))
         let box = path.boundingBox
 
         // The path is in pixels, and points downward from the baseline.
-        XCTAssertFalse(box.isEmpty)
-        XCTAssertLessThan(box.minY, 0.0)
-        XCTAssertLessThan(box.maxY, 5.0)
-        XCTAssertLessThan(box.width, 100.0)
+        #expect(!box.isEmpty)
+        #expect(box.minY < 0.0)
+        #expect(box.maxY < 5.0)
+        #expect(box.width < 100.0)
 
         // A glyph without a typeface has no path.
-        XCTAssertNil(Renderer().glyphPath(for: 1))
+        #expect(Renderer().glyphPath(for: 1) == nil)
     }
 
-    func testGlyphImages() throws {
+    @Test func `glyph images`() throws {
         let renderer = try makeRenderer()
-        let image = try XCTUnwrap(renderer.glyphImage(forGlyph: 1))
+        let image = try #require(renderer.glyphImage(forGlyph: 1))
 
-        XCTAssertEqual(image.format, .alpha)
-        XCTAssertGreaterThan(image.width, 0)
-        XCTAssertGreaterThan(image.height, 0)
+        #expect(image.format == .alpha)
+        #expect(image.width > 0)
+        #expect(image.height > 0)
         // The top is the distance above the baseline.
-        XCTAssertGreaterThan(image.top, 0)
+        #expect(image.top > 0)
 
-        let layer = try XCTUnwrap(image.layer)
-        XCTAssertEqual(layer.size, CGSize(width: image.width, height: image.height))
+        let layer = try #require(image.layer)
+        #expect(layer.size == CGSize(width: image.width, height: image.height))
         // The layer is made once, and kept with the image.
-        XCTAssertTrue(image.layer === layer)
+        #expect(image.layer === layer)
 
-        let stroke = try XCTUnwrap(renderer.strokeImage(forGlyph: 1))
-        XCTAssertEqual(stroke.format, .alpha)
-        XCTAssertGreaterThan(stroke.width, image.width)
-        XCTAssertNotNil(stroke.layer)
+        let stroke = try #require(renderer.strokeImage(forGlyph: 1))
+        #expect(stroke.format == .alpha)
+        #expect(stroke.width > image.width)
+        #expect(stroke.layer != nil)
 
         // A glyph without an image, and a renderer without a typeface, give no image.
-        XCTAssertNil(Renderer().glyphImage(forGlyph: 1))
-        XCTAssertNil(Renderer().strokeImage(forGlyph: 1))
+        #expect(Renderer().glyphImage(forGlyph: 1) == nil)
+        #expect(Renderer().strokeImage(forGlyph: 1) == nil)
     }
 
-    func testGlyphImageIsAValueThatOutlivesTheRenderer() throws {
+    @Test func `glyph image is a value that outlives the renderer`() throws {
         var image: GlyphImage?
 
         do {
@@ -122,16 +125,16 @@ final class RendererTests: XCTestCase {
 
         // The image keeps its pixels after the renderer that made it is gone, and the copies of it
         // share the layer that is made the first time that one of them is asked.
-        let copy = try XCTUnwrap(image)
+        let copy = try #require(image)
         image = nil
 
         let first = copy
-        let layer = try XCTUnwrap(copy.layer)
-        XCTAssertTrue(first.layer === layer)
-        XCTAssertEqual(layer.size, CGSize(width: copy.width, height: copy.height))
+        let layer = try #require(copy.layer)
+        #expect(first.layer === layer)
+        #expect(layer.size == CGSize(width: copy.width, height: copy.height))
 
         // Many threads ask for the layer of a new image at once, and all of them get the same one.
-        let fresh = try XCTUnwrap(makeRenderer().glyphImage(forGlyph: 2))
+        let fresh = try #require(makeRenderer().glyphImage(forGlyph: 2))
         let layers = ImageLayers()
 
         DispatchQueue.concurrentPerform(iterations: 400) { _ in
@@ -139,51 +142,51 @@ final class RendererTests: XCTestCase {
             layers.add(local.layer)
         }
 
-        XCTAssertEqual(layers.count, 400)
-        XCTAssertTrue(layers.allAreSame)
+        #expect(layers.count == 400)
+        #expect(layers.allAreSame)
     }
 
-    func testRunPath() throws {
+    @Test func `run path`() throws {
         let renderer = try makeRenderer()
         let ids: [GlyphID] = [1, 2]
         let offsets = [CGPoint.zero, CGPoint.zero]
         let advances: [CGFloat] = [50.0, 50.0]
 
-        let path = try XCTUnwrap(renderer.generatePath(
+        let path = try #require(renderer.generatePath(
             glyphIDs: ids,
             offsets: offsets,
             advances: advances
         ))
-        let single = try XCTUnwrap(renderer.glyphPath(for: 2))
+        let single = try #require(renderer.glyphPath(for: 2))
 
         // The second glyph is moved by the advance of the first one.
-        XCTAssertEqual(path.boundingBox.maxX, single.boundingBox.maxX + 50.0, accuracy: 1.0)
-        XCTAssertEqual(path.boundingBox.minY, single.boundingBox.minY, accuracy: 1.0)
+        expectClose(path.boundingBox.maxX, single.boundingBox.maxX + 50.0, within: 1.0)
+        expectClose(path.boundingBox.minY, single.boundingBox.minY, within: 1.0)
     }
 
-    func testBoundingBoxes() throws {
+    @Test func `bounding boxes`() throws {
         let renderer = try makeRenderer()
 
         let glyphBox = renderer.computeInkBox(forGlyph: 1)
-        XCTAssertFalse(glyphBox.isEmpty)
-        XCTAssertLessThan(glyphBox.minY, 0.0)
+        #expect(!glyphBox.isEmpty)
+        #expect(glyphBox.minY < 0.0)
 
         let runBox = renderer.computeInkBox(
             forGlyphs: [1, 2] as [GlyphID],
             offsets: [CGPoint.zero, CGPoint.zero],
             advances: [50.0, 50.0] as [CGFloat]
         )
-        XCTAssertGreaterThan(runBox.width, glyphBox.width)
+        #expect(runBox.width > glyphBox.width)
 
         let empty = renderer.computeInkBox(
             forGlyphs: [] as [GlyphID],
             offsets: [] as [CGPoint],
             advances: [] as [CGFloat]
         )
-        XCTAssertTrue(empty.isNull)
+        #expect(empty.isNull)
     }
 
-    func testDrawingFillsPixels() throws {
+    @Test func `drawing fills pixels`() throws {
         let renderer = try makeRenderer()
 
         let pixels = try draw(width: 200, height: 200) { (context) in
@@ -192,12 +195,12 @@ final class RendererTests: XCTestCase {
                                 offsets: [CGPoint.zero], advances: [50.0] as [CGFloat])
         }
 
-        let columns = try XCTUnwrap(inkedColumns(pixels, width: 200))
-        XCTAssertGreaterThanOrEqual(columns.lowerBound, 45)
-        XCTAssertLessThan(columns.upperBound, 110)
+        let columns = try #require(inkedColumns(pixels, width: 200))
+        #expect(columns.lowerBound >= 45)
+        #expect(columns.upperBound < 110)
     }
 
-    func testFillColor() throws {
+    @Test func `fill color`() throws {
         let renderer = try makeRenderer()
         renderer.foregroundColor = UIColor(red: 1.0, green: 0.0, blue: 0.0, alpha: 1.0)
 
@@ -215,10 +218,10 @@ final class RendererTests: XCTestCase {
             }
         }
 
-        XCTAssertTrue(hasRed)
+        #expect(hasRed)
     }
 
-    func testRightToLeftRunsGoLeftOfTheOrigin() throws {
+    @Test func `right to left runs go left of the origin`() throws {
         let renderer = try makeRenderer()
         renderer.writingDirection = .rightToLeft
 
@@ -229,12 +232,12 @@ final class RendererTests: XCTestCase {
                                 advances: [50.0, 50.0] as [CGFloat])
         }
 
-        let columns = try XCTUnwrap(inkedColumns(pixels, width: 300))
-        XCTAssertLessThanOrEqual(columns.upperBound, 205)
-        XCTAssertGreaterThanOrEqual(columns.lowerBound, 95)
+        let columns = try #require(inkedColumns(pixels, width: 300))
+        #expect(columns.upperBound <= 205)
+        #expect(columns.lowerBound >= 95)
     }
 
-    func testStrokeStyles() throws {
+    @Test func `stroke styles`() throws {
         let renderer = try makeRenderer()
         renderer.strokeRadius = 2.0
 
@@ -252,17 +255,17 @@ final class RendererTests: XCTestCase {
         let stroke = try render(.stroke)
         let both = try render(.fillStroke)
 
-        XCTAssertNotEqual(fill, stroke)
-        XCTAssertNotEqual(fill, both)
+        #expect(fill != stroke)
+        #expect(fill != both)
 
         // A stroke has the outline only, so it has fewer pixels than the fill together with it.
-        let strokeColumns = try XCTUnwrap(inkedColumns(stroke, width: 200))
-        let bothColumns = try XCTUnwrap(inkedColumns(both, width: 200))
-        XCTAssertGreaterThanOrEqual(strokeColumns.count, 1)
-        XCTAssertGreaterThanOrEqual(bothColumns.count, strokeColumns.count - 1)
+        let strokeColumns = try #require(inkedColumns(stroke, width: 200))
+        let bothColumns = try #require(inkedColumns(both, width: 200))
+        #expect(strokeColumns.count >= 1)
+        #expect(bothColumns.count >= strokeColumns.count - 1)
     }
 
-    func testRenderScale() throws {
+    @Test func `render scale`() throws {
         let renderer = try makeRenderer()
         renderer.renderScale = 2.0
 
@@ -273,12 +276,12 @@ final class RendererTests: XCTestCase {
                                 offsets: [CGPoint.zero], advances: [50.0] as [CGFloat])
         }
 
-        let columns = try XCTUnwrap(inkedColumns(pixels, width: 400))
-        XCTAssertGreaterThanOrEqual(columns.lowerBound, 90)
-        XCTAssertLessThan(columns.upperBound, 220)
+        let columns = try #require(inkedColumns(pixels, width: 400))
+        #expect(columns.lowerBound >= 90)
+        #expect(columns.upperBound < 220)
     }
 
-    func testTinyGlyphsAreNotDrawn() throws {
+    @Test func `tiny glyphs are not drawn`() throws {
         let renderer = try makeRenderer()
         renderer.typeSize = 0.0
 
@@ -288,10 +291,10 @@ final class RendererTests: XCTestCase {
                                 offsets: [CGPoint.zero], advances: [50.0] as [CGFloat])
         }
 
-        XCTAssertNil(inkedColumns(pixels, width: 100))
+        #expect(inkedColumns(pixels, width: 100) == nil)
     }
 
-    func testColorFontDrawsInColor() throws {
+    @Test func `color font draws in color`() throws {
         let renderer = try makeRenderer(fontName: "COLRv0.extents.ttf")
         renderer.typeSize = 100.0
 
@@ -301,53 +304,48 @@ final class RendererTests: XCTestCase {
                                 offsets: [CGPoint.zero], advances: [100.0] as [CGFloat])
         }
 
-        XCTAssertNotNil(inkedColumns(pixels, width: 300))
+        #expect(inkedColumns(pixels, width: 300) != nil)
     }
 
-    func testDrawingFromThreads() throws {
-        let renderer = try makeRenderer()
+    @Test func `drawing from threads`() throws {
+        let typeface = try #require(makeRenderer().typeface)
         let group = DispatchGroup()
         let queue = DispatchQueue(label: "renderer", attributes: .concurrent)
-        let inked = NSLock()
-        var failures = 0
+        let failures = FailureCounter()
 
         for _ in 0 ..< 8 {
-            let local = Renderer()
-            local.typeface = renderer.typeface
-            local.typeSize = 40.0
-
             queue.async(group: group) {
+                let local = Renderer()
+                local.typeface = typeface
+                local.typeSize = 40.0
+
                 for _ in 0 ..< 50 {
                     let box = local.computeInkBox(
                         forGlyphs: [1, 2, 3] as [GlyphID],
                         offsets: [CGPoint](repeating: .zero, count: 3),
                         advances: [CGFloat](repeating: 20.0, count: 3)
                     )
-                    if box.isNull || box.isEmpty {
-                        inked.lock()
-                        failures += 1
-                        inked.unlock()
-                    }
+                    failures.record(!box.isNull && !box.isEmpty)
                 }
             }
         }
 
         group.wait()
-        XCTAssertEqual(failures, 0)
+        #expect(failures.value == 0)
     }
 
-    func testPropertiesAreReadFromCore() {
+    @Test func `properties are read from Core`() {
         let renderer = Renderer()
 
-        XCTAssertEqual(renderer.typeSize, 16.0)
-        XCTAssertEqual(renderer.scaleX, 1.0)
-        XCTAssertEqual(renderer.strokeRadius, 0.5)
-        XCTAssertEqual(renderer.strokeMiter, 1.0)
-        XCTAssertEqual(renderer.shadowRadius, 0.0)
-        XCTAssertEqual(renderer.drawStyle, .fill)
-        XCTAssertEqual(renderer.strokeCap, .butt)
-        XCTAssertEqual(renderer.strokeJoin, .round)
-        XCTAssertEqual(renderer.writingDirection, .leftToRight)
+        #expect(renderer.typeSize == 16.0)
+        #expect(renderer.scaleX == 1.0)
+        #expect(renderer.strokeRadius == 0.5)
+        #expect(renderer.strokeMiter == 1.0)
+        #expect(renderer.shadowRadius == 0.0)
+        #expect(renderer.drawStyle == .fill)
+        #expect(renderer.strokeCap == .butt)
+        #expect(renderer.strokeJoin == .round)
+        #expect(renderer.writingDirection == .leftToRight)
 
         renderer.typeSize = 30.0
         renderer.obliqueness = 0.25
@@ -363,19 +361,19 @@ final class RendererTests: XCTestCase {
         renderer.shadowColor = UIColor(red: 1.0, green: 0.0, blue: 0.0, alpha: 1.0)
         renderer.foregroundColor = UIColor(red: 0.0, green: 0.0, blue: 1.0, alpha: 1.0)
 
-        XCTAssertEqual(renderer.typeSize, 30.0)
-        XCTAssertEqual(renderer.obliqueness, 0.25)
-        XCTAssertEqual(renderer.renderScale, 2.0)
-        XCTAssertEqual(renderer.scaleY, 1.5)
-        XCTAssertEqual(renderer.drawStyle, .stroke)
-        XCTAssertEqual(renderer.strokeCap, .square)
-        XCTAssertEqual(renderer.strokeJoin, .miter)
-        XCTAssertEqual(renderer.writingDirection, .rightToLeft)
-        XCTAssertEqual(renderer.shadowRadius, 3.0)
-        XCTAssertEqual(renderer.shadowDx, 2.0)
-        XCTAssertEqual(renderer.shadowDy, -1.0)
-        XCTAssertEqual(renderer.shadowColor.coreValue, 0xFFFF0000)
-        XCTAssertEqual(renderer.foregroundColor.coreValue, 0xFF0000FF)
+        #expect(renderer.typeSize == 30.0)
+        #expect(renderer.obliqueness == 0.25)
+        #expect(renderer.renderScale == 2.0)
+        #expect(renderer.scaleY == 1.5)
+        #expect(renderer.drawStyle == .stroke)
+        #expect(renderer.strokeCap == .square)
+        #expect(renderer.strokeJoin == .miter)
+        #expect(renderer.writingDirection == .rightToLeft)
+        #expect(renderer.shadowRadius == 3.0)
+        #expect(renderer.shadowDx == 2.0)
+        #expect(renderer.shadowDy == -1.0)
+        #expect(renderer.shadowColor.coreValue == 0xFFFF0000)
+        #expect(renderer.foregroundColor.coreValue == 0xFF0000FF)
     }
 }
 

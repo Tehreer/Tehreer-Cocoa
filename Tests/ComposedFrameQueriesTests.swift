@@ -15,10 +15,11 @@
 //
 
 
-import XCTest
+import Testing
+import UIKit
 @testable import TehreerCocoa
 
-final class ComposedFrameQueriesTests: XCTestCase {
+struct ComposedFrameQueriesTests {
     private let typeface = FontFile(path: TestFonts.path("Roboto-Regular.abc.ttf"))!.typefaces[0]
 
     private func makeFrame() throws -> ComposedFrame {
@@ -31,21 +32,21 @@ final class ComposedFrameQueriesTests: XCTestCase {
         resolver.frameWidth = 150.0
         resolver.frameHeight = 100_000.0
 
-        return try XCTUnwrap(resolver.makeFrame(codeUnitRange: 0 ..< text.length))
+        return try #require(resolver.makeFrame(codeUnitRange: 0 ..< text.length))
     }
 
-    func testFrameIsAValueThatOutlivesTheResolver() throws {
+    @Test func `frame is a value that outlives the resolver`() throws {
         // The resolver and the typesetter that it was given are gone when the frame is used.
         let frame = try makeFrame()
         let copy = frame
 
-        XCTAssertEqual(frame, copy)
-        XCTAssertEqual(frame, try makeFrame())
+        #expect(frame == copy)
+        try #expect(frame == makeFrame())
 
         // The copies make and share the lines, even when they are first asked on many threads.
         let lineCount = frame.lines.count
         let fresh = try makeFrame()
-        let failures = FrameCounter()
+        let failures = FailureCounter()
 
         DispatchQueue.concurrentPerform(iterations: 400) { _ in
             let local = fresh
@@ -58,7 +59,7 @@ final class ComposedFrameQueriesTests: XCTestCase {
             )
         }
 
-        XCTAssertEqual(failures.value, 0)
+        #expect(failures.value == 0)
     }
 
     private func makeFrame(
@@ -77,23 +78,23 @@ final class ComposedFrameQueriesTests: XCTestCase {
         resolver.frameWidth = width
         resolver.frameHeight = 100_000.0
 
-        return try XCTUnwrap(resolver.makeFrame(codeUnitRange: 0 ..< text.length))
+        return try #require(resolver.makeFrame(codeUnitRange: 0 ..< text.length))
     }
 
-    func testEqualityIsByContent() throws {
+    @Test func `equality is by content`() throws {
         let string = String(repeating: "abc ", count: 20)
         let frame = try makeFrame(string)
         let same = try makeFrame(string)
 
         // Frames, lines and runs that are resolved separately from the same input are equal.
-        XCTAssertEqual(frame, same)
-        XCTAssertEqual(Array(frame.lines), Array(same.lines))
-        XCTAssertEqual(Array(frame.lines[0].runs), Array(same.lines[0].runs))
-        XCTAssertNotEqual(frame.lines[0], frame.lines[1])
+        #expect(frame == same)
+        #expect(Array(frame.lines) == Array(same.lines))
+        #expect(Array(frame.lines[0].runs) == Array(same.lines[0].runs))
+        #expect(frame.lines[0] != frame.lines[1])
 
         // The width of the frame, the text, and the looks of a part of it make a difference.
-        XCTAssertNotEqual(frame, try makeFrame(string, width: 200.0))
-        XCTAssertNotEqual(frame, try makeFrame(string + "abc"))
+        try #expect(frame != makeFrame(string, width: 200.0))
+        try #expect(frame != makeFrame(string + "abc"))
 
         let looks: [[NSAttributedString.Key: Any]] = [
             [.typeSize: CGFloat(21.0)],
@@ -106,68 +107,49 @@ final class ComposedFrameQueriesTests: XCTestCase {
         for attributes in looks {
             let changed = try makeFrame(string, adding: attributes)
 
-            XCTAssertNotEqual(frame, changed, "\(attributes.keys)")
-            XCTAssertNotEqual(frame.lines[0], changed.lines[0], "\(attributes.keys)")
-            XCTAssertNotEqual(frame.lines[0].runs[0], changed.lines[0].runs[0], "\(attributes.keys)")
+            #expect(frame != changed, "\(attributes.keys)")
+            #expect(frame.lines[0] != changed.lines[0], "\(attributes.keys)")
+            #expect(frame.lines[0].runs[0] != changed.lines[0].runs[0], "\(attributes.keys)")
         }
     }
 
-    func testSelectionRectsFollowTheLines() throws {
+    @Test func `selection rects follow the lines`() throws {
         let frame = try makeFrame()
-        XCTAssertGreaterThan(frame.lines.count, 2)
+        #expect(frame.lines.count > 2)
 
         let rects = frame.selectionRects(forCodeUnitRange: 0 ..< 80)
-        XCTAssertGreaterThanOrEqual(rects.count, frame.lines.count)
-        XCTAssertTrue(frame.selectionRects(forCodeUnitRange: 5 ..< 5).isEmpty)
+        #expect(rects.count >= frame.lines.count)
+        #expect(frame.selectionRects(forCodeUnitRange: 5 ..< 5).isEmpty)
 
-        let first = try XCTUnwrap(rects.first)
-        XCTAssertEqual(first.minY, frame.lines[0].origin.y - frame.lines[0].ascent, accuracy: 0.01)
+        let first = try #require(rects.first)
+        expectClose(first.minY, frame.lines[0].origin.y - frame.lines[0].ascent, within: 0.01)
     }
 
-    func testSelectionRectsLeaveOutTheTrailingWhitespace() throws {
+    @Test func `selection rects leave out the trailing whitespace`() throws {
         let frame = try makeFrame()
         let rects = frame.selectionRects(forCodeUnitRange: 0 ..< 80)
 
         // The lines break at spaces, so each of them but the last hangs one out of its margin.
         for line in frame.lines.dropLast() {
-            XCTAssertGreaterThan(line.trailingWhitespaceExtent, 0.0)
+            #expect(line.trailingWhitespaceExtent > 0.0)
 
             let visibleEdge = line.origin.x + line.width - line.trailingWhitespaceExtent
             let lineRects = rects.filter { abs($0.minY - (line.origin.y - line.ascent)) < 0.01 }
 
-            XCTAssertEqual(lineRects.map(\.maxX).max() ?? 0.0, visibleEdge, accuracy: 0.01)
+            expectClose(lineRects.map(\.maxX).max() ?? 0.0, visibleEdge, within: 0.01)
         }
     }
 
-    func testIndexOfCodeUnitHitsTheStartOfCluster() throws {
+    @Test func `index of code unit hits the start of cluster`() throws {
         let frame = try makeFrame()
         let line = frame.lines[0]
         let point = CGPoint(x: line.origin.x + 1.0, y: line.origin.y - line.ascent / 2.0)
 
-        XCTAssertEqual(frame.indexOfCodeUnit(at: point), 0)
+        #expect(frame.indexOfCodeUnit(at: point) == 0)
     }
 
-    func testVersionIsDefinedByCore() {
-        XCTAssertFalse(TehreerCore.version.isEmpty)
-        XCTAssertTrue(TehreerCore.version.contains("."))
-    }
-}
-
-/// Counts the results that went wrong, from any thread.
-private final class FrameCounter: @unchecked Sendable {
-    private let lock = NSLock()
-    private var count = 0
-
-    var value: Int {
-        lock.lock()
-        defer { lock.unlock() }
-
-        return count
-    }
-
-    func record(_ isRight: Bool) {
-        lock.lock()
-        count += isRight ? 0 : 1
-        lock.unlock()
+    @Test func `version is defined by Core`() {
+        #expect(!TehreerCore.version.isEmpty)
+        #expect(TehreerCore.version.contains("."))
     }
 }
