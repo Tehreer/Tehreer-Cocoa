@@ -1,6 +1,6 @@
 ---
 name: cocoa-android-parity
-description: Keep the public API of Tehreer-Cocoa on par with Tehreer-Android. Use when verifying the Swift API against the Kotlin one after a change, adding a public type or member, or deciding whether a difference from Android is deliberate. Needs the Tehreer-Android repository checked out next to this one.
+description: Keep the public API of Tehreer-Cocoa on par with Tehreer-Android. Use when verifying the Swift API against the Kotlin one after a change, adding a public type or member, or deciding whether a difference from Android is deliberate. Needs a checkout of the Tehreer-Android repository.
 ---
 
 # Parity with Android

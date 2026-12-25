@@ -1,6 +1,6 @@
 # Tehreer-Cocoa
 
-The Cocoa repo is [Tehreer-Cocoa](https://github.com/Tehreer/Tehreer-Cocoa) (SwiftPM package `TehreerCocoa`, iOS 12+, Swift 6.2 language mode). `Libraries/TehreerCore` is a git submodule of [Tehreer-Core](https://github.com/Tehreer/Tehreer-Core) and is compiled as a unity build (`Source/Tehreer.c`, `TR_CONFIG_UNITY`, `SB_CONFIG_EXPERIMENTAL_TEXT_API`) by the `Tehreer` target in `Package.swift`. The sibling wrapper is [Tehreer-Android](https://github.com/Tehreer/Tehreer-Android), checked out next to this repo; the two public APIs are kept on par.
+The Cocoa repo is [Tehreer-Cocoa](https://github.com/Tehreer/Tehreer-Cocoa) (SwiftPM package `TehreerCocoa`, iOS 12+, Swift 6.2 language mode). `Libraries/TehreerCore` is a git submodule of [Tehreer-Core](https://github.com/Tehreer/Tehreer-Core) and is compiled as a unity build (`Source/Tehreer.c`, `TR_CONFIG_UNITY`, `SB_CONFIG_EXPERIMENTAL_TEXT_API`) by the `Tehreer` target in `Package.swift`. The sibling wrapper is [Tehreer-Android](https://github.com/Tehreer/Tehreer-Android); the two public APIs are kept on par.
 
 ## Docs and skills
 
@@ -69,9 +69,9 @@ xcodebuild build -scheme TehreerCocoa -destination 'generic/platform=iOS Simulat
 ```bash
 xcodebuild test -scheme TehreerCocoa -destination 'platform=iOS Simulator,id=<iPhone sim id>' -derivedDataPath <scratch> > log 2>&1
 grep -E "error:|✘|Test run with|TEST (SUCCEEDED|FAILED)|Restarting" log
-xcodebuild build -project Demo/Demo.xcodeproj -scheme DemoSwiftUI -destination 'generic/platform=iOS Simulator' -derivedDataPath <scratch2> CODE_SIGNING_ALLOWED=NO
+xcodebuild build -project Demo/Demo.xcodeproj -scheme TehreerDemo -destination 'generic/platform=iOS Simulator' -derivedDataPath <scratch2> CODE_SIGNING_ALLOWED=NO
 ```
-- Run long jobs in the background with output to a file; keep derived data in the scratchpad and delete it afterwards (the disk is tight). A "Restarting after unexpected exit" line means a crash; read the lines before it.
+- Run long jobs in the background with output to a file; keep derived data in a temporary directory and delete it afterwards. A "Restarting after unexpected exit" line means a crash; read the lines before it.
 - Never `pkill -f "xcodebuild test"` from a command containing that text (it kills its own shell).
 - Tests: `RendererTests`, `TypesetterTests`, `TypesetterTextTests`, `DrawTests` (pixel counts on a bitmap), `TypefaceManagerTests` (unregister in `deinit`; the manager is process-global), `TypefaceTests`, `FontFileTests`, `SFNTTableTests`, `TTextView*Tests` (nested in `ViewTests`), `LazyTextManagerTests` (the SwiftUI `ScrollableText`), `ReplacementManagerTests`. Fixtures are the fonts of Core. Add a test for every bridged capability, next to the neighbouring one.
 - Writing tests (Swift Testing, not XCTest):
