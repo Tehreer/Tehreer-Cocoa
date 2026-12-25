@@ -51,7 +51,7 @@ Source/
   Unicode/     SheenBidi wrappers (Bidi*, Script, CodePoint, BidiClass, GeneralCategory)
   Utilities/   Mutex, Locked, Lazy, CoreBacked
   Views/ SwiftUI/   UI only
-Tests/         XCTest, uses the fixture fonts of Core (TestFonts.path → Libraries/TehreerCore/Tests/Fonts)
+Tests/         Swift Testing, uses the fixture fonts of Core (TestFonts.path → Libraries/TehreerCore/Tests/Fonts)
 ```
 
 Every file that touches `TR*` has `internal import Tehreer` (SheenBidi: `internal import SheenBidi`). Core types must never appear in a public or `@inlinable` signature; keep them in `private`/internal members.
@@ -66,10 +66,18 @@ xcodebuild build -scheme TehreerCocoa -destination 'generic/platform=iOS Simulat
 
 ```bash
 xcodebuild test -scheme TehreerCocoa -destination 'platform=iOS Simulator,id=<iPhone sim id>' -derivedDataPath <scratch> > log 2>&1
-grep -E "error:|failed|Executed [0-9]+ tests|TEST (SUCCEEDED|FAILED)|Restarting" log
+grep -E "error:|✘|Test run with|TEST (SUCCEEDED|FAILED)|Restarting" log
 xcodebuild build -project Demo/Demo.xcodeproj -scheme DemoSwiftUI -destination 'generic/platform=iOS Simulator' -derivedDataPath <scratch2> CODE_SIGNING_ALLOWED=NO
 ```
 - Run long jobs in the background with output to a file; keep derived data in the scratchpad and delete it afterwards (the disk is tight). A "Restarting after unexpected exit" line means a crash; read the lines before it.
 - Never `pkill -f "xcodebuild test"` from a command containing that text (it kills its own shell).
-- Tests: `RendererTests`, `TypesetterTests`, `TypesetterTextTests`, `DrawTests` (pixel counts on a bitmap), `TypefaceManagerTests` (unregister in `tearDown`; the manager is process-global), `TypefaceTests`, `FontFileTests`, `SFNTTableTests`, `TTextView*Tests`, `LazyTextManagerTests` (the SwiftUI `ScrollableText`), `ReplacementManagerTests`. Fixtures are the fonts of Core. Add a test for every bridged capability, next to the neighbouring one.
+- Tests: `RendererTests`, `TypesetterTests`, `TypesetterTextTests`, `DrawTests` (pixel counts on a bitmap), `TypefaceManagerTests` (unregister in `deinit`; the manager is process-global), `TypefaceTests`, `FontFileTests`, `SFNTTableTests`, `TTextView*Tests` (nested in `ViewTests`), `LazyTextManagerTests` (the SwiftUI `ScrollableText`), `ReplacementManagerTests`. Fixtures are the fonts of Core. Add a test for every bridged capability, next to the neighbouring one.
+- Writing tests (Swift Testing, not XCTest):
+  - The name is a sentence in backticks: ``@Test func `a link is found under its text`()``. Run one with ``-only-testing:'TehreerCocoaTests/TypefaceTests/`glyph names`()'``; a view suite is `TehreerCocoaTests/ViewTests/TTextViewTests`.
+  - Suites run in parallel in one process. A suite that touches process-global state is `.serialized`, and a suite that shows a view is nested in `ViewTests`, which is.
+  - Wait by suspending (`TTextViewFixture.wait`, `Task.sleep`), never by running a run loop: the test is a job of the main queue, so nothing else that is on the queue would run.
+  - Threads that a test makes itself record into a `FailureCounter`; an `#expect` that fails there is not reported for the test.
+  - Compare with a tolerance through `expectClose`, and convert literal arithmetic, as in `#expect(line.width == CGFloat(1114.0 + 1149.0))`. The macro takes the arithmetic as `Double`: `==` then fails for equal values, and a call that has it as an argument, `#expect(contains(x, 1.0 + 2.0))`, **checks nothing**.
+  - The result of a mutating call is compared, `#expect(text.append("c") == true)`, as the macro cannot make the call by itself.
+  - The build of the tests must have no warnings either. "Result of call is unused" in an `#expect` means that it checks nothing.
 - Commit only when asked; tag `[lib]`/`[test]`; stage explicit files (not `.build/`).
