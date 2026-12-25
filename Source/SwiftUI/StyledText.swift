@@ -38,7 +38,7 @@ public struct StyledText: View {
 
     public init(_ attributedString: NSAttributedString) {
         let textManager = StyledTextManager()
-        properties = TextProperties(attributedString: attributedString)
+        properties = TextProperties(attributedString: NSAttributedString(attributedString: attributedString))
         textManager.setupProperties(properties)
 
         _manager = StateObject(wrappedValue: textManager)

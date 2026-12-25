@@ -40,10 +40,6 @@ final class TypesetterStorage: @unchecked Sendable {
 
     var objects: CoreTextObjects
 
-    // The attributed string that the text was made from, which has the attributes that Core does
-    // not know, such as links. It is dropped when the text is edited.
-    var source: NSAttributedString?
-
     // The replacements of Core that are made for the replacements of the wrapper. One is made for
     // each of them, so that Core takes the ranges of it as a single run if nothing else changes.
     var replacementCores: [ObjectIdentifier: TRReplacementRef] = [:]
@@ -54,11 +50,10 @@ final class TypesetterStorage: @unchecked Sendable {
     private(set) var attributedStringCache = Lazy<NSAttributedString>()
 
     /// Takes over the reference of the typesetter of Core.
-    init(core: TRTypesetterRef, isMutable: Bool, objects: CoreTextObjects, source: NSAttributedString?) {
+    init(core: TRTypesetterRef, isMutable: Bool, objects: CoreTextObjects) {
         self.core = core
         self.isMutable = isMutable
         self.objects = objects
-        self.source = source
     }
 
     deinit {
@@ -75,36 +70,34 @@ final class TypesetterStorage: @unchecked Sendable {
         return TypesetterStorage(
             core: TRTypesetterCreateMutableCopy(core)!,
             isMutable: true,
-            objects: objects,
-            source: source
+            objects: objects
         )
     }
 
     /// Forgets what is derived from the text, after it is edited.
     func didEdit() {
-        source = nil
         stringCache = Lazy()
         attributedStringCache = Lazy()
     }
 }
 
-/// The `Typesetter` structure represents a text, as UTF-16 code units along with the attributes of
+/// The `Typesetter` structure represents a text: UTF-16 code units along with the attributes of
 /// their ranges, such as typeface, type size, colors, decorations, language and font features. A
-/// typesetter lays out a text.
+/// typesetter lays out its text.
 ///
-/// A typesetter is a value. A copy of it is independent: editing one never changes another. Copies
-/// can be used and edited from different threads, but one variable cannot, as with an `Array`: it
-/// must not be changed while another thread reads or changes it. Declare it with `var` to edit
-/// it.
+/// A typesetter is a value. A copy of it is independent: editing one never changes another.
+/// Declare it with `var` to edit it. Copies can be used and edited from different threads, but
+/// one variable cannot, as with an `Array`: it must not be changed while another thread reads or
+/// changes it.
 public struct Typesetter: @unchecked Sendable {
     // The storage is only edited while it is not shared, see `makeEditable()`.
     var storage: TypesetterStorage
 
     /// The default attributes that fill in what the text does not set. Only `.typeface`,
     /// `.typeSize`, `.scaleX`, `.scaleY`, `.baselineOffset` and `.obliqueness` are looked at.
-    public let defaultAttributes: [NSAttributedString.Key: Any]
+    public let defaultAttributes: [Attribute]
 
-    init(storage: TypesetterStorage, defaultAttributes: [NSAttributedString.Key: Any]) {
+    init(storage: TypesetterStorage, defaultAttributes: [Attribute]) {
         self.storage = storage
         self.defaultAttributes = defaultAttributes
     }
@@ -120,7 +113,7 @@ public struct Typesetter: @unchecked Sendable {
     /// Creates a typesetter of an empty text, which can be edited.
     ///
     /// - Parameter defaultAttributes: The default attributes that should be applied on the text.
-    public init(defaultAttributes: [NSAttributedString.Key: Any]) {
+    public init(defaultAttributes: [Attribute]) {
         var objects = CoreTextObjects()
         let defaults = TRAttribute.defaults(from: defaultAttributes, objects: &objects)
         let core = TRTypesetterCreateMutable(
@@ -130,7 +123,7 @@ public struct Typesetter: @unchecked Sendable {
         )
 
         self.init(
-            storage: TypesetterStorage(core: core!, isMutable: true, objects: objects, source: nil),
+            storage: TypesetterStorage(core: core!, isMutable: true, objects: objects),
             defaultAttributes: defaultAttributes
         )
     }
@@ -140,7 +133,7 @@ public struct Typesetter: @unchecked Sendable {
     /// - Parameters:
     ///   - string: The string of the text.
     ///   - defaultAttributes: The default attributes that should be applied on the text.
-    public init(string: String, defaultAttributes: [NSAttributedString.Key: Any]) {
+    public init(string: String, defaultAttributes: [Attribute]) {
         var objects = CoreTextObjects()
         let defaults = TRAttribute.defaults(from: defaultAttributes, objects: &objects)
         let units = Array(string.utf16)
@@ -155,18 +148,19 @@ public struct Typesetter: @unchecked Sendable {
         }
 
         self.init(
-            storage: TypesetterStorage(core: core!, isMutable: false, objects: objects, source: nil),
+            storage: TypesetterStorage(core: core!, isMutable: false, objects: objects),
             defaultAttributes: defaultAttributes
         )
     }
 
-    /// Creates a typesetter of the attributed string. The attributes of the keys that are listed in
-    /// `setAttribute(_:value:in:)` are set on the ranges.
+    /// Creates a typesetter of the attributed string. It is converted: each key of
+    /// `NSAttributedString.Key` that stands for an `Attribute`, and `.paragraphStyle`, is set on
+    /// its range, while the other keys, such as `.link`, are not kept.
     ///
     /// - Parameters:
     ///   - text: The text that needs to be typeset.
     ///   - defaultAttributes: The default attributes that should be applied on the text.
-    public init(text attributedString: NSAttributedString, defaultAttributes: [NSAttributedString.Key: Any]) {
+    public init(text attributedString: NSAttributedString, defaultAttributes: [Attribute]) {
         var editable = Typesetter(defaultAttributes: defaultAttributes)
 
         // A change of an attribute shapes its paragraph again unless it is made in a batch, which
@@ -178,7 +172,15 @@ public struct Typesetter: @unchecked Sendable {
             in: NSRange(location: 0, length: attributedString.length),
             options: []
         ) { (attributes, range, _) in
-            editable.setAttributes(attributes, in: range.location ..< NSMaxRange(range))
+            let range = range.location ..< NSMaxRange(range)
+
+            var list = Attribute.list(from: attributes)
+
+            if let style = attributes[.paragraphStyle] as? NSParagraphStyle {
+                list += Attribute.list(of: style)
+            }
+
+            editable.setAttributes(list, in: range)
         }
 
         editable.endEditing()
@@ -186,8 +188,7 @@ public struct Typesetter: @unchecked Sendable {
         let storage = TypesetterStorage(
             core: TRTypesetterCreateCopy(editable.core)!,
             isMutable: false,
-            objects: editable.objects,
-            source: attributedString.copy() as? NSAttributedString
+            objects: editable.objects
         )
 
         self.init(storage: storage, defaultAttributes: defaultAttributes)
@@ -223,13 +224,10 @@ public struct Typesetter: @unchecked Sendable {
         return isCopied != 0 ? String(decoding: units, as: UTF16.self) : nil
     }
 
-    /// The attributed string of this text. It is the one that this text was made from, if it was,
-    /// and otherwise it is made of the text and its attributes.
+    /// The text and its attributes converted to an attributed string, as `.paragraphStyle` and the
+    /// keys of `NSAttributedString.Key` that stand for an `Attribute`. The language and the
+    /// number of first indent lines are left out.
     public var attributedString: NSAttributedString {
-        if let source = storage.source {
-            return source
-        }
-
         return storage.attributedStringCache.get { makeAttributedString() }
     }
 
@@ -239,7 +237,7 @@ public struct Typesetter: @unchecked Sendable {
     /// - Returns: The attributes that the code unit has, along with the length of the run, starting
     ///            at the index, over which they stay the same. It is `nil` if the index is not
     ///            within the text.
-    public func attributes(at index: Int) -> (attributes: [NSAttributedString.Key: Any], length: Int)? {
+    public func attributes(at index: Int) -> (attributes: [Attribute], length: Int)? {
         guard index >= 0 else {
             return nil
         }
@@ -250,91 +248,85 @@ public struct Typesetter: @unchecked Sendable {
         }
         defer { TRAttributeListRelease(list) }
 
-        var attributes: [NSAttributedString.Key: Any] = [:]
-        var paragraphStyle: NSMutableParagraphStyle?
-
-        func style() -> NSMutableParagraphStyle {
-            if paragraphStyle == nil {
-                paragraphStyle = NSMutableParagraphStyle()
-            }
-
-            return paragraphStyle!
-        }
+        var attributes: [Attribute] = []
 
         for itemIndex in 0 ..< TRAttributeListGetCount(list) {
-            guard let item = TRAttributeListGetItem(list, itemIndex) else {
-                continue
+            if let item = TRAttributeListGetItem(list, itemIndex),
+               let attribute = makeAttribute(of: item.pointee) {
+                attributes.append(attribute)
             }
-
-            let value = item.pointee.value
-
-            switch Int(item.pointee.type) {
-            case Int(TRAttributeTypeface):
-                attributes[.typeface] = objects.typefaces[value.typeface] ?? Typeface(retaining: value.typeface)
-            case Int(TRAttributeTypeSize):
-                attributes[.typeSize] = CGFloat(value.typeSize)
-            case Int(TRAttributeScaleX):
-                attributes[.scaleX] = CGFloat(value.scaleX)
-            case Int(TRAttributeScaleY):
-                attributes[.scaleY] = CGFloat(value.scaleY)
-            case Int(TRAttributeBaselineOffset):
-                attributes[.baselineOffset] = CGFloat(value.baselineOffset)
-            case Int(TRAttributeObliqueness):
-                attributes[.obliqueness] = CGFloat(value.obliqueness)
-            case Int(TRAttributeReplacement):
-                attributes[.replacement] = objects.replacements[UnsafeRawPointer(value.replacement)]
-            case Int(TRAttributeForegroundColor):
-                attributes[.foregroundColor] = UIColor(coreValue: value.foregroundColor)
-            case Int(TRAttributeBackgroundColor):
-                attributes[.backgroundColor] = UIColor(coreValue: value.backgroundColor)
-            case Int(TRAttributeUnderline):
-                attributes[.underlineStyle] = value.underline != 0 ? NSUnderlineStyle.single.rawValue : 0
-            case Int(TRAttributeStrikethrough):
-                attributes[.strikethroughStyle] = value.strikethrough != 0 ? NSUnderlineStyle.single.rawValue : 0
-            case Int(TRAttributeDecorationColor):
-                attributes[.underlineColor] = UIColor(coreValue: value.decorationColor)
-                attributes[.strikethroughColor] = UIColor(coreValue: value.decorationColor)
-            case Int(TRAttributeFontFeatures):
-                attributes[.fontFeatures] = Typesetter.makeFeatures(of: value.fontFeatures)
-            case Int(TRAttributeTextAlignment):
-                switch TextAlignment(coreValue: value.textAlignment) {
-                case .left:
-                    style().alignment = .left
-                case .center:
-                    style().alignment = .center
-                case .right:
-                    style().alignment = .right
-                case .leading, .trailing:
-                    style().alignment = .natural
-                }
-            case Int(TRAttributeFirstLineHeadIndent):
-                style().firstLineHeadIndent = CGFloat(value.firstLineHeadIndent)
-            case Int(TRAttributeHeadIndent):
-                style().headIndent = CGFloat(value.headIndent)
-            case Int(TRAttributeTailIndent):
-                style().tailIndent = CGFloat(value.tailIndent)
-            case Int(TRAttributeParagraphSpacingBefore):
-                style().paragraphSpacingBefore = CGFloat(value.paragraphSpacingBefore)
-            case Int(TRAttributeParagraphSpacing):
-                style().paragraphSpacing = CGFloat(value.paragraphSpacing)
-            case Int(TRAttributeLineHeightMultiple):
-                style().lineHeightMultiple = CGFloat(value.lineHeightMultiple)
-            case Int(TRAttributeMinimumLineHeight):
-                style().minimumLineHeight = CGFloat(value.minimumLineHeight)
-            case Int(TRAttributeMaximumLineHeight):
-                style().maximumLineHeight = CGFloat(value.maximumLineHeight)
-            case Int(TRAttributeLineSpacing):
-                style().lineSpacing = CGFloat(value.lineSpacing)
-            default:
-                break
-            }
-        }
-
-        if let paragraphStyle = paragraphStyle {
-            attributes[.paragraphStyle] = paragraphStyle
         }
 
         return (attributes, Int(length))
+    }
+
+    /// Returns one attribute at an index.
+    ///
+    /// - Parameters:
+    ///   - name: The attribute to look for.
+    ///   - index: The index of a UTF-16 code unit.
+    /// - Returns: The attribute with its value, or `nil` if the code unit does not have it.
+    public func attribute(_ name: Attribute.Name, at index: Int) -> Attribute? {
+        return attributes(at: index)?.attributes.first { $0.name == name }
+    }
+
+    private func makeAttribute(of item: TRAttribute) -> Attribute? {
+        let value = item.value
+
+        switch Int(item.type) {
+        case Int(TRAttributeTypeface):
+            return .typeface(objects.typefaces[value.typeface] ?? Typeface(retaining: value.typeface))
+        case Int(TRAttributeTypeSize):
+            return .typeSize(CGFloat(value.typeSize))
+        case Int(TRAttributeScaleX):
+            return .scaleX(CGFloat(value.scaleX))
+        case Int(TRAttributeScaleY):
+            return .scaleY(CGFloat(value.scaleY))
+        case Int(TRAttributeBaselineOffset):
+            return .baselineOffset(CGFloat(value.baselineOffset))
+        case Int(TRAttributeObliqueness):
+            return .obliqueness(CGFloat(value.obliqueness))
+        case Int(TRAttributeReplacement):
+            return objects.replacements[UnsafeRawPointer(value.replacement)].map { .replacement($0) }
+        case Int(TRAttributeForegroundColor):
+            return .foregroundColor(UIColor(coreValue: value.foregroundColor))
+        case Int(TRAttributeBackgroundColor):
+            return .backgroundColor(UIColor(coreValue: value.backgroundColor))
+        case Int(TRAttributeUnderline):
+            return .underline(value.underline != 0)
+        case Int(TRAttributeStrikethrough):
+            return .strikethrough(value.strikethrough != 0)
+        case Int(TRAttributeDecorationColor):
+            return .decorationColor(UIColor(coreValue: value.decorationColor))
+        case Int(TRAttributeLanguage):
+            return SFNTTag(rawValue: value.language).map { .language($0) }
+        case Int(TRAttributeFontFeatures):
+            return .fontFeatures(Typesetter.makeFeatures(of: value.fontFeatures))
+        case Int(TRAttributeTextAlignment):
+            return .textAlignment(TextAlignment(coreValue: value.textAlignment))
+        case Int(TRAttributeFirstLineHeadIndent):
+            return .firstLineHeadIndent(CGFloat(value.firstLineHeadIndent))
+        case Int(TRAttributeHeadIndent):
+            return .headIndent(CGFloat(value.headIndent))
+        case Int(TRAttributeTailIndent):
+            return .tailIndent(CGFloat(value.tailIndent))
+        case Int(TRAttributeFirstIndentLineCount):
+            return .firstIndentLineCount(Int(value.firstIndentLineCount))
+        case Int(TRAttributeParagraphSpacingBefore):
+            return .paragraphSpacingBefore(CGFloat(value.paragraphSpacingBefore))
+        case Int(TRAttributeParagraphSpacing):
+            return .paragraphSpacing(CGFloat(value.paragraphSpacing))
+        case Int(TRAttributeLineHeightMultiple):
+            return .lineHeightMultiple(CGFloat(value.lineHeightMultiple))
+        case Int(TRAttributeMinimumLineHeight):
+            return .minimumLineHeight(CGFloat(value.minimumLineHeight))
+        case Int(TRAttributeMaximumLineHeight):
+            return .maximumLineHeight(CGFloat(value.maximumLineHeight))
+        case Int(TRAttributeLineSpacing):
+            return .lineSpacing(CGFloat(value.lineSpacing))
+        default:
+            return nil
+        }
     }
 
     /// Finds the boundary of a given type that is next to a code unit index, according to Unicode
@@ -392,7 +384,7 @@ public struct Typesetter: @unchecked Sendable {
 
         while index < length, let run = attributes(at: index), run.length > 0 {
             result.addAttributes(
-                run.attributes,
+                Attribute.dictionary(from: run.attributes),
                 range: NSRange(location: index, length: run.length)
             )
             index += run.length
@@ -707,10 +699,9 @@ public struct Typesetter: @unchecked Sendable {
         }
     }
 
-    /// Begins a batch of edits, which are handled together when `endEditing()` is called. No line
-    /// can be made, and no copy can be edited, until it ends. The attributes can be set and removed
-    /// in a batch, and each paragraph that they change is shaped once, at its end, so a text with
-    /// many attributes is built in a batch. Batches do not nest.
+    /// Begins a batch of edits, which take effect together when `endEditing()` is called. No line
+    /// can be made, and no copy can be edited, until it ends. Attributes can be set and removed in
+    /// a batch, which is faster than changing many of them one by one. Batches do not nest.
     ///
     /// - Precondition: This typesetter is not in a batch already.
     public mutating func beginEditing() {
@@ -848,7 +839,7 @@ public struct Typesetter: @unchecked Sendable {
         return edited(withUnits(string) { TRTypesetterSetCodeUnits(storage.core, $0, $1) != 0 })
     }
 
-    private func set(_ attribute: TRAttribute, in range: Range<Int>) -> Bool {
+    private func setCore(_ attribute: TRAttribute, in range: Range<Int>) -> Bool {
         var attribute = attribute
 
         return TRTypesetterSetAttribute(
@@ -859,129 +850,107 @@ public struct Typesetter: @unchecked Sendable {
         ) != 0
     }
 
-    private func number(_ value: Any) -> CGFloat? {
-        return (value as? NSNumber).flatMap { CGFloat(exactly: $0) }
+    // Gives an attribute to Core, keeping the object that it stands for.
+    private func set(_ attribute: Attribute, in range: Range<Int>) -> Bool {
+        switch attribute {
+        case .typeface(let typeface):
+            storage.objects.typefaces[typeface.core] = typeface
+            return setCore(.typeface(typeface.core), in: range)
+        case .typeSize(let size):
+            return setCore(.typeSize(size), in: range)
+        case .scaleX(let scale):
+            return setCore(.scaleX(scale), in: range)
+        case .scaleY(let scale):
+            return setCore(.scaleY(scale), in: range)
+        case .baselineOffset(let offset):
+            return setCore(.baselineOffset(offset), in: range)
+        case .obliqueness(let skew):
+            return setCore(.obliqueness(skew), in: range)
+        case .replacement(let replacement):
+            let identifier = ObjectIdentifier(replacement)
+
+            guard let core = storage.replacementCores[identifier]
+                    ?? replacement.makeCoreReplacement() else {
+                return false
+            }
+
+            storage.replacementCores[identifier] = core
+            storage.objects.replacements[UnsafeRawPointer(core)] = replacement
+            return setCore(.replacement(core), in: range)
+        case .foregroundColor(let color):
+            return setCore(.foregroundColor(color), in: range)
+        case .backgroundColor(let color):
+            return setCore(.backgroundColor(color), in: range)
+        case .underline:
+            return setCore(.underline(), in: range)
+        case .strikethrough:
+            return setCore(.strikethrough(), in: range)
+        case .decorationColor(let color):
+            return setCore(.decorationColor(color), in: range)
+        case .language(let tag):
+            return setCore(.language(tag), in: range)
+        case .fontFeatures(let dictionary):
+            let items = dictionary.map { TROpenTypeFeature(
+                tag: $0.key.rawValue,
+                value: UInt32(clamping: max($0.value, 0))
+            ) }
+
+            guard let features = TRFontFeaturesCreate(items, TRUInteger(items.count)) else {
+                return false
+            }
+            // The text holds the font features once they are set.
+            defer { TRFontFeaturesRelease(features) }
+
+            return setCore(.fontFeatures(features), in: range)
+        case .textAlignment(let alignment):
+            return setCore(.textAlignment(alignment), in: range)
+        case .firstLineHeadIndent(let amount):
+            return setCore(.number(attribute.name.coreType, amount) { $0.firstLineHeadIndent = $1 }, in: range)
+        case .headIndent(let amount):
+            return setCore(.number(attribute.name.coreType, amount) { $0.headIndent = $1 }, in: range)
+        case .tailIndent(let amount):
+            return setCore(.number(attribute.name.coreType, amount) { $0.tailIndent = $1 }, in: range)
+        case .firstIndentLineCount(let count):
+            return setCore(.firstIndentLineCount(count), in: range)
+        case .paragraphSpacingBefore(let amount):
+            return setCore(.number(attribute.name.coreType, amount) { $0.paragraphSpacingBefore = $1 }, in: range)
+        case .paragraphSpacing(let amount):
+            return setCore(.number(attribute.name.coreType, amount) { $0.paragraphSpacing = $1 }, in: range)
+        case .lineHeightMultiple(let amount):
+            return setCore(.number(attribute.name.coreType, amount) { $0.lineHeightMultiple = $1 }, in: range)
+        case .minimumLineHeight(let amount):
+            return setCore(.number(attribute.name.coreType, amount) { $0.minimumLineHeight = $1 }, in: range)
+        case .maximumLineHeight(let amount):
+            return setCore(.number(attribute.name.coreType, amount) { $0.maximumLineHeight = $1 }, in: range)
+        case .lineSpacing(let amount):
+            return setCore(.number(attribute.name.coreType, amount) { $0.lineSpacing = $1 }, in: range)
+        }
     }
 
-    /// Sets an attribute on a range of this text. These keys are known: `.typeface`, `.typeSize`,
-    /// `.scaleX`, `.scaleY`, `.baselineOffset`, `.obliqueness`, `.replacement`, `.foregroundColor`,
-    /// `.backgroundColor`, `.underlineStyle`, `.strikethroughStyle`, `.underlineColor` and
-    /// `.strikethroughColor` (which both set the color of the decorations), `.language`,
-    /// `.fontFeatures` and `.paragraphStyle`. A zero underline or strikethrough style removes it.
+    /// Sets an attribute on a range of this text. A paragraph attribute applies to the whole
+    /// paragraphs that the range touches. An underline or strikethrough of `false` removes it.
     ///
-    /// - Returns: `true` if the attribute was set, `false` if the key or the value is not known, or
-    ///            the range is not within the text.
+    /// - Returns: `true` if the attribute was set, `false` if the range is not within the text.
     @discardableResult
-    public mutating func setAttribute(_ key: NSAttributedString.Key, value: Any, in range: Range<Int>) -> Bool {
-        makeEditable()
-
-        var attributes: [TRAttribute] = []
-        var features: TRFontFeaturesRef?
-
-        switch key {
-        case .typeface:
-            if let typeface = value as? Typeface {
-                attributes.append(.typeface(typeface.core))
-                storage.objects.typefaces[typeface.core] = typeface
-            }
-        case .typeSize:
-            attributes = number(value).map { [.typeSize($0)] } ?? []
-        case .scaleX:
-            attributes = number(value).map { [.scaleX($0)] } ?? []
-        case .scaleY:
-            attributes = number(value).map { [.scaleY($0)] } ?? []
-        case .baselineOffset:
-            attributes = number(value).map { [.baselineOffset($0)] } ?? []
-        case .obliqueness:
-            attributes = number(value).map { [.obliqueness($0)] } ?? []
-        case .replacement:
-            if let replacement = value as? TextReplacement {
-                let identifier = ObjectIdentifier(replacement)
-                let core = storage.replacementCores[identifier] ?? replacement.makeCoreReplacement()
-
-                if let core = core {
-                    storage.replacementCores[identifier] = core
-                    storage.objects.replacements[UnsafeRawPointer(core)] = replacement
-                    attributes.append(.replacement(core))
-                }
-            }
-        case .foregroundColor:
-            attributes = (value as? UIColor).map { [.foregroundColor($0)] } ?? []
-        case .backgroundColor:
-            attributes = (value as? UIColor).map { [.backgroundColor($0)] } ?? []
-        case .underlineStyle:
-            if let style = number(value) {
-                if style != 0 {
-                    attributes.append(.underline())
-                } else {
-                    return removeAttribute(key, in: range)
-                }
-            }
-        case .strikethroughStyle:
-            if let style = number(value) {
-                if style != 0 {
-                    attributes.append(.strikethrough())
-                } else {
-                    return removeAttribute(key, in: range)
-                }
-            }
-        case .underlineColor, .strikethroughColor:
-            attributes = (value as? UIColor).map { [.decorationColor($0)] } ?? []
-        case .language:
-            attributes = (value as? String).map { [.language($0)] } ?? []
-        case .fontFeatures:
-            if let dictionary = value as? [SFNTTag: Int] {
-                let items = dictionary.map { TROpenTypeFeature(
-                    tag: $0.key.rawValue,
-                    value: UInt32(clamping: max($0.value, 0))
-                ) }
-
-                features = TRFontFeaturesCreate(items, TRUInteger(items.count))
-                attributes = features.map { [.fontFeatures($0)] } ?? []
-            }
-        case .paragraphStyle:
-            if let style = value as? NSParagraphStyle {
-                attributes = TRAttribute.attributes(of: style)
-            }
+    public mutating func setAttribute(_ attribute: Attribute, in range: Range<Int>) -> Bool {
+        switch attribute {
+        case .underline(false), .strikethrough(false):
+            return removeAttribute(attribute.name, in: range)
         default:
             break
         }
 
-        defer {
-            // The text holds the font features now.
-            features.map { TRFontFeaturesRelease($0) }
-        }
-
-        guard !attributes.isEmpty else {
+        guard range.lowerBound >= 0 else {
             return false
         }
 
-        // A paragraph style is many attributes in Core, and the ones that it leaves out are
-        // removed, so they are changed in a batch. Any other key sets one attribute.
-        let isStarted = key == .paragraphStyle && beginGroup()
-        defer { endGroup(isStarted) }
+        makeEditable()
 
-        if key == .paragraphStyle && range.lowerBound >= 0 {
-            // The fields that the style leaves out are zero, so the old ones must not stay.
-            let kept = Set(attributes.map { Int($0.type) })
-
-            for type in TRAttribute.paragraphTypes where !kept.contains(type) {
-                TRTypesetterRemoveAttribute(
-                    storage.core,
-                    TRUInteger(range.lowerBound),
-                    TRUInteger(range.count),
-                    TRAttributeType(type)
-                )
-            }
-        }
-
-        return edited(attributes.reduce(true) { set($1, in: range) && $0 })
+        return edited(set(attribute, in: range))
     }
 
-    /// Sets the attributes that are known on a range of this text, as `setAttribute(_:value:in:)`
-    /// does. The color of the decorations comes from `.underlineColor`, or else from
-    /// `.strikethroughColor`.
-    public mutating func setAttributes(_ attributes: [NSAttributedString.Key: Any], in range: Range<Int>) {
+    /// Sets the attributes on a range of this text, as `setAttribute(_:in:)` does.
+    public mutating func setAttributes(_ attributes: [Attribute], in range: Range<Int>) {
         guard !attributes.isEmpty else {
             return
         }
@@ -992,76 +961,28 @@ public struct Typesetter: @unchecked Sendable {
         let isStarted = beginGroup()
         defer { endGroup(isStarted) }
 
-        for (key, value) in attributes where key != .underlineColor {
-            setAttribute(key, value: value, in: range)
-        }
-
-        if let color = attributes[.underlineColor] {
-            setAttribute(.underlineColor, value: color, in: range)
+        for attribute in attributes {
+            setAttribute(attribute, in: range)
         }
     }
 
     /// Removes an attribute from a range of this text.
     ///
-    /// - Returns: `true` if the attribute was removed, `false` if the key is not known or the range
-    ///            is not within the text.
+    /// - Returns: `true` if the attribute was removed, `false` if the range is not within the text.
     @discardableResult
-    public mutating func removeAttribute(_ key: NSAttributedString.Key, in range: Range<Int>) -> Bool {
-        let types: [Int]
-
-        switch key {
-        case .typeface:
-            types = [Int(TRAttributeTypeface)]
-        case .typeSize:
-            types = [Int(TRAttributeTypeSize)]
-        case .scaleX:
-            types = [Int(TRAttributeScaleX)]
-        case .scaleY:
-            types = [Int(TRAttributeScaleY)]
-        case .baselineOffset:
-            types = [Int(TRAttributeBaselineOffset)]
-        case .obliqueness:
-            types = [Int(TRAttributeObliqueness)]
-        case .replacement:
-            types = [Int(TRAttributeReplacement)]
-        case .foregroundColor:
-            types = [Int(TRAttributeForegroundColor)]
-        case .backgroundColor:
-            types = [Int(TRAttributeBackgroundColor)]
-        case .underlineStyle:
-            types = [Int(TRAttributeUnderline)]
-        case .strikethroughStyle:
-            types = [Int(TRAttributeStrikethrough)]
-        case .underlineColor, .strikethroughColor:
-            types = [Int(TRAttributeDecorationColor)]
-        case .language:
-            types = [Int(TRAttributeLanguage)]
-        case .fontFeatures:
-            types = [Int(TRAttributeFontFeatures)]
-        case .paragraphStyle:
-            types = TRAttribute.paragraphTypes
-        default:
-            return false
-        }
-
+    public mutating func removeAttribute(_ name: Attribute.Name, in range: Range<Int>) -> Bool {
         guard range.lowerBound >= 0 else {
             return false
         }
 
         makeEditable()
 
-        // A paragraph style is many attributes in Core, which are removed in a batch.
-        let isStarted = types.count > 1 && beginGroup()
-        defer { endGroup(isStarted) }
-
-        return edited(types.reduce(true) {
-            TRTypesetterRemoveAttribute(
-                storage.core,
-                TRUInteger(range.lowerBound),
-                TRUInteger(range.count),
-                TRAttributeType($1)
-            ) != 0 && $0
-        })
+        return edited(TRTypesetterRemoveAttribute(
+            storage.core,
+            TRUInteger(range.lowerBound),
+            TRUInteger(range.count),
+            TRAttributeType(name.coreType)
+        ) != 0)
     }
 }
 
@@ -1069,21 +990,14 @@ extension Typesetter: Equatable {
     /// Returns whether two typesetters have the same text, with the same attributes and the same
     /// default attributes.
     ///
-    /// The attributes are those that `attributes(at:)` returns, so any other one does not count.
-    /// Values that are not `Equatable`, such as the typeface or a text replacement, are equal if
-    /// they are the same object.
+    /// The typeface and a text replacement are equal if they are the same object.
     public static func == (lhs: Typesetter, rhs: Typesetter) -> Bool {
         if lhs.storage === rhs.storage {
             return true
         }
 
         return lhs.length == rhs.length
-            && NSDictionary(dictionary: lhs.defaultAttributes).isEqual(to: rhs.defaultAttributes)
-            && lhs.attributesString.isEqual(rhs.attributesString)
-    }
-
-    // The attributed string that is made of Core, not the one that the text was made from.
-    private var attributesString: NSAttributedString {
-        return storage.attributedStringCache.get { makeAttributedString() }
+            && lhs.defaultAttributes == rhs.defaultAttributes
+            && lhs.attributedString.isEqual(rhs.attributedString)
     }
 }

@@ -197,9 +197,7 @@ open class TLabel: UIView {
 
         if let text = text {
             if let typeface = typeface, !text.isEmpty {
-                let defaultAttributes: [NSAttributedString.Key: Any] = [
-                    .typeface: typeface,
-                    .typeSize: textSize]
+                let defaultAttributes: [Attribute] = [.typeface(typeface), .typeSize(textSize)]
 
                 _typesetter = Typesetter(text: NSAttributedString(string: text),
                                          defaultAttributes: defaultAttributes)
@@ -207,10 +205,9 @@ open class TLabel: UIView {
         } else if let attributedText = attributedText {
             if !attributedText.string.isEmpty {
                 // The default typeface is optional: runs of the text can carry their own.
-                var defaultAttributes: [NSAttributedString.Key: Any] = [
-                    .typeSize: textSize]
+                var defaultAttributes: [Attribute] = [.typeSize(textSize)]
                 if let typeface = typeface {
-                    defaultAttributes[.typeface] = typeface
+                    defaultAttributes.append(.typeface(typeface))
                 }
 
                 _typesetter = Typesetter(text: attributedText, defaultAttributes: defaultAttributes)

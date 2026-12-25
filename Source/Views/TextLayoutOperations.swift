@@ -66,20 +66,18 @@ final class TypesettingOperation: Operation, @unchecked Sendable {
         self.updateBlock = updateBlock
     }
 
-    private func typesetterParams() -> (text: NSAttributedString, defaultAttributes: [NSAttributedString.Key: Any])? {
+    private func typesetterParams() -> (text: NSAttributedString, defaultAttributes: [Attribute])? {
         if let text = context.text {
             if let typeface = context.typeface, !text.isEmpty {
-                let defaultAttributes: [NSAttributedString.Key: Any] = [
-                    .typeface: typeface,
-                    .typeSize: context.textSize]
+                let defaultAttributes: [Attribute] = [.typeface(typeface), .typeSize(context.textSize)]
 
                 return (NSAttributedString(string: text), defaultAttributes)
             }
         } else if let attributedText = context.attributedText {
             if !attributedText.string.isEmpty {
-                var defaultAttributes: [NSAttributedString.Key: Any] = [.typeSize: context.textSize]
+                var defaultAttributes: [Attribute] = [.typeSize(context.textSize)]
                 if let typeface = context.typeface {
-                    defaultAttributes[.typeface] = typeface
+                    defaultAttributes.append(.typeface(typeface))
                 }
 
                 return (attributedText, defaultAttributes)

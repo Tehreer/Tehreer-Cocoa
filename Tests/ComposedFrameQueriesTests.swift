@@ -26,7 +26,7 @@ final class ComposedFrameQueriesTests: XCTestCase {
         let resolver = FrameResolver()
         resolver.typesetter = Typesetter(
             text: text,
-            defaultAttributes: [.typeface: typeface, .typeSize: CGFloat(20.0)]
+            defaultAttributes: [.typeface(typeface), .typeSize(20.0)]
         )
         resolver.frameWidth = 150.0
         resolver.frameHeight = 100_000.0

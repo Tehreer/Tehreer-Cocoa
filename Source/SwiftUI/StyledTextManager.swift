@@ -29,6 +29,9 @@ final class StyledTextManager: ObservableObject {
     /// Changes each time the frame is made again, even if it is the same size.
     @Published private(set) var frameRevision = 0
 
+    // What the typesetter of an attributed string was made from, as it does not give that back.
+    private var typesetterInput: (text: NSAttributedString, defaultAttributes: [Attribute])?
+
     private var typesetter: Typesetter? {
         return resolver.typesetter
     }
@@ -84,20 +87,18 @@ final class StyledTextManager: ObservableObject {
     private func updatedTypesetter(for properties: TextProperties) -> Typesetter? {
         switch properties.textSource() {
         case .none:
+            typesetterInput = nil
             return nil
         case .typesetter(let typesetter):
+            typesetterInput = nil
             return typesetter
         case .attributedString(let attributedString, let defaultAttributes):
-            if let typesetter = resolver.typesetter {
-                let existingAttributes = typesetter.defaultAttributes
-
-                if typesetter.attributedString == attributedString
-                    && existingAttributes.count == defaultAttributes.count
-                    && existingAttributes[.typeface] as? Typeface === defaultAttributes[.typeface] as? Typeface
-                    && existingAttributes[.typeSize] as? CGFloat == defaultAttributes[.typeSize] as? CGFloat {
-                    return typesetter
-                }
+            if let typesetter = resolver.typesetter, let input = typesetterInput,
+               input.text == attributedString, input.defaultAttributes == defaultAttributes {
+                return typesetter
             }
+
+            typesetterInput = (attributedString, defaultAttributes)
 
             return Typesetter(text: attributedString, defaultAttributes: defaultAttributes)
         }

@@ -77,110 +77,85 @@ extension TRAttribute {
         return TRAttribute(type: Int(TRAttributeDecorationColor)) { $0.decorationColor = color.coreValue }
     }
 
-    static func language(_ name: String) -> TRAttribute {
-        return TRAttribute(type: Int(TRAttributeLanguage)) {
-            $0.language = TRShapingEngineGetLanguageTagForName(name)
-        }
+    static func language(_ tag: SFNTTag) -> TRAttribute {
+        return TRAttribute(type: Int(TRAttributeLanguage)) { $0.language = tag.rawValue }
     }
 
     static func fontFeatures(_ features: TRFontFeaturesRef) -> TRAttribute {
         return TRAttribute(type: Int(TRAttributeFontFeatures)) { $0.fontFeatures = features }
     }
 
-    /// The attributes of Core that stand for a paragraph style. The alignment is always there, as
-    /// the default is the natural one, while the others are left out when they are zero.
-    static func attributes(of style: NSParagraphStyle) -> [TRAttribute] {
-        var attributes = [
-            TRAttribute(type: Int(TRAttributeTextAlignment)) {
-                switch style.alignment {
-                case .left:
-                    $0.textAlignment = TextAlignment.left.coreValue
-                case .center:
-                    $0.textAlignment = TextAlignment.center.coreValue
-                case .right:
-                    $0.textAlignment = TextAlignment.right.coreValue
-                default:
-                    $0.textAlignment = TextAlignment.leading.coreValue
-                }
-            }
-        ]
-
-        func add(_ type: Int, _ amount: CGFloat, _ assign: @escaping (inout TRAttributeValue, TRFloat) -> Void) {
-            guard amount != 0.0 else {
-                return
-            }
-
-            attributes.append(TRAttribute(type: type) { assign(&$0, TRFloat(amount)) })
-        }
-
-        add(
-            Int(TRAttributeFirstLineHeadIndent),
-            style.firstLineHeadIndent
-        ) { $0.firstLineHeadIndent = $1 }
-        add(Int(TRAttributeHeadIndent), style.headIndent) { $0.headIndent = $1 }
-        add(Int(TRAttributeTailIndent), style.tailIndent) { $0.tailIndent = $1 }
-        add(
-            Int(TRAttributeParagraphSpacingBefore),
-            style.paragraphSpacingBefore
-        ) { $0.paragraphSpacingBefore = $1 }
-        add(Int(TRAttributeParagraphSpacing), style.paragraphSpacing) { $0.paragraphSpacing = $1 }
-        add(
-            Int(TRAttributeLineHeightMultiple),
-            style.lineHeightMultiple
-        ) { $0.lineHeightMultiple = $1 }
-        add(
-            Int(TRAttributeMinimumLineHeight),
-            style.minimumLineHeight
-        ) { $0.minimumLineHeight = $1 }
-        add(
-            Int(TRAttributeMaximumLineHeight),
-            style.maximumLineHeight
-        ) { $0.maximumLineHeight = $1 }
-        add(Int(TRAttributeLineSpacing), style.lineSpacing) { $0.lineSpacing = $1 }
-
-        return attributes
+    static func number(_ type: Int, _ amount: CGFloat, _ assign: (inout TRAttributeValue, TRFloat) -> Void) -> TRAttribute {
+        return TRAttribute(type: type) { assign(&$0, TRFloat(amount)) }
     }
 
-    /// The types of the attributes that stand for a paragraph style.
-    static let paragraphTypes: [Int] = [
-        Int(TRAttributeTextAlignment), Int(TRAttributeFirstLineHeadIndent),
-        Int(TRAttributeHeadIndent), Int(TRAttributeTailIndent),
-        Int(TRAttributeParagraphSpacingBefore), Int(TRAttributeParagraphSpacing),
-        Int(TRAttributeLineHeightMultiple), Int(TRAttributeMinimumLineHeight),
-        Int(TRAttributeMaximumLineHeight), Int(TRAttributeLineSpacing)
-    ]
+    static func textAlignment(_ alignment: TextAlignment) -> TRAttribute {
+        return TRAttribute(type: Int(TRAttributeTextAlignment)) { $0.textAlignment = alignment.coreValue }
+    }
+
+    static func firstIndentLineCount(_ count: Int) -> TRAttribute {
+        return TRAttribute(type: Int(TRAttributeFirstIndentLineCount)) {
+            $0.firstIndentLineCount = TRUInteger(max(count, 0))
+        }
+    }
 
     /// The default attributes of Core from those of the wrapper, noting the typeface.
-    static func defaults(from attributes: [NSAttributedString.Key: Any],
-                         objects: inout CoreTextObjects) -> [TRAttribute] {
+    static func defaults(from attributes: [Attribute], objects: inout CoreTextObjects) -> [TRAttribute] {
         var result: [TRAttribute] = []
 
-        func number(_ value: Any) -> CGFloat? {
-            return (value as? NSNumber).flatMap { CGFloat(exactly: $0) }
-        }
-
-        for (key, value) in attributes {
-            switch key {
-            case .typeface:
-                if let typeface = value as? Typeface {
-                    result.append(.typeface(typeface.core))
-                    objects.typefaces[typeface.core] = typeface
-                }
-            case .typeSize:
-                result.append(contentsOf: number(value).map { [.typeSize($0)] } ?? [])
-            case .scaleX:
-                result.append(contentsOf: number(value).map { [.scaleX($0)] } ?? [])
-            case .scaleY:
-                result.append(contentsOf: number(value).map { [.scaleY($0)] } ?? [])
-            case .baselineOffset:
-                result.append(contentsOf: number(value).map { [.baselineOffset($0)] } ?? [])
-            case .obliqueness:
-                result.append(contentsOf: number(value).map { [.obliqueness($0)] } ?? [])
+        for attribute in attributes {
+            switch attribute {
+            case .typeface(let typeface):
+                result.append(.typeface(typeface.core))
+                objects.typefaces[typeface.core] = typeface
+            case .typeSize(let size):
+                result.append(.typeSize(size))
+            case .scaleX(let scale):
+                result.append(.scaleX(scale))
+            case .scaleY(let scale):
+                result.append(.scaleY(scale))
+            case .baselineOffset(let offset):
+                result.append(.baselineOffset(offset))
+            case .obliqueness(let skew):
+                result.append(.obliqueness(skew))
             default:
                 break
             }
         }
 
         return result
+    }
+}
+
+extension Attribute.Name {
+    /// The type of the attribute of Core.
+    var coreType: Int {
+        switch self {
+        case .typeface: return Int(TRAttributeTypeface)
+        case .typeSize: return Int(TRAttributeTypeSize)
+        case .scaleX: return Int(TRAttributeScaleX)
+        case .scaleY: return Int(TRAttributeScaleY)
+        case .baselineOffset: return Int(TRAttributeBaselineOffset)
+        case .obliqueness: return Int(TRAttributeObliqueness)
+        case .replacement: return Int(TRAttributeReplacement)
+        case .foregroundColor: return Int(TRAttributeForegroundColor)
+        case .backgroundColor: return Int(TRAttributeBackgroundColor)
+        case .underline: return Int(TRAttributeUnderline)
+        case .strikethrough: return Int(TRAttributeStrikethrough)
+        case .decorationColor: return Int(TRAttributeDecorationColor)
+        case .language: return Int(TRAttributeLanguage)
+        case .fontFeatures: return Int(TRAttributeFontFeatures)
+        case .textAlignment: return Int(TRAttributeTextAlignment)
+        case .firstLineHeadIndent: return Int(TRAttributeFirstLineHeadIndent)
+        case .headIndent: return Int(TRAttributeHeadIndent)
+        case .tailIndent: return Int(TRAttributeTailIndent)
+        case .firstIndentLineCount: return Int(TRAttributeFirstIndentLineCount)
+        case .paragraphSpacingBefore: return Int(TRAttributeParagraphSpacingBefore)
+        case .paragraphSpacing: return Int(TRAttributeParagraphSpacing)
+        case .lineHeightMultiple: return Int(TRAttributeLineHeightMultiple)
+        case .minimumLineHeight: return Int(TRAttributeMinimumLineHeight)
+        case .maximumLineHeight: return Int(TRAttributeMaximumLineHeight)
+        case .lineSpacing: return Int(TRAttributeLineSpacing)
+        }
     }
 }

@@ -21,7 +21,7 @@ enum TextSource {
     case none
     case attributedString(
         _ attributedString: NSAttributedString,
-        _ defaultAttributes: [NSAttributedString.Key: Any]
+        _ defaultAttributes: [Attribute]
     )
     case typesetter(_ typesetter: Typesetter)
 }
@@ -73,23 +73,15 @@ struct TextProperties: Equatable {
 
         if let attributedString {
             if let typeface, !attributedString.string.isEmpty {
-                let defaultAttributes: [NSAttributedString.Key: Any] = [
-                    .typeface: typeface,
-                    .typeSize: textSize
-                ]
-                return .attributedString(attributedString, defaultAttributes)
+                return .attributedString(attributedString, [.typeface(typeface), .typeSize(textSize)])
            }
         }
 
         if let string {
             if let typeface, !string.isEmpty {
-                let defaultAttributes: [NSAttributedString.Key: Any] = [
-                    .typeface: typeface,
-                    .typeSize: textSize
-                ]
                 return .attributedString(
                     NSAttributedString(string: string),
-                    defaultAttributes
+                    [.typeface(typeface), .typeSize(textSize)]
                 )
            }
         }

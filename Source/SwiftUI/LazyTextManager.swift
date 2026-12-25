@@ -71,26 +71,18 @@ private struct TextContext: Sendable {
         self.justificationLevel = justificationLevel
     }
 
-    private func typesetterParams() -> (attributedString: NSAttributedString, defaultAttributes: [NSAttributedString.Key: Any])? {
+    private func typesetterParams() -> (attributedString: NSAttributedString, defaultAttributes: [Attribute])? {
         guard typesetter == nil else {
             return nil
         }
 
         if let string {
            if let typeface, !string.isEmpty {
-               let defaultAttributes: [NSAttributedString.Key: Any] = [
-                   .typeface: typeface,
-                   .typeSize: textSize
-               ]
-               return (NSAttributedString(string: string), defaultAttributes)
+               return (NSAttributedString(string: string), [.typeface(typeface), .typeSize(textSize)])
            }
         } else if let attributedString {
            if let typeface, !attributedString.string.isEmpty {
-               let defaultAttributes: [NSAttributedString.Key: Any] = [
-                   .typeface: typeface,
-                   .typeSize: textSize
-               ]
-               return (attributedString, defaultAttributes)
+               return (attributedString, [.typeface(typeface), .typeSize(textSize)])
            }
         }
 
@@ -427,13 +419,13 @@ final class LazyTextManager: ObservableObject {
 
     /// Finds the link at a code unit, if the text has one there.
     func link(atCodeUnit index: Int) -> (url: URL, codeUnitRange: Range<Int>)? {
-        guard let typesetter, index >= 0, index < typesetter.length else {
+        // The links are those of the string that was given, as the typesetter keeps none.
+        guard typesetter != nil, let attributedString = properties.attributedString,
+              index >= 0, index < attributedString.length else {
             return nil
         }
 
         var linkTarget: (url: URL, codeUnitRange: Range<Int>)?
-        let attributedString = typesetter.attributedString
-
         var effectiveRange = NSRange()
         let value = attributedString.attribute(.link, at: index, effectiveRange: &effectiveRange)
 

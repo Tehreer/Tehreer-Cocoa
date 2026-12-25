@@ -534,7 +534,8 @@ final class TextContainer: UIView {
         }
         set {
             _text = nil
-            _attributedText = newValue
+            // Copied, as the links are read from it for as long as it is shown.
+            _attributedText = newValue?.copy() as? NSAttributedString
             isTypesetterUserDefined = false
 
             markTextNew()

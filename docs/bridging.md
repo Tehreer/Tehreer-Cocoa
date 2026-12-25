@@ -56,7 +56,7 @@ Rules:
 
 ## State the wrapper may keep
 
-Only what Core cannot provide: the Swift object for a Core pointer (typefaces, replacements: `CoreTextObjects`), the Swift object of a registered Core typeface in `TypefaceManager` (tags and family IDs are Core's own `Int`s, nothing is mapped), the `Renderer` values Core has no getters for (colors, radius, shadow), the CoreGraphics layer cache attached to a glyph image (`TRGlyphImageSetNativeData`, read through `GlyphImage.layer`), and the source `NSAttributedString` of a `Typesetter` (keeps attributes Core does not know, such as `.link`). Everything else is asked from Core each time.
+Only what Core cannot provide: the Swift object for a Core pointer (typefaces, replacements: `CoreTextObjects`), the Swift object of a registered Core typeface in `TypefaceManager` (tags and family IDs are Core's own `Int`s, nothing is mapped), the `Renderer` values Core has no getters for (colors, radius, shadow), the CoreGraphics layer cache attached to a glyph image (`TRGlyphImageSetNativeData`, read through `GlyphImage.layer`), and the Core replacement of each `TextReplacement` that a `Typesetter` holds. Everything else is asked from Core each time.
 
 ## Gotchas
 

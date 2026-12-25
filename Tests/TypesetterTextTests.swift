@@ -22,7 +22,7 @@ final class TypesetterTextTests: XCTestCase {
     private let typeface = FontFile(path: TestFonts.path("Roboto-Regular.abc.ttf"))!.typefaces[0]
 
     func testPlainText() {
-        let text = Typesetter(string: "abc", defaultAttributes: [:])
+        let text = Typesetter(string: "abc", defaultAttributes: [])
 
         XCTAssertEqual(text.length, 3)
         XCTAssertEqual(text.string, "abc")
@@ -37,31 +37,81 @@ final class TypesetterTextTests: XCTestCase {
             range: NSRange(location: 0, length: 6)
         )
         source.addAttributes(
-            [.foregroundColor: UIColor.red, .underlineStyle: 1,
-                                                                                                                                                                                                                                      .fontFeatures: [SFNTTag("liga"): 0]],
+            [.foregroundColor: UIColor.red, .underlineStyle: 1, .fontFeatures: [SFNTTag("liga"): 0]],
             range: NSRange(location: 3, length: 3)
         )
 
-        let text = Typesetter(text: source, defaultAttributes: [:])
-        XCTAssertEqual(text.attributedString, source)
+        let text = Typesetter(text: source, defaultAttributes: [])
 
         let first = try XCTUnwrap(text.attributes(at: 0))
         XCTAssertEqual(first.length, 3)
-        XCTAssertTrue(first.attributes[.typeface] as? Typeface === typeface)
-        XCTAssertEqual(first.attributes[.typeSize] as? CGFloat, 20.0)
-        XCTAssertNil(first.attributes[.foregroundColor])
+        XCTAssertEqual(text.attribute(.typeface, at: 0), .typeface(typeface))
+        XCTAssertEqual(text.attribute(.typeSize, at: 0), .typeSize(20.0))
+        XCTAssertNil(text.attribute(.foregroundColor, at: 0))
 
         let second = try XCTUnwrap(text.attributes(at: 3))
         XCTAssertEqual(second.length, 3)
-        XCTAssertEqual(second.attributes[.foregroundColor] as? UIColor, UIColor.red)
-        XCTAssertEqual(second.attributes[.underlineStyle] as? Int, 1)
-        XCTAssertEqual((second.attributes[.fontFeatures] as? [SFNTTag: Int])?["liga"], 0)
+        XCTAssertEqual(text.attribute(.foregroundColor, at: 3), .foregroundColor(.red))
+        XCTAssertEqual(text.attribute(.underline, at: 3), .underline(true))
+        XCTAssertEqual(text.attribute(.fontFeatures, at: 3), .fontFeatures([SFNTTag("liga"): 0]))
 
         XCTAssertNil(text.attributes(at: 6))
+        XCTAssertNil(text.attribute(.typeSize, at: 6))
+
+        // It is converted back with the keys that it came with.
+        let result = text.attributedString
+        XCTAssertEqual(result.string, "abcabc")
+        XCTAssertEqual(result.attribute(.typeSize, at: 0, effectiveRange: nil) as? CGFloat, 20.0)
+        XCTAssertEqual(result.attribute(.foregroundColor, at: 3, effectiveRange: nil) as? UIColor, .red)
+        XCTAssertEqual(result.attribute(.underlineStyle, at: 3, effectiveRange: nil) as? Int, 1)
+    }
+
+    func testEveryAttributeIsReadBackAsItWasSet() {
+        final class Box: TextReplacement {
+            var ascent: CGFloat { 10.0 }
+            var descent: CGFloat { 2.0 }
+            var leading: CGFloat { 0.0 }
+            var width: CGFloat { 30.0 }
+            func draw(in context: CGContext) { }
+        }
+
+        let attributes: [Attribute] = [
+            .typeface(typeface), .typeSize(12.0), .scaleX(1.5), .scaleY(2.0), .baselineOffset(3.0),
+            .obliqueness(0.25), .replacement(Box()), .foregroundColor(.red), .backgroundColor(.blue),
+            .underline(true), .strikethrough(true), .decorationColor(.green),
+            .language(SFNTTag("URD ")), .fontFeatures([SFNTTag("liga"): 0]), .textAlignment(.trailing),
+            .firstLineHeadIndent(4.0), .headIndent(5.0), .tailIndent(-6.0), .firstIndentLineCount(2),
+            .paragraphSpacingBefore(7.0), .paragraphSpacing(8.0), .lineHeightMultiple(1.25),
+            .minimumLineHeight(9.0), .maximumLineHeight(90.0), .lineSpacing(10.0)
+        ]
+        XCTAssertEqual(attributes.map { $0.name }, Attribute.Name.allCases)
+
+        for attribute in attributes {
+            var text = Typesetter(defaultAttributes: [])
+            text.append("abc")
+
+            XCTAssertNil(text.attribute(attribute.name, at: 1), "\(attribute.name)")
+            XCTAssertTrue(text.setAttribute(attribute, in: 0 ..< 3), "\(attribute.name)")
+            XCTAssertEqual(text.attribute(attribute.name, at: 1), attribute, "\(attribute.name)")
+            XCTAssertTrue(text.removeAttribute(attribute.name, in: 0 ..< 3), "\(attribute.name)")
+            XCTAssertNil(text.attribute(attribute.name, at: 1), "\(attribute.name)")
+
+            XCTAssertFalse(text.setAttribute(attribute, in: 0 ..< 9), "\(attribute.name)")
+        }
+    }
+
+    func testAFalseDecorationRemovesIt() {
+        var text = Typesetter(defaultAttributes: [])
+        text.append("abc")
+        text.setAttributes([.underline(true), .strikethrough(true)], in: 0 ..< 3)
+
+        XCTAssertTrue(text.setAttribute(.underline(false), in: 0 ..< 3))
+        XCTAssertNil(text.attribute(.underline, at: 0))
+        XCTAssertEqual(text.attribute(.strikethrough, at: 0), .strikethrough(true))
     }
 
     func testAttributedStringFollowsTheEdits() throws {
-        let defaults: [NSAttributedString.Key: Any] = [.typeface: typeface, .typeSize: CGFloat(10.0)]
+        let defaults: [Attribute] = [.typeface(typeface), .typeSize(10.0)]
         var text = Typesetter(text: NSAttributedString(string: "abc"), defaultAttributes: defaults)
 
         XCTAssertEqual(text.attributedString.string, "abc")
@@ -72,7 +122,7 @@ final class TypesetterTextTests: XCTestCase {
     }
 
     func testManyAttributesAreSetInOneShapingOfTheParagraph() throws {
-        let defaults: [NSAttributedString.Key: Any] = [.typeface: typeface, .typeSize: CGFloat(10.0)]
+        let defaults: [Attribute] = [.typeface(typeface), .typeSize(10.0)]
         let text = NSMutableAttributedString(string: String(repeating: "abc ", count: 4000))
 
         // A change of an attribute shapes its paragraph again unless it is made in a batch. This
@@ -90,11 +140,11 @@ final class TypesetterTextTests: XCTestCase {
 
         XCTAssertLessThan(Date().timeIntervalSince(start), 5.0)
         XCTAssertEqual(typesetter.length, 16000)
-        XCTAssertNotNil(typesetter.attributes(at: 20)?.attributes[.foregroundColor])
+        XCTAssertNotNil(typesetter.attribute(.foregroundColor, at: 20))
     }
 
     func testEditing() throws {
-        let defaults: [NSAttributedString.Key: Any] = [.typeface: typeface, .typeSize: CGFloat(10.0)]
+        let defaults: [Attribute] = [.typeface(typeface), .typeSize(10.0)]
         var text = Typesetter(defaultAttributes: defaults)
 
         text.beginEditing()
@@ -104,18 +154,14 @@ final class TypesetterTextTests: XCTestCase {
         XCTAssertTrue(text.replace(0 ..< 1, with: "yy"))
 
         // A batch takes attributes too, and no line can be made in it.
-        XCTAssertTrue(text.setAttribute(.backgroundColor, value: UIColor.blue, in: 1 ..< 3))
+        XCTAssertTrue(text.setAttribute(.backgroundColor(.blue), in: 1 ..< 3))
         text.endEditing()
 
         XCTAssertEqual(text.string, "yyxbc")
-        XCTAssertEqual(
-            text.attributes(at: 1)?.attributes[.backgroundColor] as? UIColor,
-            UIColor.blue
-        )
+        XCTAssertEqual(text.attribute(.backgroundColor, at: 1), .backgroundColor(.blue))
 
         XCTAssertTrue(text.removeAttribute(.backgroundColor, in: 1 ..< 3))
-        XCTAssertNil(text.attributes(at: 1)?.attributes[.backgroundColor])
-        XCTAssertFalse(text.setAttribute(.typeSize, value: "large", in: 0 ..< 1))
+        XCTAssertNil(text.attribute(.backgroundColor, at: 1))
 
         XCTAssertTrue(text.delete(in: 0 ..< 2))
         XCTAssertEqual(text.string, "xbc")
@@ -134,7 +180,7 @@ final class TypesetterTextTests: XCTestCase {
     }
 
     func testCopiesAreIndependent() throws {
-        let defaults: [NSAttributedString.Key: Any] = [.typeface: typeface, .typeSize: CGFloat(10.0)]
+        let defaults: [Attribute] = [.typeface(typeface), .typeSize(10.0)]
         var text = Typesetter(text: NSAttributedString(string: "abc"), defaultAttributes: defaults)
         let original = text
 
@@ -166,7 +212,7 @@ final class TypesetterTextTests: XCTestCase {
     }
 
     func testEquality() throws {
-        let defaults: [NSAttributedString.Key: Any] = [.typeface: typeface, .typeSize: CGFloat(10.0)]
+        let defaults: [Attribute] = [.typeface(typeface), .typeSize(10.0)]
         let source = NSMutableAttributedString(string: "abcabc")
         source.addAttribute(.foregroundColor, value: UIColor.red, range: NSRange(location: 3, length: 3))
 
@@ -186,9 +232,9 @@ final class TypesetterTextTests: XCTestCase {
         other = Typesetter(text: text.attributedString, defaultAttributes: defaults)
         XCTAssertEqual(text, other)
 
-        text.setAttribute(.foregroundColor, value: UIColor.blue, in: 0 ..< 1)
+        text.setAttribute(.foregroundColor(.blue), in: 0 ..< 1)
         XCTAssertNotEqual(text, other)
-        other.setAttribute(.foregroundColor, value: UIColor.blue, in: 0 ..< 1)
+        other.setAttribute(.foregroundColor(.blue), in: 0 ..< 1)
         XCTAssertEqual(text, other)
 
         // Another string, another length, or other default attributes make a difference.
@@ -202,58 +248,58 @@ final class TypesetterTextTests: XCTestCase {
         )
         XCTAssertNotEqual(
             Typesetter(string: "abc", defaultAttributes: defaults),
-            Typesetter(string: "abc", defaultAttributes: [.typeface: typeface, .typeSize: CGFloat(12.0)])
+            Typesetter(string: "abc", defaultAttributes: [.typeface(typeface), .typeSize(12.0)])
         )
     }
 
+    func testKeysThatStandForNoAttributeAreNotKept() throws {
+        let defaults: [Attribute] = [.typeface(typeface), .typeSize(10.0)]
+        let url = try XCTUnwrap(URL(string: "https://example.com"))
+        let source = NSMutableAttributedString(string: "abcabc")
+        source.addAttribute(.link, value: url, range: NSRange(location: 3, length: 3))
+
+        let linked = Typesetter(text: source, defaultAttributes: defaults)
+
+        XCTAssertEqual(linked, Typesetter(string: "abcabc", defaultAttributes: defaults))
+        XCTAssertNil(linked.attributedString.attribute(.link, at: 3, effectiveRange: nil))
+    }
+
     func testRunsTellTheirObliqueness() {
-        let defaults: [NSAttributedString.Key: Any] = [.typeface: typeface]
-        var text = Typesetter(string: "abc", defaultAttributes: defaults)
-        text.setAttribute(.obliqueness, value: CGFloat(0.25), in: 0 ..< 3)
+        var text = Typesetter(string: "abc", defaultAttributes: [.typeface(typeface)])
+        text.setAttribute(.obliqueness(0.25), in: 0 ..< 3)
 
         XCTAssertEqual(text.makeSimpleLine(codeUnitRange: 0 ..< 3).runs.first?.obliqueness, 0.25)
     }
 
     func testAttributesAreSetInOneBatch() throws {
-        let defaults: [NSAttributedString.Key: Any] = [.typeface: typeface, .typeSize: CGFloat(10.0)]
+        let defaults: [Attribute] = [.typeface(typeface), .typeSize(10.0)]
         var text = Typesetter(defaultAttributes: defaults)
         text.append(String(repeating: "abc ", count: 100))
 
         // Core removes a paragraph attribute from whole paragraphs only, so the range is all of it.
         let range = 0 ..< text.length
 
-        let style = NSMutableParagraphStyle()
-        style.headIndent = 20
-        style.lineSpacing = 4
-
         // The attributes are set in a batch of their own, which is over when the call returns.
-        text.setAttributes(
-            [.foregroundColor: UIColor.red, .underlineStyle: 1, .paragraphStyle: style],
-            in: range
-        )
+        text.setAttributes([.foregroundColor(.red), .underline(true), .headIndent(20.0)], in: range)
         XCTAssertFalse(text.storage.isEditing)
-        XCTAssertEqual(text.attributes(at: 0)?.attributes[.foregroundColor] as? UIColor, UIColor.red)
-        XCTAssertEqual(
-            (text.attributes(at: 0)?.attributes[.paragraphStyle] as? NSParagraphStyle)?.headIndent,
-            20
-        )
+        XCTAssertEqual(text.attribute(.foregroundColor, at: 0), .foregroundColor(.red))
+        XCTAssertEqual(text.attribute(.headIndent, at: 0), .headIndent(20.0))
 
-        text.removeAttribute(.paragraphStyle, in: range)
-        XCTAssertFalse(text.storage.isEditing)
-        XCTAssertNil(text.attributes(at: 0)?.attributes[.paragraphStyle])
+        text.removeAttribute(.headIndent, in: range)
+        XCTAssertNil(text.attribute(.headIndent, at: 0))
 
         // A batch of the caller is joined, not nested, and it stays open until the caller ends it.
         text.beginEditing()
-        text.setAttributes([.foregroundColor: UIColor.blue, .paragraphStyle: style], in: range)
+        text.setAttributes([.foregroundColor(.blue), .lineSpacing(4.0)], in: range)
         XCTAssertTrue(text.storage.isEditing)
         text.endEditing()
         XCTAssertFalse(text.storage.isEditing)
-        XCTAssertEqual(text.attributes(at: 0)?.attributes[.foregroundColor] as? UIColor, UIColor.blue)
+        XCTAssertEqual(text.attribute(.foregroundColor, at: 0), .foregroundColor(.blue))
         XCTAssertEqual(text.makeSimpleLine(codeUnitRange: 0 ..< 10).codeUnitRange, 0 ..< 10)
     }
 
     func testResolverKeepsTheTextThatItWasGiven() throws {
-        let defaults: [NSAttributedString.Key: Any] = [.typeface: typeface, .typeSize: CGFloat(20.0)]
+        let defaults: [Attribute] = [.typeface(typeface), .typeSize(20.0)]
         var text = Typesetter(defaultAttributes: defaults)
         text.append("abc")
 
@@ -271,24 +317,28 @@ final class TypesetterTextTests: XCTestCase {
         XCTAssertEqual(frame.codeUnitRange, 0 ..< 3)
     }
 
-    func testParagraphStyleReplacesTheOldOne() throws {
-        var text = Typesetter(defaultAttributes: [:])
-        text.append("abc")
+    func testAParagraphStyleIsConverted() throws {
+        let style = NSMutableParagraphStyle()
+        style.alignment = .center
+        style.headIndent = 20
+        let source = NSAttributedString(string: "abc", attributes: [.paragraphStyle: style])
 
-        let indented = NSMutableParagraphStyle()
-        indented.headIndent = 20
-        text.setAttribute(.paragraphStyle, value: indented, in: 0 ..< 3)
-        text.setAttribute(.paragraphStyle, value: NSParagraphStyle(), in: 0 ..< 3)
+        let text = Typesetter(text: source, defaultAttributes: [])
 
-        let style = try XCTUnwrap(
-            text.attributes(at: 0)?.attributes[.paragraphStyle] as? NSParagraphStyle
+        XCTAssertEqual(text.attribute(.textAlignment, at: 0), .textAlignment(.center))
+        XCTAssertEqual(text.attribute(.headIndent, at: 0), .headIndent(20.0))
+        XCTAssertNil(text.attribute(.lineSpacing, at: 0))
+
+        let result = try XCTUnwrap(
+            text.attributedString.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
         )
-        XCTAssertEqual(style.headIndent, 0)
+        XCTAssertEqual(result.alignment, .center)
+        XCTAssertEqual(result.headIndent, 20)
     }
 
     func testBoundaries() {
         // No typeface is needed to find where the words and the paragraphs are.
-        let text = Typesetter(string: "Hello, world\nbye", defaultAttributes: [:])
+        let text = Typesetter(string: "Hello, world\nbye", defaultAttributes: [])
 
         XCTAssertEqual(text.findBoundary(from: 0, type: .word, direction: .forward), 5)
         XCTAssertEqual(text.findBoundary(from: 12, type: .word, direction: .backward), 7)
@@ -302,7 +352,7 @@ final class TypesetterTextTests: XCTestCase {
 
     func testMissingTypeface() {
         // A text without a typeface can be made, but its lines cannot.
-        var text = Typesetter(defaultAttributes: [:])
+        var text = Typesetter(defaultAttributes: [])
         text.append("abc")
 
         XCTAssertEqual(text.string, "abc")

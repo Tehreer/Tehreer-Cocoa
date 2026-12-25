@@ -37,8 +37,8 @@ private final class Counter: @unchecked Sendable {
 }
 
 private let typeface = FontFile(path: TestFonts.path("Roboto-Regular.abc.ttf"))!.typefaces[0]
-private var defaults: [NSAttributedString.Key: Any] {
-    return [.typeface: typeface, .typeSize: CGFloat(10.0)]
+private var defaults: [Attribute] {
+    return [.typeface(typeface), .typeSize(10.0)]
 }
 
 private func makeAttributedString() -> NSAttributedString {
@@ -93,7 +93,7 @@ final class TypesetterThreadingTests: XCTestCase {
             DispatchQueue.concurrentPerform(iterations: iterations) { index in
                 var copy = shared
                 copy.append("x")
-                copy.setAttributes([.foregroundColor: UIColor.blue, .underlineStyle: 1], in: 0 ..< 3)
+                copy.setAttributes([.foregroundColor(.blue), .underline(true)], in: 0 ..< 3)
                 copy.beginEditing()
                 copy.insert("y", at: index % 10)
                 copy.endEditing()
@@ -132,7 +132,7 @@ final class TypesetterThreadingTests: XCTestCase {
             }
 
             text.append(index % 2 == 0 ? "x" : "yz")
-            text.setAttribute(.foregroundColor, value: UIColor.red, in: 0 ..< 2)
+            text.setAttribute(.foregroundColor(.red), in: 0 ..< 2)
         }
 
         group.wait()

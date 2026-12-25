@@ -28,7 +28,7 @@ final class DrawTests: XCTestCase {
 
         return Typesetter(
             text: text,
-            defaultAttributes: [.typeface: typeface, .typeSize: CGFloat(100.0)]
+            defaultAttributes: [.typeface(typeface), .typeSize(100.0)]
         )
     }
 
@@ -229,7 +229,7 @@ final class DrawTests: XCTestCase {
         )
         let typesetter = Typesetter(
             text: text,
-            defaultAttributes: [.typeface: typeface, .typeSize: CGFloat(100.0)]
+            defaultAttributes: [.typeface(typeface), .typeSize(100.0)]
         )
 
         XCTAssertEqual(typesetter.makeSimpleLine(codeUnitRange: 0 ..< 3).runs.count, 1)

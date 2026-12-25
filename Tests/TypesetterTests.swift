@@ -31,7 +31,7 @@ final class TypesetterTests: XCTestCase {
             text.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: text.length))
         }
 
-        return Typesetter(text: text, defaultAttributes: [.typeface: typeface, .typeSize: CGFloat(2048.0)])
+        return Typesetter(text: text, defaultAttributes: [.typeface(typeface), .typeSize(2048.0)])
     }
 
     private func makeResolver(_ typesetter: Typesetter, width: CGFloat, height: CGFloat = 100000.0) -> FrameResolver {
@@ -346,7 +346,7 @@ final class TypesetterTests: XCTestCase {
         let text = NSMutableAttributedString(string: "a\u{FFFC}b")
         text.addAttribute(.replacement, value: box, range: NSRange(location: 1, length: 1))
 
-        let typesetter = Typesetter(text: text, defaultAttributes: [.typeface: typeface, .typeSize: CGFloat(2048.0)])
+        let typesetter = Typesetter(text: text, defaultAttributes: [.typeface(typeface), .typeSize(2048.0)])
         let line = typesetter.makeSimpleLine(codeUnitRange: 0 ..< 3)
 
         XCTAssertEqual(line.width, 1114.0 + 700.0 + 1149.0)
@@ -360,7 +360,7 @@ final class TypesetterTests: XCTestCase {
         let text = NSMutableAttributedString(string: "abc")
         text.addAttribute(.foregroundColor, value: UIColor.red, range: NSRange(location: 1, length: 1))
 
-        let typesetter = Typesetter(text: text, defaultAttributes: [.typeface: typeface, .typeSize: CGFloat(2048.0)])
+        let typesetter = Typesetter(text: text, defaultAttributes: [.typeface(typeface), .typeSize(2048.0)])
         let line = typesetter.makeSimpleLine(codeUnitRange: 0 ..< 3)
 
         XCTAssertEqual(line.runs.map { $0.codeUnitRange }, [0 ..< 1, 1 ..< 2, 2 ..< 3])
@@ -379,7 +379,7 @@ final class TypesetterTests: XCTestCase {
     /// of the cluster. The edge clusters are positioned outside of the run, so this used to trap.
     private func drawSplitCluster(_ string: String, splitAt split: Int, length: Int) throws {
         let text = NSAttributedString(string: string)
-        let typesetter = Typesetter(text: text, defaultAttributes: [.typeface: typeface, .typeSize: CGFloat(40.0)])
+        let typesetter = Typesetter(text: text, defaultAttributes: [.typeface(typeface), .typeSize(40.0)])
         let lines = [typesetter.makeSimpleLine(codeUnitRange: 0 ..< split),
                      typesetter.makeSimpleLine(codeUnitRange: split ..< length)]
 

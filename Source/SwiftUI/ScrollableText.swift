@@ -37,7 +37,7 @@ public struct ScrollableText: View {
     }
 
     public init(_ attributedString: NSAttributedString) {
-        properties = TextProperties(attributedString: attributedString)
+        properties = TextProperties(attributedString: NSAttributedString(attributedString: attributedString))
     }
 
     public init(_ typesetter: Typesetter) {

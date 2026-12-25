@@ -220,7 +220,8 @@ extension TextContainer {
             return nil
         }
 
-        return typesetter?.attributedString ?? attributedText
+        // A typesetter that is converted to a string keeps the replacements, but no links.
+        return isTypesetterUserDefined ? typesetter?.attributedString : attributedText
     }
 
     /// Finds what a touch at the position would press: a replacement, or, unless link interaction
