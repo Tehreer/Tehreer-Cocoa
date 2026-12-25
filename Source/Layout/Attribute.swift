@@ -22,7 +22,7 @@ import UIKit
 /// back.
 ///
 /// A number or a color that is read back can differ slightly from the one that was set.
-public enum Attribute {
+public enum Attribute: Sendable {
     /// The typeface of the text.
     case typeface(Typeface)
     /// The size of the em square.

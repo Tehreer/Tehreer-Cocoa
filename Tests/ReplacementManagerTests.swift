@@ -17,7 +17,7 @@
 import XCTest
 @testable import TehreerCocoa
 
-private final class Box: TextReplacement, Sendable {
+private final class Box: TextReplacement {
     var ascent: CGFloat { 10.0 }
     var descent: CGFloat { 2.0 }
     var leading: CGFloat { 0.0 }

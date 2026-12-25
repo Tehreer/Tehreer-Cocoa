@@ -24,7 +24,7 @@ Core shapes each paragraph when it is made or changed, and an editing batch defe
 | `.link` (`URL`, or `String` on the way in) | `.link` (`URL`) |
 | `.paragraphStyle` | `.textAlignment` (always), indents, spacing, line heights (only when non-zero) |
 
-A `.replacement` is meant for a single character, ideally the object replacement character `U+FFFC`: a line can break inside a longer range. A space or a newline under it is still treated as one.
+A `.replacement` is meant for a single character, ideally the object replacement character `U+FFFC`: a line can break inside a longer range. A space or a newline under it is still treated as one. `TextReplacement` is `Sendable`, as Core asks for its room on the thread that lays the text out and a `Typesetter`, which holds it, crosses threads; that is also why `Attribute` is `Sendable`.
 
 Core ignores the removal of a paragraph attribute from a part of a paragraph, so two paragraph styles on one paragraph add up. The first edit of an immutable text copies it, as above. To support a new Core attribute: a case and a name in `Attribute`, their Core type and builder in `TRAttribute+Tehreer`, both directions in `Typesetter` (`set`, `makeAttribute`), the string conversions if it has a key, and `testEveryAttributeIsReadBackAsItWasSet`.
 

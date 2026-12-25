@@ -18,7 +18,7 @@ import UIKit
 import XCTest
 @testable import TehreerCocoa
 
-private class Box: TextReplacement {
+private final class Box: TextReplacement {
     var ascent: CGFloat { 20.0 }
     var descent: CGFloat { 0.0 }
     var leading: CGFloat { 0.0 }
