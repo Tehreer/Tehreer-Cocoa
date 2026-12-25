@@ -14,24 +14,24 @@
 // limitations under the License.
 //
 
-import XCTest
+import Testing
 @testable import TehreerCocoa
 
-/// Tests of the typeface manager, which keeps its registry in Core.
-final class TypefaceManagerTests: XCTestCase {
+/// Tests of the typeface manager, which keeps its registry in Core. They run one at a time, as the
+/// registry is shared by the process.
+@Suite(.serialized)
+final class TypefaceManagerTests {
     private let manager = TypefaceManager.default
     private var registered: [Typeface] = []
 
-    override func tearDown() {
+    deinit {
         for typeface in registered {
             manager.unregister(typeface)
         }
-
-        registered = []
     }
 
     private func makeTypeface(_ name: String, index: Int = 0) throws -> Typeface {
-        let fontFile = try XCTUnwrap(FontFile(path: TestFonts.path(name)))
+        let fontFile = try #require(FontFile(path: TestFonts.path(name)))
 
         return fontFile.typefaces[index]
     }
@@ -41,40 +41,40 @@ final class TypefaceManagerTests: XCTestCase {
         registered.append(typeface)
     }
 
-    func testTags() throws {
+    @Test func tags() throws {
         let first = try makeTypeface("Roboto-Regular.abc.ttf")
         let second = try makeTypeface("Roboto-Variable.abc.ttf")
 
         register(first, tag: 11)
         register(second)
 
-        XCTAssertTrue(manager.typeface(forTag: 11) === first)
-        XCTAssertEqual(manager.tag(of: first), 11)
-        XCTAssertEqual(manager.tag(of: second), 0)
-        XCTAssertNil(manager.typeface(forTag: 12))
+        #expect(manager.typeface(forTag: 11) === first)
+        #expect(manager.tag(of: first) == 11)
+        #expect(manager.tag(of: second) == 0)
+        #expect(manager.typeface(forTag: 12) == nil)
 
         manager.unregister(first)
-        XCTAssertNil(manager.typeface(forTag: 11))
-        XCTAssertEqual(manager.tag(of: first), 0)
+        #expect(manager.typeface(forTag: 11) == nil)
+        #expect(manager.tag(of: first) == 0)
 
         // The tag is free again.
         register(second.variationInstance(forCoordinates: [400.0, 100.0]) ?? second, tag: 11)
     }
 
-    func testFamilies() throws {
-        let fontFile = try XCTUnwrap(FontFile(path: TestFonts.path("Roboto-Variable.abc.ttf")))
+    @Test func families() throws {
+        let fontFile = try #require(FontFile(path: TestFonts.path("Roboto-Variable.abc.ttf")))
         let typefaces = fontFile.typefaces
-        XCTAssertGreaterThan(typefaces.count, 1)
+        #expect(typefaces.count > 1)
 
         for typeface in typefaces {
             register(typeface, familyID: 7)
         }
 
-        XCTAssertEqual(manager.familyID(of: typefaces[0]), 7)
+        #expect(manager.familyID(of: typefaces[0]) == 7)
 
         let families = manager.availableFamilies.filter { $0.familyID == 7 }
-        XCTAssertEqual(families.count, 1)
-        XCTAssertEqual(families[0].typefaces.count, typefaces.count)
+        #expect(families.count == 1)
+        #expect(families[0].typefaces.count == typefaces.count)
 
         let regular = manager.typeface(
             forFamilyID: 7,
@@ -82,11 +82,11 @@ final class TypefaceManagerTests: XCTestCase {
             weight: .regular,
             slope: .plain
         )
-        XCTAssertNotNil(regular)
-        XCTAssertEqual(regular?.weight, .regular)
+        #expect(regular != nil)
+        #expect(regular?.weight == .regular)
 
         let bold = manager.typeface(forFamilyID: 7, width: .normal, weight: .bold, slope: .plain)
-        XCTAssertEqual(bold?.weight, .bold)
+        #expect(bold?.weight == .bold)
 
         // The typefaces with a family ID are still found by the name of their family.
         let byName = manager.typeface(
@@ -95,28 +95,28 @@ final class TypefaceManagerTests: XCTestCase {
             weight: .bold,
             slope: .plain
         )
-        XCTAssertTrue(byName === bold)
+        #expect(byName === bold)
 
-        XCTAssertNil(manager.typeface(
+        #expect(manager.typeface(
             forFamilyID: 0,
             width: .normal,
             weight: .regular,
             slope: .plain
-        ))
-        XCTAssertNil(manager.typeface(
+        ) == nil)
+        #expect(manager.typeface(
             forFamilyName: "No Such Family",
             width: .normal,
             weight: .regular,
             slope: .plain
-        ))
+        ) == nil)
     }
 
-    func testAvailableTypefaces() throws {
+    @Test func `available typefaces`() throws {
         let typeface = try makeTypeface("Roboto-Regular.abc.ttf")
         register(typeface)
 
-        XCTAssertTrue(manager.availableTypefaces.contains { $0 === typeface })
-        XCTAssertTrue(manager.typeface(byName: typeface.fullName.uppercased()) === typeface)
+        #expect(manager.availableTypefaces.contains { $0 === typeface })
+        #expect(manager.typeface(byName: typeface.fullName.uppercased()) === typeface)
 
         let family = manager.typeface(
             forFamilyName: typeface.familyName,
@@ -124,6 +124,6 @@ final class TypefaceManagerTests: XCTestCase {
             weight: .regular,
             slope: .plain
         )
-        XCTAssertNotNil(family)
+        #expect(family != nil)
     }
 }
