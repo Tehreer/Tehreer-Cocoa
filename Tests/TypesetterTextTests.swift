@@ -206,6 +206,14 @@ final class TypesetterTextTests: XCTestCase {
         )
     }
 
+    func testRunsTellTheirObliqueness() {
+        let defaults: [NSAttributedString.Key: Any] = [.typeface: typeface]
+        var text = Typesetter(string: "abc", defaultAttributes: defaults)
+        text.setAttribute(.obliqueness, value: CGFloat(0.25), in: 0 ..< 3)
+
+        XCTAssertEqual(text.makeSimpleLine(codeUnitRange: 0 ..< 3).runs.first?.obliqueness, 0.25)
+    }
+
     func testAttributesAreSetInOneBatch() throws {
         let defaults: [NSAttributedString.Key: Any] = [.typeface: typeface, .typeSize: CGFloat(10.0)]
         var text = Typesetter(defaultAttributes: defaults)

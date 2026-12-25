@@ -30,7 +30,7 @@ public typealias TypefaceTag = Int
 public typealias TypeFamilyID = Int
 
 /// The `Typeface` class specifies the typeface and intrinsic style of a font. This is used in the
-/// renderer, along with optionally `Renderer` settings like `typeSize`, `skewX`, `scaleX`, to
+/// renderer, along with optionally `Renderer` settings like `typeSize`, `obliqueness`, `scaleX`, to
 /// specify how text appears when drawn (and measured).
 ///
 /// A typeface is immutable and can be used from any thread.

@@ -350,7 +350,7 @@ final class RendererTests: XCTestCase {
         XCTAssertEqual(renderer.writingDirection, .leftToRight)
 
         renderer.typeSize = 30.0
-        renderer.skewX = 0.25
+        renderer.obliqueness = 0.25
         renderer.renderScale = 2.0
         renderer.scaleY = 1.5
         renderer.drawStyle = .stroke
@@ -364,7 +364,7 @@ final class RendererTests: XCTestCase {
         renderer.foregroundColor = UIColor(red: 0.0, green: 0.0, blue: 1.0, alpha: 1.0)
 
         XCTAssertEqual(renderer.typeSize, 30.0)
-        XCTAssertEqual(renderer.skewX, 0.25)
+        XCTAssertEqual(renderer.obliqueness, 0.25)
         XCTAssertEqual(renderer.renderScale, 2.0)
         XCTAssertEqual(renderer.scaleY, 1.5)
         XCTAssertEqual(renderer.drawStyle, .stroke)

@@ -141,11 +141,12 @@ public final class Renderer {
         set { TRRendererSetScaleY(core, TRFloat(newValue)) }
     }
 
-    /// The horizontal skew of glyphs, as the ratio of the shift of a glyph to its height. Its default
-    /// value is zero.
-    public var skewX: CGFloat {
-        get { CGFloat(-TRRendererGetObliqueness(core)) }
-        set { TRRendererSetObliqueness(core, TRFloat(-newValue)) }
+    /// The slant of the glyphs: the distance that a point moves to the right for each unit that it
+    /// is above the baseline. A positive value leans to the right, as italic text does, and a
+    /// negative one to the left. Its default value is zero.
+    public var obliqueness: CGFloat {
+        get { CGFloat(TRRendererGetObliqueness(core)) }
+        set { TRRendererSetObliqueness(core, TRFloat(newValue)) }
     }
 
     /// The scale factor applied to the glyphs and their metrics such as offsets and advances.

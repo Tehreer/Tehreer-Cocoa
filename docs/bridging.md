@@ -61,7 +61,7 @@ Only what Core cannot provide: the Swift object for a Core pointer (typefaces, r
 ## Gotchas
 
 - `Typeface` has no initializers from a path, data or stream: use `FontFile(path:)`/`FontFile(data:)`/`FontFile(stream:)` and `.typefaces.first`; a face with named styles has one typeface per style (do not expand them in Swift).
-- `Renderer.glyphImage(forGlyph:)`/`strokeImage(forGlyph:)` return a `GlyphImage` (a struct over a `GlyphImageStorage`) that owns the +1 `TRGlyphImageRef` of `TRRendererCreate…Image` (no pixels are exposed, only `layer`); `glyphPath(for:)` is the single glyph path (`TRRendererCreateGlyphPath`), `generatePath(…)` the run path. `Renderer.foregroundColor` (not fill) follows Core; `skewX` is the negation of Core's obliqueness (a ratio, not an angle), so a positive value still leans left.
+- `Renderer.glyphImage(forGlyph:)`/`strokeImage(forGlyph:)` return a `GlyphImage` (a struct over a `GlyphImageStorage`) that owns the +1 `TRGlyphImageRef` of `TRRendererCreate…Image` (no pixels are exposed, only `layer`); `glyphPath(for:)` is the single glyph path (`TRRendererCreateGlyphPath`), `generatePath(…)` the run path. `Renderer.foregroundColor` (not fill) and `obliqueness` (Core ratio, not an angle; positive leans right) follow Core.
 - `SFNTTag` must accept a space as any byte (`0x20…0x7E`): Core returns tags such as `URD `.
 - `dataOfTable(_:offset:length:)` pads nothing: it returns fewer bytes at the end of a table and `nil` past it; table readers pad to the newest version length themselves.
 - The collection structs are not `Array`: use `Array(collection)` where an array is needed (tests, demo).

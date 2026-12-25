@@ -150,6 +150,14 @@ public struct GlyphRun: Sendable {
         return CGFloat(TRGlyphRunGetScaleY(core))
     }
 
+    /// The slant of the glyphs of this run: the distance that a point moves to the right for each
+    /// unit that it is above the baseline. The `glyphOffsets` account for it, and
+    /// `draw(with:in:)` slants the glyphs by it. To draw the glyphs with `Renderer.drawGlyphs`,
+    /// add it to the `obliqueness` of the renderer.
+    public var obliqueness: CGFloat {
+        return CGFloat(TRGlyphRunGetObliqueness(core))
+    }
+
     /// The ascent of this run, which is the distance from the top of the run to the baseline. It is
     /// always either positive or zero.
     public var ascent: CGFloat {
