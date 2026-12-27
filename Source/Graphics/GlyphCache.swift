@@ -64,7 +64,8 @@ public final class GlyphCache: @unchecked Sendable {
         }
     }
 
-    /// The number of bytes that this cache holds at the moment.
+    /// The number of bytes that this cache holds at the moment, the layers of the glyphs that were
+    /// drawn included.
     public var size: Int {
         return Int(TRGlyphCacheGetSize(core))
     }

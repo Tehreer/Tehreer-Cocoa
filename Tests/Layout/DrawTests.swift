@@ -255,4 +255,94 @@ struct DrawTests {
         #expect(cache!.size == 0)
         #expect(GlyphCache.default.capacity == 8 * 1024 * 1024)
     }
+
+    @Test func `the size of the glyph cache includes the layer of a glyph`() throws {
+        let cache = try #require(GlyphCache(capacity: 1024 * 1024))
+        let renderer = makeRenderer()
+        renderer.glyphCache = cache
+
+        let image = try #require(renderer.glyphImage(forGlyph: 1))
+        let size = cache.size
+        #expect(size > 0)
+
+        // The cache sees the layer when the glyph is asked for again.
+        #expect(image.layer != nil)
+        _ = renderer.glyphImage(forGlyph: 1)
+
+        #expect(cache.size == size + image.width * image.height)
+    }
+
+    @Test func `drawn glyphs stay within the capacity of the glyph cache`() throws {
+        let cache = try #require(GlyphCache(capacity: 16 * 1024))
+        let renderer = makeRenderer()
+        renderer.glyphCache = cache
+        let line = makeTypesetter().makeSimpleLine(codeUnitRange: 0 ..< 3)
+
+        let pixels = try draw { (context) in
+            context.translateBy(x: 10.0, y: line.ascent + 10.0)
+
+            for size in 1 ... 30 {
+                renderer.typeSize = CGFloat(size * 4)
+                line.draw(with: renderer, in: context)
+                renderer.drawGlyphs(
+                    in: context,
+                    glyphIDs: [1, 2, 3],
+                    offsets: [.zero, .zero, .zero],
+                    advances: [10.0, 10.0, 10.0]
+                )
+            }
+        }
+
+        #expect(inkCount(pixels) > 0)
+        #expect(cache.size > 0)
+        #expect(cache.size <= cache.capacity)
+    }
+
+    @Test func `a frame is first drawn by many threads at once`() throws {
+        let resolver = FrameResolver()
+        resolver.typesetter = makeTypesetter([.backgroundColor: UIColor.red, .underlineStyle: 1])
+        resolver.frameWidth = 100.0
+        resolver.frameHeight = 1000.0
+
+        @Sendable func drawn(_ frame: ComposedFrame) throws -> [UInt8] {
+            return try draw { (context) in
+                frame.draw(with: makeRenderer(), in: context, at: CGPoint(x: 10.0, y: 10.0))
+            }
+        }
+
+        let expected = try drawn(#require(resolver.makeFrame(codeUnitRange: 0 ..< 3)))
+        #expect(inkCount(expected) > 0)
+
+        for _ in 0 ..< 20 {
+            let frame = try #require(resolver.makeFrame(codeUnitRange: 0 ..< 3))
+            let failures = FailureCounter()
+
+            DispatchQueue.concurrentPerform(iterations: 8) { _ in
+                failures.record((try? drawn(frame)) == expected)
+            }
+
+            #expect(failures.value == 0)
+        }
+    }
+
+    @Test func `slices of the glyphs of a run are drawn as they are`() throws {
+        let run = makeTypesetter().makeSimpleLine(codeUnitRange: 0 ..< 3).runs[0]
+        let renderer = makeRenderer()
+        let range = 1 ..< 3
+
+        let box = renderer.computeInkBox(
+            forGlyphs: run.glyphIDs[range],
+            offsets: run.glyphOffsets[range],
+            advances: run.glyphAdvances[range]
+        )
+        let expected = renderer.computeInkBox(
+            forGlyphs: Array(run.glyphIDs)[range],
+            offsets: Array(run.glyphOffsets)[range],
+            advances: Array(run.glyphAdvances)[range]
+        )
+
+        #expect(box == expected)
+        #expect(box.width > 0.0)
+        #expect(box.width < run.computeInkBox(with: renderer).width)
+    }
 }

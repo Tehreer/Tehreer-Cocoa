@@ -49,8 +49,11 @@ enum GlyphLayers {
             Unmanaged<GlyphLayer>.fromOpaque(data!).release()
         }
 
-        // Another thread attached its own layer first, which is used as it is.
-        if isAttached == 0 {
+        if isAttached != 0 {
+            // The layer is a copy of the pixels, which the glyph cache has to count as well.
+            TRGlyphImageSetNativeByteCount(image, TRGlyphImageGetByteCount(image))
+        } else {
+            // Another thread attached its own layer first, which is used as it is.
             box.release()
 
             if let data = TRGlyphImageGetNativeData(image) {

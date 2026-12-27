@@ -22,7 +22,7 @@ Repo rules (principles, style, build, tests, commits) are in `AGENTS.md`; wrappe
    ```bash
    for f in Libraries/TehreerCore/Headers/Tehreer/TR*.h; do grep TR_PUBLIC $f | grep -oE 'TR[A-Za-z0-9]+\(' | tr -d '(' | sort -u | while read fn; do grep -rqw --include='*.swift' $fn Source Tests || echo "$(basename $f .h): $fn"; done; done
    ```
-   What remains must be deliberate (Retain/Release pairs, `TRReplacementComputeRoom`, `TRSheenBidi`).
+   What remains must be deliberate (Retain/Release pairs, getters of what the wrapper keeps as a Swift object or never asks back, `TRReplacementComputeRoom`, `TRSheenBidi`).
 5. **Adopt, don't just port**: delete wrapper logic Core now owns; expose new Core capabilities with Swift names; run `cocoa-android-parity`, and update the affected skill or `AGENTS.md` when a rule changes.
 6. Zero warnings from `Source/`; then tests and Demo (see "Build, test and commit" in `AGENTS.md`).
 7. Commit as `AGENTS.md` says.
