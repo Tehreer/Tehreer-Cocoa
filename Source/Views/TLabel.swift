@@ -509,4 +509,50 @@ open class TLabel: UIView {
             setNeedsDisplay()
         }
     }
+
+    /// The radius of the shadow of the text, in points. Its default value is zero, with which no
+    /// shadow is drawn.
+    open var shadowRadius: CGFloat {
+        get {
+            return renderer.shadowRadius
+        }
+        set {
+            renderer.shadowRadius = newValue
+            setNeedsDisplay()
+        }
+    }
+
+    /// The horizontal offset of the shadow from the text. Its default value is zero.
+    open var shadowDx: CGFloat {
+        get {
+            return renderer.shadowDx
+        }
+        set {
+            renderer.shadowDx = newValue
+            setNeedsDisplay()
+        }
+    }
+
+    /// The vertical offset of the shadow from the text. Its default value is zero.
+    open var shadowDy: CGFloat {
+        get {
+            return renderer.shadowDy
+        }
+        set {
+            renderer.shadowDy = newValue
+            setNeedsDisplay()
+        }
+    }
+
+    /// The color of the shadow. Its default value is a transparent one, with which no shadow is
+    /// visible.
+    open var shadowColor: UIColor {
+        get {
+            return renderer.shadowColor
+        }
+        set {
+            renderer.shadowColor = newValue
+            setNeedsDisplay()
+        }
+    }
 }
