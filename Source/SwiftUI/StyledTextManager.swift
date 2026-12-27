@@ -43,7 +43,6 @@ final class StyledTextManager: ObservableObject {
         properties.updateRenderer(renderer)
 
         resolver.typesetter = typesetter
-        resolver.fitsHorizontally = true
         resolver.fitsVertically = true
         renderer.renderScale = UIScreen.main.scale
     }
@@ -70,6 +69,7 @@ final class StyledTextManager: ObservableObject {
 
         resolver.frameWidth = containerSize.width
         resolver.frameHeight = containerSize.height
+        resolver.fitsHorizontally = true
 
         let string = typesetter.string
         let resolvedFrame = resolver.makeFrame(
@@ -112,8 +112,11 @@ final class StyledTextManager: ObservableObject {
             return
         }
 
+        // The frame is as wide as the view, which can be wider than the text, so that the lines are
+        // aligned in all of it.
         resolver.frameWidth = containerSize.width
         resolver.frameHeight = containerSize.height
+        resolver.fitsHorizontally = false
 
         let string = typesetter.string
         textFrame = resolver.makeFrame(
