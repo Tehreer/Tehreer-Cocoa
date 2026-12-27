@@ -140,6 +140,35 @@ struct ComposedFrameQueriesTests {
         }
     }
 
+    @Test func `runs that touch are in one selection rect`() throws {
+        // The first three letters have a size of their own, which makes them another run.
+        let frame = try makeFrame("abcabc", adding: [.typeSize: CGFloat(24.0)])
+        let line = frame.lines[0]
+        let edges = line.visualEdges(forCodeUnitRange: 1 ..< 5)
+        #expect(edges.count == 4)
+
+        let rects = frame.selectionRects(forCodeUnitRange: 1 ..< 5)
+        #expect(rects.count == 1)
+
+        let rect = try #require(rects.first)
+        expectClose(rect.minX, line.origin.x + edges[0], within: 0.01)
+        expectClose(rect.maxX, line.origin.x + edges[3], within: 0.01)
+        expectClose(rect.height, line.height, within: 0.01)
+    }
+
+    @Test func `pieces that are apart have their own selection rects`() throws {
+        // The paragraph is from right to left, so 'c' is between the selected pieces.
+        let frame = try makeFrame("\u{0627}\u{0628} abc")
+        #expect(frame.lines.count == 1)
+
+        let rects = frame.selectionRects(forCodeUnitRange: 1 ..< 5)
+        #expect(rects.count == 2)
+
+        let first = try #require(rects.first)
+        let last = try #require(rects.last)
+        #expect(first.maxX < last.minX)
+    }
+
     @Test func `index of code unit hits the start of cluster`() throws {
         let frame = try makeFrame()
         let line = frame.lines[0]
