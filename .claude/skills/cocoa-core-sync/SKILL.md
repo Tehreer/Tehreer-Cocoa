@@ -1,11 +1,11 @@
 ---
 name: cocoa-core-sync
-description: Update Tehreer-Cocoa after the Tehreer Core API changed. Use when Core headers (Headers/Tehreer) changed or the Libraries/TehreerCore submodule has to move to a newer Core commit, to bump the submodule, let the compiler find broken call sites, run the TR_PUBLIC coverage check and adopt new Core capabilities. Writing the Swift wrappers themselves is covered by docs/bridging.md and docs/text-layout.md.
+description: Update Tehreer-Cocoa after the Tehreer Core API changed. Use when Core headers (Headers/Tehreer) changed or the Libraries/TehreerCore submodule has to move to a newer Core commit, to bump the submodule, let the compiler find broken call sites, run the TR_PUBLIC coverage check and adopt new Core capabilities. Writing the Swift wrappers themselves is covered by Documentation/Bridging.md and Documentation/TextLayout.md.
 ---
 
 # Update the wrapper after a Core change
 
-Repo rules (principles, style, build, tests, commits) are in `AGENTS.md`; wrapper conventions are in `docs/bridging.md` and `docs/text-layout.md`.
+Repo rules (principles, style, build, tests, commits) are in `AGENTS.md`; wrapper conventions are in `Documentation/Bridging.md` and `Documentation/TextLayout.md`.
 
 1. `git -C Libraries/TehreerCore fetch origin`, then `git -C Libraries/TehreerCore diff <old>..<new> -- Headers/Tehreer`; read the Doxygen of each change (ownership, ranges, `stop`).
 2. Move the submodule (a Core commit that is not pushed is not on GitHub, so it has to be fetched from the repository that has it):
