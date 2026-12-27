@@ -105,7 +105,7 @@ public struct Typesetter: @unchecked Sendable {
     ///
     /// - Parameter defaultAttributes: The attributes that apply where the text does not set its own.
     ///                                A text replacement is not used as a default.
-    public init(defaultAttributes: [Attribute]) {
+    public init(defaultAttributes: [Attribute] = []) {
         _ = TRCustomAttributeInfo.registerAttributes
 
         var objects = CoreTextObjects()
@@ -130,7 +130,7 @@ public struct Typesetter: @unchecked Sendable {
     ///   - string: The string of the text.
     ///   - defaultAttributes: The attributes that apply where the text does not set its own. A text
     ///                        replacement is not used as a default.
-    public init(string: String, defaultAttributes: [Attribute]) {
+    public init(string: String, defaultAttributes: [Attribute] = []) {
         _ = TRCustomAttributeInfo.registerAttributes
 
         var objects = CoreTextObjects()
@@ -163,7 +163,7 @@ public struct Typesetter: @unchecked Sendable {
     ///   - text: The text that needs to be typeset.
     ///   - defaultAttributes: The attributes that apply where the text does not set its own. A text
     ///                        replacement is not used as a default.
-    public init(text attributedString: NSAttributedString, defaultAttributes: [Attribute]) {
+    public init(text attributedString: NSAttributedString, defaultAttributes: [Attribute] = []) {
         var editable = Typesetter(defaultAttributes: defaultAttributes)
 
         // A change of an attribute shapes its paragraph again unless it is made in a batch, which

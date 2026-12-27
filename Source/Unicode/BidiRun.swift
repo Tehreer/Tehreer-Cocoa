@@ -51,6 +51,22 @@ extension BidiRun {
     }
 }
 
+extension BidiRun: Hashable {
+    /// Two runs are equal if they have the same range and the same embedding level. The source
+    /// strings are not compared.
+    public static func == (lhs: BidiRun, rhs: BidiRun) -> Bool {
+        return lhs.codeUnitRange == rhs.codeUnitRange && lhs.embeddingLevel == rhs.embeddingLevel
+    }
+
+    /// Hashes the range and the embedding level into the given hasher.
+    ///
+    /// - Parameter hasher: The hasher to use when combining the components of this run.
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(codeUnitRange)
+        hasher.combine(embeddingLevel)
+    }
+}
+
 /// Represents a pair of a unicode code point at a specific index in source string.
 public struct BidiPair: Sendable {
     private var string: String
@@ -77,5 +93,24 @@ extension BidiPair {
     /// The index of actual character in source string.
     public var characterIndex: String.Index {
         return string.characterIndex(forUTF16Index: codeUnitIndex)
+    }
+}
+
+extension BidiPair: Hashable {
+    /// Two pairs are equal if they have the same index and the same code points. The source strings
+    /// are not compared.
+    public static func == (lhs: BidiPair, rhs: BidiPair) -> Bool {
+        return lhs.codeUnitIndex == rhs.codeUnitIndex
+            && lhs.actualCodePoint == rhs.actualCodePoint
+            && lhs.pairingCodePoint == rhs.pairingCodePoint
+    }
+
+    /// Hashes the index and the code points into the given hasher.
+    ///
+    /// - Parameter hasher: The hasher to use when combining the components of this pair.
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(codeUnitIndex)
+        hasher.combine(actualCodePoint)
+        hasher.combine(pairingCodePoint)
     }
 }

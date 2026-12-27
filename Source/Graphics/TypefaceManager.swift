@@ -123,6 +123,22 @@ public final class TypefaceManager: Sendable {
         }
     }
 
+    /// Looks for a family having the specified name.
+    ///
+    /// - Parameter familyName: The name of the family, which is matched ignoring the case.
+    /// - Returns: The family having the specified name, or `nil` if no registered typeface belongs
+    ///            to such a family.
+    public func typeFamily(byName familyName: String) -> TypeFamily? {
+        return availableFamilies.first {
+            $0.familyName.compare(
+                familyName,
+                options: [.caseInsensitive],
+                range: nil,
+                locale: nil
+            ) == .orderedSame
+        }
+    }
+
     /// Returns the typeface of a family that is closest to the specified style, as described by CSS
     /// Fonts Level 4.
     ///

@@ -269,4 +269,45 @@ struct FontFileTests {
         let fontFile = try #require(FontFile(path: fontPath("nameID.dup.expected.ttf")))
         #expect(fontFile.typefaces[0].familyName == "Roboto")
     }
+
+    @Test func `axes and styles and palettes are made of their values`() throws {
+        let (axes, styles, palettes) = try readPropertiesOfGoneFont()
+
+        let axis = VariationAxis(
+            tag: axes[0].tag,
+            name: axes[0].name,
+            flags: axes[0].flags,
+            defaultValue: axes[0].defaultValue,
+            minValue: axes[0].minValue,
+            maxValue: axes[0].maxValue
+        )
+        #expect(axis == axes[0])
+        #expect(axis != axes[1])
+
+        let style = NamedStyle(
+            styleName: styles[0].styleName,
+            coordinates: styles[0].coordinates,
+            postScriptName: styles[0].postScriptName
+        )
+        #expect(style == styles[0])
+        #expect(style != styles[1])
+
+        let palette = ColorPalette(
+            name: palettes[0].name,
+            flags: palettes[0].flags,
+            colors: palettes[0].colors
+        )
+        #expect(palette == palettes[0])
+        #expect(palette != palettes[1])
+    }
+
+    @Test func `bitmap strikes are values`() {
+        let strikes: Set = [
+            BitmapStrike(pixelWidth: 20.0, pixelHeight: 20.0),
+            BitmapStrike(pixelWidth: 20.0, pixelHeight: 20.0),
+            BitmapStrike(pixelWidth: 32.0, pixelHeight: 20.0),
+        ]
+
+        #expect(strikes.count == 2)
+    }
 }

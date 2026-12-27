@@ -645,4 +645,15 @@ struct TypesetterTextTests {
         #expect(text.string == "abc")
         #expect(text.findBoundary(from: 0, type: .grapheme, direction: .forward) == 1)
     }
+
+    @Test func `the default attributes can be left out`() {
+        let text = NSAttributedString(
+            string: "abc",
+            attributes: [.typeface: typeface, .typeSize: CGFloat(20.0)]
+        )
+
+        #expect(Typesetter().defaultAttributes.isEmpty)
+        #expect(Typesetter(string: "abc").string == "abc")
+        #expect(Typesetter(text: text).makeSimpleLine(codeUnitRange: 0 ..< 3).width > 0.0)
+    }
 }

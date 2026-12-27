@@ -56,6 +56,31 @@ public struct VariationAxis: Hashable, Sendable {
     /// The maximum coordinate value.
     public let maxValue: CGFloat
 
+    /// Creates a variation axis.
+    ///
+    /// - Parameters:
+    ///   - tag: The tag identifying the design variation.
+    ///   - name: The display name.
+    ///   - flags: The axis qualifiers.
+    ///   - defaultValue: The default coordinate value.
+    ///   - minValue: The minimum coordinate value.
+    ///   - maxValue: The maximum coordinate value.
+    public init(
+        tag: SFNTTag,
+        name: String,
+        flags: Flags,
+        defaultValue: CGFloat,
+        minValue: CGFloat,
+        maxValue: CGFloat
+    ) {
+        self.tag = tag
+        self.name = name
+        self.flags = flags
+        self.defaultValue = defaultValue
+        self.minValue = minValue
+        self.maxValue = maxValue
+    }
+
     init(axis: TRVariationAxis) {
         self.tag = SFNTTag(rawValue: axis.tag)!
         self.name = String(axis.name)

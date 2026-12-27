@@ -19,7 +19,7 @@ import CoreGraphics
 /// A size at which a font has the images of its glyphs, such as the `CBDT` and `sbix` fonts of
 /// color emoji. The image of a glyph is not drawn from an outline, so it is picked from the strike
 /// whose size is the nearest to the one asked for, and scaled to match that size.
-public struct BitmapStrike: Equatable, Sendable {
+public struct BitmapStrike: Hashable, Sendable {
     /// The number of pixels in the em square, horizontally.
     public let pixelWidth: CGFloat
 

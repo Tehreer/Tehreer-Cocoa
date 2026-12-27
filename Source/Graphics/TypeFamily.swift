@@ -41,20 +41,46 @@ extension TypeFamily {
     /// - Returns: The best matching typeface, which is `nil` only for a family without typefaces.
     public func typeface(forWidth width: Typeface.Width, weight: Typeface.Weight,
                          slope: Typeface.Slope) -> Typeface? {
+        let matching: Typeface?
+
         if familyID != 0 {
-            return TypefaceManager.default.typeface(
+            matching = TypefaceManager.default.typeface(
                 forFamilyID: familyID,
+                width: width,
+                weight: weight,
+                slope: slope
+            )
+        } else {
+            matching = TypefaceManager.default.typeface(
+                forFamilyName: familyName,
                 width: width,
                 weight: weight,
                 slope: slope
             )
         }
 
-        return TypefaceManager.default.typeface(
-            forFamilyName: familyName,
-            width: width,
-            weight: weight,
-            slope: slope
-        )
+        // The typefaces can have been unregistered since the family was made.
+        return matching ?? typefaces.first
+    }
+}
+
+// MARK: - Hashable
+
+extension TypeFamily: Hashable {
+    /// Two families are equal if they have the same name, the same ID and the same typeface
+    /// objects in the same order.
+    public static func == (lhs: TypeFamily, rhs: TypeFamily) -> Bool {
+        return lhs.familyName == rhs.familyName
+            && lhs.familyID == rhs.familyID
+            && lhs.typefaces.elementsEqual(rhs.typefaces, by: ===)
+    }
+
+    /// Hashes the name, the ID and the identities of the typefaces into the given hasher.
+    ///
+    /// - Parameter hasher: The hasher to use when combining the components of this family.
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(familyName)
+        hasher.combine(familyID)
+        hasher.combine(typefaces.map { ObjectIdentifier($0) })
     }
 }

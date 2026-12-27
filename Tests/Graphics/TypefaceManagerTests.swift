@@ -111,6 +111,43 @@ final class TypefaceManagerTests {
         ) == nil)
     }
 
+    @Test func `a family is found by its name`() throws {
+        let typeface = try makeTypeface("Roboto-Regular.abc.ttf")
+        register(typeface, familyID: 21)
+
+        let family = try #require(manager.typeFamily(byName: typeface.familyName.uppercased()))
+        #expect(family.typefaces.contains { $0 === typeface })
+        #expect(manager.typeFamily(byName: "No Such Family") == nil)
+    }
+
+    @Test func `families are equal by their typefaces`() throws {
+        let typeface = try makeTypeface("Roboto-Regular.abc.ttf")
+        register(typeface, familyID: 22)
+
+        func family() throws -> TypeFamily {
+            return try #require(manager.availableFamilies.first { $0.familyID == 22 })
+        }
+
+        let first = try family()
+        try #expect(first == family())
+        try #expect(Set([first, family()]).count == 1)
+
+        // Another object of the same font is another typeface.
+        manager.unregister(typeface)
+        try register(makeTypeface("Roboto-Regular.abc.ttf"), familyID: 22)
+        try #expect(first != family())
+    }
+
+    @Test func `a family has a typeface after its typefaces are unregistered`() throws {
+        let typeface = try makeTypeface("Roboto-Regular.abc.ttf")
+        register(typeface, familyID: 23)
+
+        let family = try #require(manager.availableFamilies.first { $0.familyID == 23 })
+        manager.unregister(typeface)
+
+        #expect(family.typeface(forWidth: .normal, weight: .bold, slope: .plain) === typeface)
+    }
+
     @Test func `available typefaces`() throws {
         let typeface = try makeTypeface("Roboto-Regular.abc.ttf")
         register(typeface)

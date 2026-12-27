@@ -47,6 +47,20 @@ public struct ColorPalette: Hashable, Sendable {
     /// The colors array, one for each palette entry.
     public let colors: [UIColor]
 
+    /// Creates a color palette.
+    ///
+    /// - Parameters:
+    ///   - name: The display name.
+    ///   - flags: The property flags.
+    ///   - colors: The colors array, one for each palette entry. There must be at least one.
+    public init(name: String, flags: Flags, colors: [UIColor]) {
+        precondition(!colors.isEmpty, "The colors array is empty")
+
+        self.name = name
+        self.flags = flags
+        self.colors = colors
+    }
+
     init(palette: TRPredefinedPalette) {
         self.name = String(palette.name)
         self.flags = Flags(rawValue: Int(palette.flags))

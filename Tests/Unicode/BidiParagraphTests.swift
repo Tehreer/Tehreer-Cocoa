@@ -104,6 +104,26 @@ struct BidiParagraphTests {
         #expect(second.next()?.codeUnitIndex == 1)
     }
 
+    @Test func `runs and pairs are equal by their values`() throws {
+        let runs = try Array(makeParagraph(of: text).logicalRuns)
+        let same = try Array(makeParagraph(of: text).logicalRuns)
+
+        #expect(runs == same)
+        #expect(Set(runs + same).count == 2)
+        #expect(runs[0] != runs[1])
+
+        func pairs(of string: String) throws -> [BidiPair] {
+            let paragraph = try makeParagraph(of: string, direction: .rightToLeft)
+
+            return Array(try #require(paragraph.makeLine(codeUnitRange: 0 ..< 4)).mirroringPairs)
+        }
+
+        let mirrored = try pairs(of: "\u{05D0}(\u{05D1})")
+        try #expect(mirrored == pairs(of: "\u{05D1}(\u{05D0})"))
+        try #expect(mirrored != pairs(of: "\u{05D0}[\u{05D1}]"))
+        #expect(Set(mirrored).count == 2)
+    }
+
     @Test func `paragraph is used from many threads`() throws {
         let paragraph = try makeParagraph(of: text)
         let failures = FailureCounter()

@@ -31,6 +31,21 @@ public struct NamedStyle: Hashable, Sendable {
     /// The post script name.
     public let postScriptName: String?
 
+    /// Creates a named style.
+    ///
+    /// - Parameters:
+    ///   - styleName: The style name.
+    ///   - coordinates: The coordinates, in the order of the variation axes. There must be at least
+    ///                  one.
+    ///   - postScriptName: The post script name.
+    public init(styleName: String, coordinates: [CGFloat], postScriptName: String?) {
+        precondition(!coordinates.isEmpty, "The coordinates array is empty")
+
+        self.styleName = styleName
+        self.coordinates = coordinates
+        self.postScriptName = postScriptName
+    }
+
     init(style: TRNamedStyle) {
         self.styleName = String(style.subfamilyName)
         self.coordinates = (0 ..< Int(style.coordinateCount)).map {

@@ -44,3 +44,19 @@ extension ScriptRun {
         return string.characterIndex(forUTF16Index: codeUnitRange.upperBound)
     }
 }
+
+extension ScriptRun: Hashable {
+    /// Two runs are equal if they have the same range and the same script. The source strings are
+    /// not compared.
+    public static func == (lhs: ScriptRun, rhs: ScriptRun) -> Bool {
+        return lhs.codeUnitRange == rhs.codeUnitRange && lhs.script == rhs.script
+    }
+
+    /// Hashes the range and the script into the given hasher.
+    ///
+    /// - Parameter hasher: The hasher to use when combining the components of this run.
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(codeUnitRange)
+        hasher.combine(script)
+    }
+}
