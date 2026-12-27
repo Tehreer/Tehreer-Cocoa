@@ -58,7 +58,7 @@ final class TextContainer: UIView {
     private var attachedLineViews: [LineView] = []
     private var reusableLineViews: [LineView] = []
 
-    var attachedViewAttachments: [ViewAttachment] = []
+    var attachedViews: [ObjectIdentifier: AttachedView] = [:]
     var viewSlots: [AttachmentSlot] = []
     var measuredViews: [ObjectIdentifier: UIView] = [:]
     var resizingAttachments = Set<ObjectIdentifier>()

@@ -23,6 +23,13 @@ struct AttachmentSlot {
     let rect: CGRect
 }
 
+/// The view that a container made for an attachment. The same attachment can be in the text of
+/// another container, which has a view of its own for it.
+struct AttachedView {
+    let attachment: ViewAttachment
+    let view: UIView
+}
+
 extension TextContainer {
     /// Finds where the views of the attachments go in `textFrame`.
     func resolveViewSlots(in textFrame: ComposedFrame) -> [AttachmentSlot] {
@@ -63,11 +70,10 @@ extension TextContainer {
     func detachOrphanViews() {
         let liveAttachments = Set(viewSlots.map { ObjectIdentifier($0.attachment) })
 
-        for attachment in attachedViewAttachments where !liveAttachments.contains(ObjectIdentifier(attachment)) {
-            detach(attachment)
+        for identifier in Array(attachedViews.keys) where !liveAttachments.contains(identifier) {
+            detachView(for: identifier)
         }
 
-        attachedViewAttachments.removeAll { !liveAttachments.contains(ObjectIdentifier($0)) }
         measuredViews = measuredViews.filter { liveAttachments.contains($0.key) }
         resizingAttachments.formIntersection(liveAttachments)
     }
@@ -96,19 +102,17 @@ extension TextContainer {
             let identifier = ObjectIdentifier(attachment)
 
             if !attachment.retainWhenOffscreen && !isNearScreen(slot.rect) {
-                if attachment.view != nil {
-                    detach(attachment)
-                }
-
+                detachView(for: identifier)
                 continue
             }
 
             let view: UIView
 
-            if let existing = attachment.view {
-                view = existing
+            if let attached = attachedViews[identifier] {
+                view = attached.view
             } else {
                 view = measuredViews.removeValue(forKey: identifier) ?? attachment.loadView()
+                attachedViews[identifier] = AttachedView(attachment: attachment, view: view)
                 attachment.view = view
 
                 addSubview(view)
@@ -123,7 +127,6 @@ extension TextContainer {
         }
 
         isFrameFresh = false
-        attachedViewAttachments = viewSlots.map { $0.attachment }.filter { $0.view != nil }
     }
 
     /// Measures the views of the attachments that leave their height to the view, at the width
@@ -149,7 +152,7 @@ extension TextContainer {
         let identifier = ObjectIdentifier(attachment)
 
         let view: UIView
-        if let existing = attachment.view ?? measuredViews[identifier] {
+        if let existing = madeView(for: identifier) {
             view = existing
         } else {
             view = attachment.loadView()
@@ -172,11 +175,13 @@ extension TextContainer {
             return
         }
 
+        let identifier = ObjectIdentifier(attachment)
+
         // The size of a fixed room is not the view's to change.
         if attachment.isMeasured {
             // A view may have changed what it wants without a request for layout, and would then
             // answer from the cache of what it was asked before.
-            if let view = attachment.view ?? measuredViews[ObjectIdentifier(attachment)] {
+            if let view = madeView(for: identifier) {
                 setNeedsLayoutTree(view)
             }
 
@@ -188,9 +193,11 @@ extension TextContainer {
         // Out of sight while the new frame is made, unless it need not be: a view that is not on
         // the screen has nobody to be seen by, and an attachment may leave its view where it is,
         // and let it grow or shrink when the frame arrives, rather than blink.
-        if let view = attachment.view, attachment.hidesWhileResizing, view.frame.intersects(visibleRect) {
+        if let view = attachedViews[identifier]?.view,
+           attachment.hidesWhileResizing,
+           view.frame.intersects(visibleRect) {
             view.isHidden = true
-            resizingAttachments.insert(ObjectIdentifier(attachment))
+            resizingAttachments.insert(identifier)
         }
 
         setNeedsUpdateTextFrame()
@@ -206,11 +213,22 @@ extension TextContainer {
 
     /// Returns whether the position is on the view of a `ViewAttachment`.
     func isInsideViewAttachment(at position: CGPoint) -> Bool {
-        return attachedViewAttachments.contains { $0.view?.frame.contains(position) == true }
+        return attachedViews.values.contains { $0.view.frame.contains(position) }
     }
 
-    private func detach(_ attachment: ViewAttachment) {
-        attachment.view?.removeFromSuperview()
-        attachment.view = nil
+    /// The view that this container has for an attachment, attached or only measured so far.
+    private func madeView(for identifier: ObjectIdentifier) -> UIView? {
+        return attachedViews[identifier]?.view ?? measuredViews[identifier]
+    }
+
+    private func detachView(for identifier: ObjectIdentifier) {
+        guard let attached = attachedViews.removeValue(forKey: identifier) else { return }
+
+        attached.view.removeFromSuperview()
+
+        // The attachment can be in another container by now, whose view is left alone.
+        if attached.attachment.view === attached.view {
+            attached.attachment.view = nil
+        }
     }
 }

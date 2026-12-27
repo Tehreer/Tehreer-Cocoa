@@ -371,6 +371,76 @@ extension ViewTests {
             #expect(block.loadCount == 1)
         }
 
+        // MARK: - Two text views
+
+        /// Shows the text in a second text view, over the first one.
+        private func showInAnother(_ text: NSAttributedString) async throws -> TTextView {
+            let other = TTextView(frame: window.bounds)
+            other.typeface = TTextViewFixture.typeface
+            other.textSize = 24.0
+            other.contentInsetAdjustmentBehavior = .never
+            other.attributedText = text
+            window.addSubview(other)
+
+            try await wait("the frame of the other text view") {
+                other.layoutIfNeeded()
+                return other.container.subviews.contains { $0 is LineView }
+            }
+            try await spin(0.2)
+            other.layoutIfNeeded()
+
+            return other
+        }
+
+        private func blockViews(in textView: TTextView) -> [UIView] {
+            return textView.container.subviews.filter { $0.backgroundColor == .green }
+        }
+
+        @Test func `an attachment has a view in each text view that shows it`() async throws {
+            let block = FixedBlock(height: 120.0)
+            let source = text(with: block)
+            textView.attributedText = source
+            try await awaitFrame()
+
+            let other = try await showInAnother(source)
+
+            #expect(blockViews(in: textView).count == 1)
+            #expect(blockViews(in: other).count == 1)
+            #expect(block.loadCount == 2)
+            #expect(block.view === blockViews(in: other).first)
+        }
+
+        @Test
+        func `a text view leaves the view that another one made for the attachment`() async throws {
+            let block = FixedBlock(height: 120.0)
+            let source = text(with: block)
+            textView.attributedText = source
+            try await awaitFrame()
+
+            let other = try await showInAnother(source)
+            try await show(urduText(10))
+
+            #expect(blockViews(in: textView).isEmpty)
+            #expect(blockViews(in: other).count == 1)
+            #expect(block.view != nil)
+            #expect(block.view === blockViews(in: other).first)
+        }
+
+        @Test
+        func `a measured attachment has a view in each text view that shows it`() async throws {
+            let block = WrappingBlock(contentHeight: 90.0)
+            let source = text(with: block)
+            textView.attributedText = source
+            try await awaitFrame()
+
+            let first = try #require(block.view)
+            let other = try await showInAnother(source)
+            let second = try #require(block.view)
+
+            #expect(first.superview === textView.container)
+            #expect(second.superview === other.container)
+        }
+
         // MARK: - Geometry
 
         @Test func `the rect of a view attachment is the room of its view`() async throws {
