@@ -54,17 +54,17 @@ Values that are passed the other way are easier. When a typeface, a set of font 
 
 ## Structs on the outside, classes on the inside
 
-A line of text is a value: it has no identity, and it never changes. So `ComposedLine` is a struct. A struct has no `deinit` though, and something has to release the Core object. The answer is a small internal class, the *storage*:
+A line of text is a value: it has no identity, and it never changes. So `ComposedLine` is a struct. A struct has no `deinit` though, and something has to release the Core object. The answer is a small internal class inside the struct, its `Storage`:
 
 ```swift
-final class ComposedLineStorage {
-    let core: TRComposedLineRef
-    …
-    deinit { TRComposedLineRelease(core) }
-}
-
 public struct ComposedLine {
-    private let storage: ComposedLineStorage
+    final class Storage {
+        let core: TRComposedLineRef
+        …
+        deinit { TRComposedLineRelease(core) }
+    }
+
+    private let storage: Storage
 }
 ```
 
@@ -74,7 +74,7 @@ Types stay classes where identity matters. A `Typeface` is a shared resource, an
 
 ### Threads
 
-Most Core objects never change once they are made, so they can be read from any thread. The compiler cannot see that, because all it has is a C pointer. That is why the storage classes are marked `@unchecked Sendable`, each with a comment that says why it is safe. `Renderer` and `FrameResolver` are the exceptions: they are meant to be changed, so each thread should have its own.
+Most Core objects never change once they are made, so they can be read from any thread. The compiler cannot see that, because all it has is a C pointer. That is why the storage classes are marked `@unchecked Sendable`. `Renderer` and `FrameResolver` are the exceptions: they are meant to be changed, so each thread should have its own.
 
 ## Nothing is converted until it is asked for
 

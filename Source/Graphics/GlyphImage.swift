@@ -19,22 +19,6 @@ internal import Tehreer
 import CoreGraphics
 import Foundation
 
-/// What a `GlyphImage` and its copies share: the image of Core, which never changes once it is
-/// created. Its native data, which holds the layer, is attached in a thread safe way.
-// Unchecked because the image of Core is immutable, and its native data is attached atomically.
-final class GlyphImageStorage: @unchecked Sendable {
-    let core: TRGlyphImageRef
-
-    /// Takes over the reference of the image of Core.
-    init(owning core: TRGlyphImageRef) {
-        self.core = core
-    }
-
-    deinit {
-        TRGlyphImageRelease(core)
-    }
-}
-
 /// The `GlyphImage` structure represents the image of a glyph that a renderer gets from its glyph
 /// cache. The pixels are not exposed, the image is drawn through its layer.
 public struct GlyphImage: Sendable {
@@ -46,11 +30,24 @@ public struct GlyphImage: Sendable {
         case argb
     }
 
-    private let storage: GlyphImageStorage
+    final class Storage: @unchecked Sendable {
+        let core: TRGlyphImageRef
+
+        /// Takes over the reference of the image of Core.
+        init(owning core: TRGlyphImageRef) {
+            self.core = core
+        }
+
+        deinit {
+            TRGlyphImageRelease(core)
+        }
+    }
+
+    private let storage: Storage
 
     /// Creates an image that takes over the reference of the image of Core.
     init(owning core: TRGlyphImageRef) {
-        self.storage = GlyphImageStorage(owning: core)
+        self.storage = Storage(owning: core)
     }
 
     private var core: TRGlyphImageRef {

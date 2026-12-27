@@ -27,51 +27,6 @@ struct CoreTextObjects: @unchecked Sendable {
     var replacements: [UnsafeRawPointer: TextReplacement] = [:]
 }
 
-/// What a `Typesetter` and its copies share: the typesetter of Core and what goes along with it.
-/// A typesetter edits it only when it is the sole owner, so the copies of a typesetter never see an
-/// edit of each other.
-// Unchecked because a storage is edited only by its sole owner, so the storage that is shared is
-// only read, which Core allows from many threads. The caches that the reads fill are locked.
-final class TypesetterStorage: @unchecked Sendable {
-    let core: TRTypesetterRef
-
-    /// Whether Core can edit the text, which only a text made for editing can.
-    let isMutable: Bool
-
-    var objects: CoreTextObjects
-
-    var isEditing = false
-
-    private(set) var stringCache = Lazy<String>()
-    private(set) var attributedStringCache = Lazy<NSAttributedString>()
-
-    /// Takes over the reference of the typesetter of Core.
-    init(core: TRTypesetterRef, isMutable: Bool, objects: CoreTextObjects) {
-        self.core = core
-        self.isMutable = isMutable
-        self.objects = objects
-    }
-
-    deinit {
-        TRTypesetterRelease(core)
-    }
-
-    /// Makes a storage that can be edited, with the same text.
-    func makeMutableCopy() -> TypesetterStorage {
-        return TypesetterStorage(
-            core: TRTypesetterCreateMutableCopy(core)!,
-            isMutable: true,
-            objects: objects
-        )
-    }
-
-    /// Forgets what is derived from the text, after it is edited.
-    func didEdit() {
-        stringCache = Lazy()
-        attributedStringCache = Lazy()
-    }
-}
-
 /// The `Typesetter` structure represents a text: UTF-16 code units along with the attributes of
 /// their ranges, such as typeface, type size, colors, decorations, language and font features. A
 /// typesetter lays out its text.
@@ -81,14 +36,53 @@ final class TypesetterStorage: @unchecked Sendable {
 /// one variable cannot, as with an `Array`: it must not be changed while another thread reads or
 /// changes it.
 public struct Typesetter: @unchecked Sendable {
+    final class Storage: @unchecked Sendable {
+        let core: TRTypesetterRef
+
+        /// Whether Core can edit the text.
+        let isMutable: Bool
+
+        var objects: CoreTextObjects
+
+        var isEditing = false
+
+        private(set) var stringCache = Lazy<String>()
+        private(set) var attributedStringCache = Lazy<NSAttributedString>()
+
+        /// Takes over the reference of the typesetter of Core.
+        init(core: TRTypesetterRef, isMutable: Bool, objects: CoreTextObjects) {
+            self.core = core
+            self.isMutable = isMutable
+            self.objects = objects
+        }
+
+        deinit {
+            TRTypesetterRelease(core)
+        }
+
+        func makeMutableCopy() -> Storage {
+            return Storage(
+                core: TRTypesetterCreateMutableCopy(core)!,
+                isMutable: true,
+                objects: objects
+            )
+        }
+
+        /// Clears the caches after an edit.
+        func didEdit() {
+            stringCache = Lazy()
+            attributedStringCache = Lazy()
+        }
+    }
+
     // The storage is only edited while it is not shared, see `makeEditable()`.
-    var storage: TypesetterStorage
+    var storage: Storage
 
     /// The default attributes that fill in what the text does not set. Only `.typeface`,
     /// `.typeSize`, `.scaleX`, `.scaleY`, `.baselineOffset` and `.obliqueness` are looked at.
     public let defaultAttributes: [Attribute]
 
-    init(storage: TypesetterStorage, defaultAttributes: [Attribute]) {
+    init(storage: Storage, defaultAttributes: [Attribute]) {
         self.storage = storage
         self.defaultAttributes = defaultAttributes
     }
@@ -119,7 +113,7 @@ public struct Typesetter: @unchecked Sendable {
         }
 
         self.init(
-            storage: TypesetterStorage(core: core!, isMutable: true, objects: objects),
+            storage: Storage(core: core!, isMutable: true, objects: objects),
             defaultAttributes: defaultAttributes
         )
     }
@@ -149,7 +143,7 @@ public struct Typesetter: @unchecked Sendable {
         }
 
         self.init(
-            storage: TypesetterStorage(core: core!, isMutable: false, objects: objects),
+            storage: Storage(core: core!, isMutable: false, objects: objects),
             defaultAttributes: defaultAttributes
         )
     }
@@ -188,7 +182,7 @@ public struct Typesetter: @unchecked Sendable {
 
         editable.endEditing()
 
-        let storage = TypesetterStorage(
+        let storage = Storage(
             core: TRTypesetterCreateCopy(editable.core)!,
             isMutable: false,
             objects: editable.objects

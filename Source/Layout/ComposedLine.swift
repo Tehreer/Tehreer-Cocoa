@@ -20,35 +20,30 @@ internal import Tehreer
 import CoreGraphics
 import Foundation
 
-/// What a `ComposedLine` and its copies share: the line of Core, which never changes, what the line
-/// needs to find the objects of the text that made it, and the glyph runs that are made for it the
-/// first time they are asked for.
-// Unchecked because the line of Core is immutable, the rest is set once in the initializer, and the
-// run cache is locked.
-final class ComposedLineStorage: @unchecked Sendable {
-    let core: TRComposedLineRef
-    let string: String
-    let objects: CoreTextObjects
-    let runCache = Lazy<[GlyphRun]>()
-
-    /// Takes over the reference of the line of Core.
-    init(core: TRComposedLineRef, string: String, objects: CoreTextObjects) {
-        self.core = core
-        self.string = string
-        self.objects = objects
-    }
-
-    deinit {
-        TRComposedLineRelease(core)
-    }
-}
-
 /// Represents a line of text consisting of an array of `GlyphRun` values in visual order.
 public struct ComposedLine: Sendable {
-    private let storage: ComposedLineStorage
+    final class Storage: @unchecked Sendable {
+        let core: TRComposedLineRef
+        let string: String
+        let objects: CoreTextObjects
+        let runCache = Lazy<[GlyphRun]>()
+
+        /// Takes over the reference of the line of Core.
+        init(core: TRComposedLineRef, string: String, objects: CoreTextObjects) {
+            self.core = core
+            self.string = string
+            self.objects = objects
+        }
+
+        deinit {
+            TRComposedLineRelease(core)
+        }
+    }
+
+    private let storage: Storage
 
     init(core: TRComposedLineRef, string: String, objects: CoreTextObjects) {
-        self.storage = ComposedLineStorage(core: core, string: string, objects: objects)
+        self.storage = Storage(core: core, string: string, objects: objects)
     }
 
     var core: TRComposedLineRef {

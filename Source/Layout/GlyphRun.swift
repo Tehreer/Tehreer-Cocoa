@@ -20,32 +20,29 @@ import CoreGraphics
 import Foundation
 import UIKit
 
-/// What a `GlyphRun` and its copies share: the run of Core, which never changes, and what the run
-/// needs to find the objects of the text that made it.
-// Unchecked because the run of Core is immutable, and the rest is set once in the initializer.
-final class GlyphRunStorage: @unchecked Sendable {
-    let core: TRGlyphRunRef
-    let string: String
-    let objects: CoreTextObjects
-
-    /// Retains the run of Core.
-    init(core: TRGlyphRunRef, string: String, objects: CoreTextObjects) {
-        self.core = TRGlyphRunRetain(core)
-        self.string = string
-        self.objects = objects
-    }
-
-    deinit {
-        TRGlyphRunRelease(core)
-    }
-}
-
 /// A glyph run is a collection of consecutive glyphs sharing the same attributes and direction.
 public struct GlyphRun: Sendable {
-    private let storage: GlyphRunStorage
+    final class Storage: @unchecked Sendable {
+        let core: TRGlyphRunRef
+        let string: String
+        let objects: CoreTextObjects
+
+        /// Retains the run of Core.
+        init(core: TRGlyphRunRef, string: String, objects: CoreTextObjects) {
+            self.core = TRGlyphRunRetain(core)
+            self.string = string
+            self.objects = objects
+        }
+
+        deinit {
+            TRGlyphRunRelease(core)
+        }
+    }
+
+    private let storage: Storage
 
     init(core: TRGlyphRunRef, string: String, objects: CoreTextObjects) {
-        self.storage = GlyphRunStorage(core: core, string: string, objects: objects)
+        self.storage = Storage(core: core, string: string, objects: objects)
     }
 
     private var core: TRGlyphRunRef {
@@ -437,10 +434,10 @@ extension GlyphRun: Equatable {
 extension GlyphRun {
     /// A collection of the glyph IDs of a glyph run.
     public struct GlyphIDs: RandomAccessCollection, CoreBacked {
-        private let owner: GlyphRunStorage
+        private let owner: Storage
         private let pointer: UnsafePointer<GlyphID>?
 
-        init(owner: GlyphRunStorage, pointer: UnsafePointer<GlyphID>?, count: Int) {
+        init(owner: Storage, pointer: UnsafePointer<GlyphID>?, count: Int) {
             self.owner = owner
             self.pointer = pointer
             self.count = count
@@ -478,10 +475,10 @@ extension GlyphRun {
 
     /// A collection of the glyph offsets of a glyph run.
     public struct GlyphOffsets: RandomAccessCollection, CoreBacked {
-        private let owner: GlyphRunStorage
+        private let owner: Storage
         private let pointer: UnsafePointer<TRPoint>?
 
-        init(owner: GlyphRunStorage, pointer: UnsafePointer<TRPoint>?, count: Int) {
+        init(owner: Storage, pointer: UnsafePointer<TRPoint>?, count: Int) {
             self.owner = owner
             self.pointer = pointer
             self.count = count
@@ -519,10 +516,10 @@ extension GlyphRun {
 
     /// A collection of the glyph advances of a glyph run.
     public struct GlyphAdvances: RandomAccessCollection, CoreBacked {
-        private let owner: GlyphRunStorage
+        private let owner: Storage
         private let pointer: UnsafePointer<TRFloat>?
 
-        init(owner: GlyphRunStorage, pointer: UnsafePointer<TRFloat>?, count: Int) {
+        init(owner: Storage, pointer: UnsafePointer<TRFloat>?, count: Int) {
             self.owner = owner
             self.pointer = pointer
             self.count = count
@@ -560,10 +557,10 @@ extension GlyphRun {
 
     /// A collection of indexes, mapping each code unit of a glyph run to corresponding glyph.
     public struct ClusterMap: RandomAccessCollection {
-        private let owner: GlyphRunStorage
+        private let owner: Storage
         private let pointer: UnsafePointer<TRUInteger>?
 
-        init(owner: GlyphRunStorage, pointer: UnsafePointer<TRUInteger>?, count: Int) {
+        init(owner: Storage, pointer: UnsafePointer<TRUInteger>?, count: Int) {
             self.owner = owner
             self.pointer = pointer
             self.count = count

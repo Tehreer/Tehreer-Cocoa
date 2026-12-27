@@ -18,32 +18,29 @@ internal import SheenBidi
 
 import Foundation
 
-/// What a `BidiParagraph` and its copies share: the paragraph of SheenBidi, which never changes, and
-/// the buffer of the string that it was resolved from.
-// Unchecked because the paragraph of SheenBidi is immutable, and the buffer is set once.
-final class BidiParagraphStorage: @unchecked Sendable {
-    let buffer: BidiBuffer
-    let paragraph: SBParagraphRef
-
-    /// Takes over the reference of the paragraph of SheenBidi.
-    init(buffer: BidiBuffer, paragraph: SBParagraphRef) {
-        self.buffer = buffer
-        self.paragraph = paragraph
-    }
-
-    deinit {
-        SBParagraphRelease(paragraph)
-    }
-}
-
 /// A `BidiParagraph` represents a single paragraph of text processed with rules X1-I2 of Unicode
 /// Bidirectional Algorithm. It contains the resolved embedding levels of all the characters of a
 /// paragraph and provides the facility to query them or iterate over their runs.
 public struct BidiParagraph: Sendable {
-    private let storage: BidiParagraphStorage
+    final class Storage: @unchecked Sendable {
+        let buffer: BidiBuffer
+        let paragraph: SBParagraphRef
+
+        /// Takes over the reference of the paragraph of SheenBidi.
+        init(buffer: BidiBuffer, paragraph: SBParagraphRef) {
+            self.buffer = buffer
+            self.paragraph = paragraph
+        }
+
+        deinit {
+            SBParagraphRelease(paragraph)
+        }
+    }
+
+    private let storage: Storage
 
     init(buffer: BidiBuffer, paragraph: SBParagraphRef) {
-        self.storage = BidiParagraphStorage(buffer: buffer, paragraph: paragraph)
+        self.storage = Storage(buffer: buffer, paragraph: paragraph)
     }
 
     var buffer: BidiBuffer {

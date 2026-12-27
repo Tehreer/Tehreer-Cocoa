@@ -18,33 +18,30 @@ internal import SheenBidi
 
 import Foundation
 
-/// What a `BidiLine` and its copies share: the line of SheenBidi, which never changes, and the
-/// buffer of the string that it was resolved from.
-// Unchecked because the line of SheenBidi is immutable, and the buffer is set once.
-final class BidiLineStorage: @unchecked Sendable {
-    let buffer: BidiBuffer
-    let line: SBLineRef
-
-    /// Takes over the reference of the line of SheenBidi.
-    init(buffer: BidiBuffer, line: SBLineRef) {
-        self.buffer = buffer
-        self.line = line
-    }
-
-    deinit {
-        SBLineRelease(line)
-    }
-}
-
 /// A `BidiLine` represents a single line processed with rules L1-L2 of Unicode Bidirectional
 /// Algorithm. Instead of reordering the characters as stated by rule L2, it allows to query and
 /// iterate over reordered level runs. The caller is responsible to reorder the characters manually,
 /// if required.
 public struct BidiLine: Sendable {
-    private let storage: BidiLineStorage
+    final class Storage: @unchecked Sendable {
+        let buffer: BidiBuffer
+        let line: SBLineRef
+
+        /// Takes over the reference of the line of SheenBidi.
+        init(buffer: BidiBuffer, line: SBLineRef) {
+            self.buffer = buffer
+            self.line = line
+        }
+
+        deinit {
+            SBLineRelease(line)
+        }
+    }
+
+    private let storage: Storage
 
     init(buffer: BidiBuffer, line: SBLineRef) {
-        self.storage = BidiLineStorage(buffer: buffer, line: line)
+        self.storage = Storage(buffer: buffer, line: line)
     }
 
     var buffer: BidiBuffer {

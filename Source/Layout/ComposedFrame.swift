@@ -20,36 +20,31 @@ internal import Tehreer
 import CoreGraphics
 import Foundation
 
-/// What a `ComposedFrame` and its copies share: the frame of Core, which never changes, what the
-/// frame needs to find the objects of the text that made it, and the lines that are made for it the
-/// first time they are asked for.
-// Unchecked because the frame of Core is immutable, the rest is set once in the initializer, and
-// the line cache is locked.
-final class ComposedFrameStorage: @unchecked Sendable {
-    let core: TRComposedFrameRef
-    let string: String
-    let objects: CoreTextObjects
-    let lineCache = Lazy<[ComposedLine]>()
-
-    /// Takes over the reference of the frame of Core.
-    init(core: TRComposedFrameRef, string: String, objects: CoreTextObjects) {
-        self.core = core
-        self.string = string
-        self.objects = objects
-    }
-
-    deinit {
-        TRComposedFrameRelease(core)
-    }
-}
-
 /// Represents a frame containing multiple lines of text. It is the output resulting from
 /// text-framing process performed by a typesetter.
 public struct ComposedFrame: Sendable {
-    private let storage: ComposedFrameStorage
+    final class Storage: @unchecked Sendable {
+        let core: TRComposedFrameRef
+        let string: String
+        let objects: CoreTextObjects
+        let lineCache = Lazy<[ComposedLine]>()
+
+        /// Takes over the reference of the frame of Core.
+        init(core: TRComposedFrameRef, string: String, objects: CoreTextObjects) {
+            self.core = core
+            self.string = string
+            self.objects = objects
+        }
+
+        deinit {
+            TRComposedFrameRelease(core)
+        }
+    }
+
+    private let storage: Storage
 
     init(core: TRComposedFrameRef, string: String, objects: CoreTextObjects) {
-        self.storage = ComposedFrameStorage(core: core, string: string, objects: objects)
+        self.storage = Storage(core: core, string: string, objects: objects)
     }
 
     var core: TRComposedFrameRef {
