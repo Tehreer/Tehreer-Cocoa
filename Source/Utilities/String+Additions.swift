@@ -19,23 +19,15 @@ import Foundation
 extension String {
     static let indexOutOfRange = "Index is out of range"
 
-    @inlinable
-    func utf16Index(forCharacterAt index: String.Index) -> Int {
-        return utf16.codeUnitIndex(forCharacterAt: index)
-    }
+    /// Returns the slice of this string in the specified UTF-16 range. A boundary within a
+    /// surrogate pair moves to the start of the code point, and one after the end to the end.
+    func substring(forUTF16Range range: Range<Int>) -> Substring {
+        let view = utf16
+        let lowerBound = view.index(startIndex, offsetBy: range.lowerBound, limitedBy: endIndex)
+            ?? endIndex
+        let upperBound = view.index(lowerBound, offsetBy: range.count, limitedBy: endIndex)
+            ?? endIndex
 
-    @inlinable
-    func utf16Range(forCharacterRange range: Range<String.Index>) -> Range<Int> {
-        return utf16.codeUnitRange(forCharacterRange: range)
-    }
-
-    @inlinable
-    func characterIndex(forUTF16Index index: Int) -> String.Index {
-        return utf16.characterIndex(forCodeUnitAt: index)
-    }
-
-    @inlinable
-    func characterRange(forUTF16Range range: Range<Int>) -> Range<String.Index> {
-        return utf16.characterRange(forCodeUnitRange: range)
+        return self[lowerBound ..< upperBound]
     }
 }

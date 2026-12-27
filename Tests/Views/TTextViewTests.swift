@@ -83,6 +83,22 @@ extension ViewTests {
             #expect(textView.indexOfCodeUnit(at: center(of: last)) != nil)
         }
 
+        @Test func `index of code unit at the end of a line is its last character`() async throws {
+            // The last character is a pair of code units, and the text flows from left to right.
+            textView.textAlignment = .left
+            try await show("abc \u{1F44D}")
+
+            let line = lines.first!
+            let y = center(of: line).y
+
+            #expect(line.codeUnitRange == 0 ..< 6)
+            #expect(textView.indexOfCodeUnit(at: CGPoint(
+                x: line.origin.x + line.width - 0.01,
+                y: y
+            )) == 4)
+            #expect(textView.indexOfCodeUnit(at: CGPoint(x: line.origin.x + 0.01, y: y)) == 0)
+        }
+
         @Test func `index of code unit under position is nil outside the lines`() async throws {
             textView.contentInset = UIEdgeInsets(top: 100.0, left: 0.0, bottom: 0.0, right: 0.0)
             try await show(urduText(20))

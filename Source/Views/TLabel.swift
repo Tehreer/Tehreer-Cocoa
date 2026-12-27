@@ -176,8 +176,7 @@ open class TLabel: UIView {
             resolver.frameWidth = layoutWidth
             resolver.frameHeight = layoutHeight
 
-            let string = typesetter.string
-            let frame = resolver.makeFrame(characterRange: string.startIndex ..< string.endIndex)
+            let frame = resolver.makeFrame(codeUnitRange: 0 ..< typesetter.length)
 
             return frame
         }
@@ -223,23 +222,7 @@ open class TLabel: UIView {
     ///
     /// - Parameter position: The position for which to determine the UTF-16 index.
     open func indexOfCodeUnit(at position: CGPoint) -> Int? {
-        guard let characterIndex = indexOfCharacter(at: position) else {
-            return nil
-        }
-
-        return textFrame?.string.utf16Index(forCharacterAt: characterIndex)
-    }
-
-    /// Returns the index of character representing the specified position, or `nil` if there is no
-    /// character at this position.
-    ///
-    /// - Parameter position: The position for which to determine the character index.
-    open func indexOfCharacter(at position: CGPoint) -> String.Index? {
-        guard let textFrame = textFrame else {
-            return nil
-        }
-
-        return textFrame.clusterStart(forCharacterAt: position)
+        return textFrame?.clusterStart(forCodeUnitAt: position)
     }
 
     /// The text alignment to apply on each line. Its default value is `.leading`.

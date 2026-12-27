@@ -42,8 +42,8 @@ Rules:
 
 | Core | Swift |
 |------|-------|
-| `index` + `length` | `Range<Int>` (`codeUnitRange`) and `Range<String.Index>` (`characterRange`) overloads; the character overloads convert with `String.utf16Range/utf16Index` helpers only |
-| `…GetStartIndex/GetEndIndex` | `codeUnitRange` |
+| `index` + `length` | `Range<Int>` (`codeUnitRange`), always in UTF-16 code units. There are no overloads for `String.Index`: an index of another string compiles as well, and gives a wrong place. A caller that has a `Range<String.Index>` converts it with `Range(codeUnitsOf:in:)`, the only public conversion |
+| `…GetStartIndex/GetEndIndex` | `codeUnitRange`, and `substring` for the text: a `Substring` of the source string, made with `String.substring(forUTF16Range:)`. The range stays exact; the slice is rounded by Swift where the range splits a surrogate pair, so it is never measured. The run of a truncation token has the range of the token's text, which may be beyond the source string, so the helper cuts the range |
 | `TRBoolean` out-flag (`…Distance(…,&d)`) | initialise the out value, ignore the flag when a Swift `precondition` already range-checked |
 | `TRInvalidIndex` / `NULL` for invalid | `nil` or `-1` (documented), or `precondition(…, .indexOutOfRange)` for programmer errors |
 | callbacks with `TRBoolean *stop` | closures accept the `stop` parameter, ignored unless early exit is needed |

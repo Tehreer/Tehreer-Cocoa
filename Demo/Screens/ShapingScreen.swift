@@ -200,7 +200,7 @@ struct ShapingScreen: View {
         engine.languageTag = language
         engine.writingDirection = ShapingEngine.defaultDirectionForScript(script)
 
-        let result = engine.shape(string: text, characterRange: text.startIndex ..< text.endIndex)
+        let result = engine.shape(string: text, codeUnitRange: 0 ..< text.utf16.count)
         let clusterMap = result.clusterMap
         let glyphIDs = result.glyphIDs
         let glyphOffsets = result.glyphOffsets

@@ -70,14 +70,16 @@ public struct GlyphRun: Sendable {
         return Int(TRGlyphRunGetStartIndex(core)) ..< Int(TRGlyphRunGetEndIndex(core))
     }
 
-    /// The index to the first character of this run in source string.
-    public var startIndex: String.Index {
-        return string.characterIndex(forUTF16Index: codeUnitRange.lowerBound)
-    }
-
-    /// The index after the last character of this run in source string.
-    public var endIndex: String.Index {
-        return string.characterIndex(forUTF16Index: codeUnitRange.upperBound)
+    /// The text of this run, as a slice of the source string whose indices are valid in it.
+    ///
+    /// If `codeUnitRange` splits a surrogate pair, the boundary of the slice moves to the start of
+    /// the code point, so lengths and positions are to be taken from `codeUnitRange`. A slice keeps
+    /// the whole source string in memory; make a `String` of it to store it for long.
+    ///
+    /// The run of a truncation token has the range of the token's own text, which is not in the
+    /// source string, so this is not the text of the token.
+    public var substring: Substring {
+        return string.substring(forUTF16Range: codeUnitRange)
     }
 
     /// The extra excluded length at the start of the cluster map.
@@ -294,20 +296,6 @@ public struct GlyphRun: Sendable {
         return Int(TRGlyphRunGetClusterStart(core, TRUInteger(index)))
     }
 
-    /// Returns the index to the first character of specified cluster in source string. In most
-    /// cases, it would be the same index as the specified one. But if the character occurs within
-    /// a cluster, then a previous index would be returned; whether the run logically flows forward
-    /// or backward.
-    ///
-    /// - Parameter index: The index of a character in source string.
-    /// - Returns: The index to the first character of specified cluster in source string.
-    public func clusterStart(forCharacterAt index: String.Index) -> String.Index {
-        precondition(index >= startIndex && index < endIndex, .indexOutOfRange)
-
-        let start = clusterStart(forCodeUnitAt: string.utf16Index(forCharacterAt: index))
-        return string.characterIndex(forUTF16Index: start)
-    }
-
     /// Returns the index after the last UTF-16 code unit of specified cluster in source string. In
     /// most cases, it would be an index after the specified one. But if the code unit occurs within
     /// a cluster, then a farther index would be returned; whether the run logically flows forward
@@ -321,20 +309,6 @@ public struct GlyphRun: Sendable {
         return Int(TRGlyphRunGetClusterEnd(core, TRUInteger(index)))
     }
 
-    /// Returns the index after the last character of specified cluster in source string. In most
-    /// cases, it would be an index after the specified one. But if the character occurs within a
-    /// cluster, then a farther index would be returned; whether the run logically flows forward or
-    /// backward.
-    ///
-    /// - Parameter index: The index of a character in source string.
-    /// - Returns: The index after the last character of specified cluster in source string.
-    public func clusterEnd(forCharacterAt index: String.Index) -> String.Index {
-        precondition(index >= startIndex && index < endIndex, .indexOutOfRange)
-
-        let end = clusterEnd(forCodeUnitAt: string.utf16Index(forCharacterAt: index))
-        return string.characterIndex(forUTF16Index: end)
-    }
-
     /// Returns the distance of specified character from the start of the run assumed at zero.
     ///
     /// - Parameter index: The index of a UTF-16 code unit in source string.
@@ -346,16 +320,6 @@ public struct GlyphRun: Sendable {
         _ = TRGlyphRunGetCodeUnitDistance(core, TRUInteger(index), &distance)
 
         return CGFloat(distance)
-    }
-
-    /// Returns the distance of specified character from the start of the run assumed at zero.
-    ///
-    /// - Parameter index: The index of a character in source string.
-    /// - Returns: The distance of specified character from the start of the run assumed at zero.
-    public func distance(forCharacterAt index: String.Index) -> CGFloat {
-        precondition(index >= startIndex && index <= endIndex, .indexOutOfRange)
-
-        return distance(forCodeUnitAt: string.utf16Index(forCharacterAt: index))
     }
 
     /// Determines the index of a UTF-16 code unit nearest to the specified distance.
@@ -376,26 +340,6 @@ public struct GlyphRun: Sendable {
     /// - Returns: The index of UTF-16 code unit in source string, nearest to the specified distance.
     public func indexOfCodeUnit(at distance: CGFloat) -> Int {
         return Int(TRGlyphRunGetCodeUnitIndexAtDistance(core, TRFloat(distance)))
-    }
-
-    /// Determines the index of a character nearest to the specified distance.
-    ///
-    /// The process involves iterating over the clusters of the glyph run. If a cluster consists of
-    /// multiple characters, its total advance is evenly distributed among the number of characters
-    /// it contains. The advance of each character is added to track the covered distance. This way
-    /// leading and trailing characters are determined close to the specified distance. Afterwards,
-    /// the index of nearer character is returned.
-    ///
-    /// If `distance` is negative, then run's starting index is returned. If it is beyond run's
-    /// extent, then ending index is returned. The indices will be reversed in case of right-to-left
-    /// run.
-    ///
-    /// - Parameters:
-    ///   - distance: The distance for which to determine the character index. It should be offset
-    ///               from zero origin.
-    /// - Returns: The index of character in source string, nearest to the specified distance.
-    public func indexOfCharacter(at distance: CGFloat) -> String.Index {
-        return string.characterIndex(forUTF16Index: indexOfCodeUnit(at: distance))
     }
 
     /// Calculates the ink box of this run. The ink box is a rectangle that encloses what is drawn
@@ -432,8 +376,9 @@ public struct GlyphRun: Sendable {
 // MARK: - Equatable
 
 extension GlyphRun: Equatable {
-    /// Two runs are equal if they were made from the same text and have the same glyphs at the same
-    /// places with the same looks. The typeface and the replacement are compared by identity.
+    /// Two runs are equal if they have the same text and range, and the same glyphs at the same
+    /// places with the same looks. The text around them does not count. The typeface and the
+    /// replacement are compared by identity.
     public static func == (lhs: GlyphRun, rhs: GlyphRun) -> Bool {
         if lhs.storage === rhs.storage {
             return true
@@ -442,7 +387,7 @@ extension GlyphRun: Equatable {
         return lhs.hasSamePlacement(as: rhs)
             && lhs.hasSameLooks(as: rhs)
             && lhs.hasSameGlyphs(as: rhs)
-            && lhs.string == rhs.string
+            && lhs.substring == rhs.substring
     }
 
     private func hasSamePlacement(as other: GlyphRun) -> Bool {

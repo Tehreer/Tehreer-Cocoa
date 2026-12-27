@@ -84,15 +84,11 @@ private func resolve(_ text: String, direction: Direction) -> [ParagraphInfo]? {
         }
 
         func info(of run: BidiRun, index: Int) -> RunInfo {
-            let range = run.codeUnitRange
-            let from = String.Index(utf16Offset: range.lowerBound, in: text)
-            let to = String.Index(utf16Offset: range.upperBound, in: text)
-
             return RunInfo(
                 id: index,
-                range: range,
+                range: run.codeUnitRange,
                 level: Int(run.embeddingLevel),
-                text: String(text[from ..< to])
+                text: String(run.substring)
             )
         }
 

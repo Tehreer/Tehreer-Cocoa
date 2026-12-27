@@ -79,14 +79,6 @@ public final class ScriptClassifier {
     public func scriptRuns(forCodeUnitRange codeUnitRange: Range<Int>) -> RunSequence {
         return RunSequence(self, range: codeUnitRange)
     }
-
-    /// Returns a sequence of resolved script runs within the specified character range of source string.
-    ///
-    /// - Parameter characterRange: The character range in source string.
-    /// - Returns: A sequence of script runs within the specified character range of source string.
-    public func scriptRuns(forCharacterRange characterRange: Range<String.Index>) -> RunSequence {
-        return scriptRuns(forCodeUnitRange: string.utf16Range(forCharacterRange: characterRange))
-    }
 }
 
 // MARK: - CharacterScripts
@@ -108,19 +100,6 @@ extension ScriptClassifier {
         /// The index after the last element.
         public var endIndex: Int {
             return owner.scriptsBuffer.count
-        }
-
-        /// Accesses the embedding level at the specified character index.
-        ///
-        /// - Parameter index: A valid character index of the source string.
-        public subscript(index: String.Index) -> Script {
-            let string = owner.string
-            precondition(index >= string.startIndex && index < string.endIndex, .indexOutOfRange)
-
-            let codeUnitIndex = string.utf16Index(forCharacterAt: index)
-            let script = owner.scriptsBuffer[codeUnitIndex]
-
-            return Script(rawValue: Int(script))!
         }
 
         /// Accesses the script at the specified position.

@@ -24,9 +24,10 @@ struct ScriptClassifierTests {
         return Array(classifier.scriptRuns(forCodeUnitRange: 0 ..< string.utf16.count))
     }
 
-    @Test func `runs are equal by range and script`() {
+    @Test func `runs are equal by text, range and script`() {
         let first = runs(of: "abc\u{0627}\u{0628}")
-        let same = runs(of: "cba\u{0628}\u{0627}")
+        let same = runs(of: "abc\u{0627}\u{0628}")
+        let other = runs(of: "cba\u{0627}\u{0628}")
         let longer = runs(of: "abcd\u{0627}")
 
         #expect(first.map { $0.script } == [.latin, .arabic])
@@ -34,5 +35,8 @@ struct ScriptClassifierTests {
         #expect(Set(first + same).count == 2)
         #expect(first[0] != first[1])
         #expect(first[0] != longer[0])
+        #expect(first[0] != other[0])
+        #expect(first[1] == other[1])
+        #expect(first.map { $0.substring } == ["abc", "\u{0627}\u{0628}"])
     }
 }

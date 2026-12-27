@@ -447,24 +447,6 @@ public struct Typesetter: @unchecked Sendable {
         ))
     }
 
-    /// Suggests a forward break index based on the specified range and the extent. The measurement
-    /// proceeds from first character to last character. If there is still room after measuring all
-    /// characters, then last index is returned. Otherwise, break index is returned.
-    ///
-    /// - Parameters:
-    ///   - characterRange: The character range for break calculations.
-    ///   - extent: The requested break extent.
-    ///   - mode: The requested break mode.
-    /// - Returns: The index (exclusive) that would cause the break.
-    public func suggestForwardBreak(inCharacterRange characterRange: Range<String.Index>, extent: CGFloat, breakMode: BreakMode) -> String.Index {
-        let string = string
-        let codeUnitRange: Range<Int> = string.utf16Range(forCharacterRange: characterRange)
-        let breakIndex = suggestForwardBreak(inCodeUnitRange: codeUnitRange,
-                                             extent: extent, breakMode: breakMode)
-
-        return string.characterIndex(forUTF16Index: breakIndex)
-    }
-
     /// Suggests a backward break index based on the specified range and the extent. The measurement
     /// proceeds from last UTF-16 code unit to first code unit. If there is still room after
     /// measuring all characters, then start index is returned. Otherwise, break index is returned.
@@ -487,24 +469,6 @@ public struct Typesetter: @unchecked Sendable {
         ))
     }
 
-    /// Suggests a backward break index based on the specified range and the extent. The measurement
-    /// proceeds from last character to first character. If there is still room after measuring all
-    /// characters, then start index is returned. Otherwise, break index is returned.
-    ///
-    /// - Parameters:
-    ///   - characterRange: The character range for break calculations.
-    ///   - extent: The requested break extent.
-    ///   - mode: The requested break mode.
-    /// - Returns: The index (inclusive) that would cause the break.
-    public func suggestBackwardBreak(inCharacterRange characterRange: Range<String.Index>, extent: CGFloat, breakMode: BreakMode) -> String.Index {
-        let string = string
-        let codeUnitRange: Range<Int> = string.utf16Range(forCharacterRange: characterRange)
-        let breakIndex = suggestBackwardBreak(inCodeUnitRange: codeUnitRange,
-                                              extent: extent, breakMode: breakMode)
-
-        return string.characterIndex(forUTF16Index: breakIndex)
-    }
-
     /// Creates a simple line having the specified UTF-16 range, with all of its text in the order
     /// that it is shown.
     ///
@@ -523,18 +487,6 @@ public struct Typesetter: @unchecked Sendable {
             TRUInteger(codeUnitRange.count),
             TRFloat(layoutWidth)
         ))
-    }
-
-    /// Creates a simple line having the specified character range.
-    ///
-    /// - Parameters:
-    ///   - characterRange: The character range of the line in source string.
-    ///   - layoutWidth: The width of the frame that the line is made for, or zero if there is none.
-    /// - Returns: The new line.
-    public func makeSimpleLine(characterRange: Range<String.Index>, layoutWidth: CGFloat = 0.0) -> ComposedLine {
-        let codeUnitRange: Range<Int> = string.utf16Range(forCharacterRange: characterRange)
-
-        return makeSimpleLine(codeUnitRange: codeUnitRange, layoutWidth: layoutWidth)
     }
 
     /// Creates a line of specified UTF-16 range, truncating it if it overflows the specified extent.
@@ -582,25 +534,6 @@ public struct Typesetter: @unchecked Sendable {
                                  tokenLine: tokenLine)
     }
 
-    /// Creates a line of specified string range, truncating it if it overflows the specified extent.
-    ///
-    /// - Parameters:
-    ///   - characterRange: The range of the line in source string.
-    ///   - extent: The extent at which truncation will begin.
-    ///   - breakMode: The truncation mode to be used on the line.
-    ///   - truncationPlace: The place of truncation for the line.
-    ///   - tokenString: The token string to indicate the line truncation.
-    /// - Returns: The new line which is truncated if it overflows the `extent`.
-    public func makeTruncatedLine(characterRange: Range<String.Index>, extent: CGFloat,
-                                  breakMode: BreakMode, truncationPlace: TruncationPlace,
-                                  tokenString: String?) -> ComposedLine {
-        let codeUnitRange: Range<Int> = string.utf16Range(forCharacterRange: characterRange)
-
-        return makeTruncatedLine(codeUnitRange: codeUnitRange, extent: extent,
-                                 breakMode: breakMode, truncationPlace: truncationPlace,
-                                 tokenString: tokenString)
-    }
-
     /// Creates a line of specified UTF-16 range, truncating it if it overflows the specified extent.
     ///
     /// - Parameters:
@@ -624,24 +557,6 @@ public struct Typesetter: @unchecked Sendable {
             truncationPlace.coreValue,
             tokenLine.core
         ))
-    }
-
-    /// Creates a line of specified character range, truncating it if it overflows the specified extent.
-    ///
-    /// - Parameters:
-    ///   - characterRange: The character range of the line in source string.
-    ///   - extent: The extent at which truncation will begin.
-    ///   - breakMode: The truncation mode to be used on the line.
-    ///   - truncationPlace: The place of truncation for the line.
-    ///   - tokenLine: The token line to indicate the line truncation.
-    /// - Returns: The new line which is truncated if it overflows the `extent`.
-    public func makeTruncatedLine(characterRange: Range<String.Index>, extent: CGFloat,
-                                  breakMode: BreakMode, truncationPlace: TruncationPlace,
-                                  tokenLine: ComposedLine) -> ComposedLine {
-        let codeUnitRange: Range<Int> = string.utf16Range(forCharacterRange: characterRange)
-
-        return makeTruncatedLine(codeUnitRange: codeUnitRange, extent: extent, breakMode: breakMode,
-                                 truncationPlace: truncationPlace, tokenLine: tokenLine)
     }
 
     /// Creates a justified line of specified UTF-16 range.
@@ -669,29 +584,6 @@ public struct Typesetter: @unchecked Sendable {
             TRFloat(justificationFactor),
             TRFloat(justificationExtent)
         ))
-    }
-
-    /// Creates a justified line of specified character range.
-    ///
-    /// - Parameters:
-    ///   - characterRange: The character range of the line in source string.
-    ///   - justificationFactor: The factor that specifies the full or partial justification. When
-    ///                          set to 1.0 or greater, full justification is performed. If this
-    ///                          parameter is set to less than 1.0, varying degrees of partial
-    ///                          justification are performed. If it is set to 0 or less, no
-    ///                          justification is performed.
-    ///   - justificationExtent: The extent at which the line should be justified. If it is less
-    ///                          than the actual width of the line, then negative justification is
-    ///                          performed (that is, words are squeezed together).
-    /// - Returns: The new justified line.
-    public func makeJustifiedLine(characterRange: Range<String.Index>,
-                                  justificationFactor: CGFloat,
-                                  justificationExtent: CGFloat) -> ComposedLine {
-        let codeUnitRange: Range<Int> = string.utf16Range(forCharacterRange: characterRange)
-
-        return makeJustifiedLine(codeUnitRange: codeUnitRange,
-                                 justificationFactor: justificationFactor,
-                                 justificationExtent: justificationExtent)
     }
 
     // MARK: Editing

@@ -71,10 +71,7 @@ final class StyledTextManager: ObservableObject {
         resolver.frameHeight = containerSize.height
         resolver.fitsHorizontally = true
 
-        let string = typesetter.string
-        let resolvedFrame = resolver.makeFrame(
-            characterRange: string.startIndex ..< string.endIndex
-        )
+        let resolvedFrame = resolver.makeFrame(codeUnitRange: 0 ..< typesetter.length)
 
         guard let resolvedFrame else { return nil }
 
@@ -118,10 +115,7 @@ final class StyledTextManager: ObservableObject {
         resolver.frameHeight = containerSize.height
         resolver.fitsHorizontally = false
 
-        let string = typesetter.string
-        textFrame = resolver.makeFrame(
-            characterRange: string.startIndex ..< string.endIndex
-        )
+        textFrame = resolver.makeFrame(codeUnitRange: 0 ..< typesetter.length)
         frameRevision &+= 1
     }
 }

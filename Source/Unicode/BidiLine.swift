@@ -63,19 +63,13 @@ public struct BidiLine: Sendable {
         return Range(uncheckedBounds: (offset, offset + length))
     }
 
-    /// The index to the first character of this line in source string.
-    public var startIndex: String.Index {
-        let offset = Int(SBLineGetOffset(line))
-
-        return buffer.string.characterIndex(forUTF16Index: offset)
-    }
-
-    /// The index after the last character of this line in source string.
-    public var endIndex: String.Index {
-        let offset = Int(SBLineGetOffset(line))
-        let length = Int(SBLineGetLength(line))
-
-        return buffer.string.characterIndex(forUTF16Index: offset + length)
+    /// The text of this line, as a slice of the source string whose indices are valid in it.
+    ///
+    /// If `codeUnitRange` splits a surrogate pair, the boundary of the slice moves to the start of
+    /// the code point, so lengths and positions are to be taken from `codeUnitRange`. A slice keeps
+    /// the whole source string in memory; make a `String` of it to store it for long.
+    public var substring: Substring {
+        return buffer.string.substring(forUTF16Range: codeUnitRange)
     }
 
     /// The collection of visually ordered runs in this line.
@@ -188,8 +182,7 @@ extension BidiLine {
                 let source = SBCodepointSequenceGetCodepointAt(&codepointSequence, &index)
                 let mirror = agent.pointee.mirror
 
-                return BidiPair(string: bidiBuffer.string,
-                                codeUnitIndex: Int(agent.pointee.index),
+                return BidiPair(codeUnitIndex: Int(agent.pointee.index),
                                 actualCodePoint: UnicodeScalar(source)!,
                                 pairingCodePoint: UnicodeScalar(mirror)!)
             }

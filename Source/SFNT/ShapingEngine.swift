@@ -144,8 +144,11 @@ public final class ShapingEngine {
             fatalError("Typeface was not set")
         }
 
-        let characterRange = string.characterRange(forUTF16Range: codeUnitRange)
-        let codeUnits = Array(string[characterRange].utf16)
+        // Sliced as code units, not as text, as a text cannot begin or end in a surrogate pair.
+        let view = string.utf16
+        let lowerBound = view.index(view.startIndex, offsetBy: codeUnitRange.lowerBound)
+        let upperBound = view.index(lowerBound, offsetBy: codeUnitRange.count)
+        let codeUnits = Array(view[lowerBound ..< upperBound])
 
         let result = codeUnits.withUnsafeBufferPointer { (pointer) in
             TRShapingEngineCreateShapingResult(
@@ -161,20 +164,5 @@ public final class ShapingEngine {
         }
 
         return ShapingResult(core: result, string: string, codeUnitRange: codeUnitRange)
-    }
-
-    /// Shapes the specified range of text into glyphs.
-    ///
-    /// The output glyphs in the `ShapingResult` object flow visually in writing direction. For
-    /// left-to-right direction, the position of pen is incremented with glyph's advance after
-    /// rendering it. Similarly, for right-to-left direction, the position of pen is decremented
-    /// with glyph's advance after rendering it.
-    ///
-    /// - Parameters:
-    ///   - string: The text to shape into glyphs.
-    ///   - characterRange: The character range of text to be shaped.
-    /// - Returns: A new `ShapingResult` object.
-    public func shape(string: String, characterRange: Range<String.Index>) -> ShapingResult {
-        shape(string: string, codeUnitRange: string.utf16Range(forCharacterRange: characterRange))
     }
 }

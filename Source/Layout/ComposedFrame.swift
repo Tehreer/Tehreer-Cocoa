@@ -69,14 +69,13 @@ public struct ComposedFrame: Sendable {
         return Int(TRComposedFrameGetStartIndex(core)) ..< Int(TRComposedFrameGetEndIndex(core))
     }
 
-    /// The index to the first character of this frame in source string.
-    public var startIndex: String.Index {
-        return string.characterIndex(forUTF16Index: codeUnitRange.lowerBound)
-    }
-
-    /// The index after the last character of this frame in source string.
-    public var endIndex: String.Index {
-        return string.characterIndex(forUTF16Index: codeUnitRange.upperBound)
+    /// The text of this frame, as a slice of the source string whose indices are valid in it.
+    ///
+    /// If `codeUnitRange` splits a surrogate pair, the boundary of the slice moves to the start of
+    /// the code point, so lengths and positions are to be taken from `codeUnitRange`. A slice keeps
+    /// the whole source string in memory; make a `String` of it to store it for long.
+    public var substring: Substring {
+        return string.substring(forUTF16Range: codeUnitRange)
     }
 
     /// The width of this frame.
@@ -114,16 +113,6 @@ public struct ComposedFrame: Sendable {
         return lineIndex == TRUInteger.max ? -1 : Int(lineIndex)
     }
 
-    /// Returns the index of line containing the specified character index.
-    ///
-    /// - Parameter index: The index of character for which to return the line index.
-    /// - Returns: The index of line containing the specified character index.
-    public func indexOfLine(forCharacterAt index: String.Index) -> Int {
-        precondition(index >= startIndex && index <= endIndex, .indexOutOfRange)
-
-        return indexOfLine(forCodeUnitAt: string.utf16Index(forCharacterAt: index))
-    }
-
     /// Returns the index of a suitable line representing the specified position.
     ///
     /// - Parameter position: The position for which to return the line index.
@@ -158,20 +147,6 @@ public struct ComposedFrame: Sendable {
         return index == TRUInteger.max ? nil : Int(index)
     }
 
-    /// Returns the index of the first character of the cluster that is under the specified
-    /// position.
-    ///
-    /// - Parameter position: The position in the coordinates of this frame.
-    /// - Returns: The index of the first character of the cluster in source string, or `nil` if
-    ///            no character is there (see `clusterStart(forCodeUnitAt:)`).
-    public func clusterStart(forCharacterAt position: CGPoint) -> String.Index? {
-        guard let index = clusterStart(forCodeUnitAt: position) else {
-            return nil
-        }
-
-        return string.characterIndex(forUTF16Index: index)
-    }
-
     /// Creates a path that contains a set of rectangles covering the specified UTF-16 code unit range.
     ///
     /// - Parameter codeUnitRange: The selection range in source string.
@@ -199,14 +174,6 @@ public struct ComposedFrame: Sendable {
         return selectionPath
     }
 
-    /// Creates a path that contains a set of rectangles covering the specified character range.
-    ///
-    /// - Parameter characterRange: The selection range in source string.
-    /// - Returns: A path that contains a set of rectangles covering the specified character range.
-    public func selectionPath(forCharacterRange characterRange: Range<String.Index>) -> CGPath {
-        return selectionPath(forCodeUnitRange: string.utf16Range(forCharacterRange: characterRange))
-    }
-
     /// Draws this frame in the `context` with the specified renderer, line by line in the order of
     /// the text, as `ComposedLine.draw(with:in:)` does. Selections and carets are not drawn.
     ///
@@ -228,9 +195,9 @@ public struct ComposedFrame: Sendable {
 // MARK: - Equatable
 
 extension ComposedFrame: Equatable {
-    /// Two frames are equal if they were made from the same text and have the same size and the
-    /// same lines. They need not be the same frame: two frames that are resolved separately from
-    /// the same input are equal.
+    /// Two frames are equal if they have the same text and range, the same size and the same lines.
+    /// The text around them does not count. They need not be the same frame: two frames that are
+    /// resolved separately from the same input are equal.
     public static func == (lhs: ComposedFrame, rhs: ComposedFrame) -> Bool {
         if lhs.storage === rhs.storage {
             return true
@@ -239,7 +206,7 @@ extension ComposedFrame: Equatable {
         guard lhs.codeUnitRange == rhs.codeUnitRange,
               lhs.width == rhs.width,
               lhs.height == rhs.height,
-              lhs.string == rhs.string else {
+              lhs.substring == rhs.substring else {
             return false
         }
 

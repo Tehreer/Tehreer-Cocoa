@@ -92,14 +92,6 @@ extension TextContainer {
         return rects
     }
 
-    func selectionRects(forCharacterRange characterRange: Range<String.Index>) -> [CGRect] {
-        guard let textFrame = textFrame else {
-            return []
-        }
-
-        return selectionRects(forCodeUnitRange: textFrame.string.utf16Range(forCharacterRange: characterRange))
-    }
-
     func rects(for replacement: TextReplacement) -> [CGRect] {
         guard let textFrame = textFrame else {
             return []

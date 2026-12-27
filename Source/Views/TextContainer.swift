@@ -470,14 +470,14 @@ final class TextContainer: UIView {
 
     // MARK: - Hit Testing
 
-    func indexOfCharacter(at position: CGPoint) -> String.Index? {
+    func indexOfCodeUnit(at position: CGPoint) -> Int? {
         guard let textFrame = textFrame, !textFrame.lines.isEmpty else {
             return nil
         }
 
         let textLine = textFrame.lines.first { position.y <= ($0.origin.y + $0.descent + $0.leading) } ?? textFrame.lines[textFrame.lines.count - 1]
 
-        return indexOfCharacter(in: textLine, at: position.x, in: textFrame)
+        return indexOfCodeUnit(in: textLine, at: position.x)
     }
 
     /// The UTF-16 index of the character that is exactly under the position, which is what a
@@ -486,7 +486,7 @@ final class TextContainer: UIView {
         return textFrame?.clusterStart(forCodeUnitAt: position)
     }
 
-    private func indexOfCharacter(in textLine: ComposedLine, at x: CGFloat, in textFrame: ComposedFrame) -> String.Index? {
+    private func indexOfCodeUnit(in textLine: ComposedLine, at x: CGFloat) -> Int? {
         let lineLeft = textLine.origin.x
         let lineRight = lineLeft + textLine.width
 
@@ -494,10 +494,12 @@ final class TextContainer: UIView {
             return nil
         }
 
-        let characterIndex = textLine.indexOfCharacter(at: x - lineLeft)
-        let lastIndex = textFrame.string.index(before: textLine.endIndex)
+        // The end of the line is not on it, so its last character is given instead.
+        let codeUnitRange = textLine.codeUnitRange
+        let lastLength = textLine.substring.last?.utf16.count ?? 0
+        let lastIndex = max(codeUnitRange.upperBound - lastLength, codeUnitRange.lowerBound)
 
-        return min(characterIndex, lastIndex)
+        return min(textLine.indexOfCodeUnit(at: x - lineLeft), lastIndex)
     }
 
     // MARK: - Properties

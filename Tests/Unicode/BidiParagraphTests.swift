@@ -38,7 +38,7 @@ struct BidiParagraphTests {
         #expect(paragraph.codeUnitRange == 0 ..< 7)
         #expect(paragraph.baseLevel == 0)
         #expect(Array(paragraph.embeddingLevels) == [0, 0, 0, 0, 1, 1, 1])
-        #expect(paragraph.embeddingLevels[text.index(text.startIndex, offsetBy: 5)] == 1)
+        #expect(paragraph.embeddingLevels[5] == 1)
 
         let runs = Array(paragraph.logicalRuns)
         #expect(runs.map { $0.codeUnitRange } == [0 ..< 4, 4 ..< 7])
@@ -67,7 +67,7 @@ struct BidiParagraphTests {
         copy = nil
 
         #expect(Array(levels) == [0, 0, 0, 0, 1, 1, 1])
-        #expect(levels[text.index(text.startIndex, offsetBy: 4)] == 1)
+        #expect(levels[4] == 1)
     }
 
     @Test func `line is a value that outlives the paragraph`() throws {
@@ -112,6 +112,11 @@ struct BidiParagraphTests {
         #expect(Set(runs + same).count == 2)
         #expect(runs[0] != runs[1])
 
+        // The text counts too, though the range and the level are the same.
+        let other = try Array(makeParagraph(of: "abd \u{05D0}\u{05D1}\u{05D2}").logicalRuns)
+        #expect(runs[0] != other[0])
+        #expect(runs[1] == other[1])
+
         func pairs(of string: String) throws -> [BidiPair] {
             let paragraph = try makeParagraph(of: string, direction: .rightToLeft)
 
@@ -122,6 +127,24 @@ struct BidiParagraphTests {
         try #expect(mirrored == pairs(of: "\u{05D1}(\u{05D0})"))
         try #expect(mirrored != pairs(of: "\u{05D0}[\u{05D1}]"))
         #expect(Set(mirrored).count == 2)
+    }
+
+    @Test func `substrings are slices of the source string`() throws {
+        let source = "x\n\(text)"
+        let algorithm = try #require(BidiAlgorithm(string: source))
+        let paragraph = try #require(algorithm.makeParagraph(
+            codeUnitRange: 2 ..< source.utf16.count,
+            direction: .leftToRight
+        ))
+        let line = try #require(paragraph.makeLine(codeUnitRange: 3 ..< 8))
+
+        #expect(paragraph.substring == text)
+        #expect(line.substring == "bc \u{05D0}\u{05D1}")
+        #expect(source[paragraph.substring.startIndex...] == text)
+
+        // The runs join back into the text that they are of.
+        #expect(paragraph.logicalRuns.map { $0.substring }.joined() == text)
+        #expect(line.visualRuns.map { $0.substring } == ["bc ", "\u{05D0}\u{05D1}"])
     }
 
     @Test func `paragraph is used from many threads`() throws {

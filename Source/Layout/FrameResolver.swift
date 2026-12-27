@@ -181,19 +181,4 @@ public final class FrameResolver {
 
         return ComposedFrame(core: frame, string: typesetter.string, objects: typesetter.objects)
     }
-
-    /// Creates a frame representing the specified character range in source string.
-    ///
-    /// The resolver keeps on filling the frame until it either runs out of text or it finds that
-    /// text no longer fits in frame bounds. The resulting frame consists of at least one line even
-    /// if frame bounds are smaller.
-    ///
-    /// - Parameter characterRange: The character range of the frame in source string.
-    /// - Returns: A new composed frame.
-    public func makeFrame(characterRange: Range<String.Index>) -> ComposedFrame? {
-        let string = typesetter.string
-        let codeUnitRange: Range<Int> = string.utf16Range(forCharacterRange: characterRange)
-
-        return makeFrame(codeUnitRange: codeUnitRange)
-    }
 }

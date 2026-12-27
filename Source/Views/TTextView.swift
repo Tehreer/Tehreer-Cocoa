@@ -122,19 +122,7 @@ open class TTextView: UIScrollView {
     ///
     /// - Parameter position: The position for which to determine the UTF-16 index.
     open func indexOfCodeUnit(at position: CGPoint) -> Int? {
-        return container.indexOfCharacter(at: position).flatMap {
-            textFrame?.string.utf16Index(forCharacterAt: $0)
-        }
-    }
-
-    /// Returns the index of character representing the specified position: the one of the nearest
-    /// line, which is found even above the first line or below the last one. It returns `nil` if
-    /// there is no text, or if the position is on the left or on the right of the text of that
-    /// line.
-    ///
-    /// - Parameter position: The position for which to determine the character index.
-    open func indexOfCharacter(at position: CGPoint) -> String.Index? {
-        return container.indexOfCharacter(at: position)
+        return container.indexOfCodeUnit(at: position)
     }
 
     /// The UTF-16 index of the first character of the first line that is on the screen, or `nil`
@@ -147,14 +135,6 @@ open class TTextView: UIScrollView {
         return container.firstVisibleCodeUnitIndex
     }
 
-    /// The index of the first character of the first line that is on the screen, or `nil` if no
-    /// text is displayed.
-    open var firstVisibleCharacterIndex: String.Index? {
-        return firstVisibleCodeUnitIndex.flatMap {
-            textFrame?.string.characterIndex(forUTF16Index: $0)
-        }
-    }
-
     /// Scrolls so that the line with the specified UTF-16 code unit is at the top of the text. If
     /// the text is not displayed yet, the scroll is done as soon as it is, instead of the scroll
     /// to the top that a new text gets.
@@ -164,17 +144,6 @@ open class TTextView: UIScrollView {
     ///   - animated: Whether to scroll smoothly. It is ignored while the text is not displayed.
     open func scrollToCodeUnit(at index: Int, animated: Bool) {
         container.scrollToCodeUnit(at: index, animated: animated)
-    }
-
-    /// Scrolls so that the line with the specified character is at the top of the text.
-    ///
-    /// - Parameters:
-    ///   - index: The index of a character.
-    ///   - animated: Whether to scroll smoothly. It is ignored while the text is not displayed.
-    open func scrollToCharacter(at index: String.Index, animated: Bool) {
-        let string = textFrame?.string ?? (typesetter?.string ?? text ?? attributedText?.string ?? "")
-
-        scrollToCodeUnit(at: string.utf16Index(forCharacterAt: index), animated: animated)
     }
 
     /// Returns the rectangles that the specified UTF-16 code unit range covers, one for each line
@@ -190,15 +159,6 @@ open class TTextView: UIScrollView {
     /// - Returns: The rectangles that the range covers, in the order of the lines.
     public func selectionRects(forCodeUnitRange codeUnitRange: Range<Int>) -> [CGRect] {
         return container.selectionRects(forCodeUnitRange: codeUnitRange)
-    }
-
-    /// Returns the rectangles that the specified character range covers. See
-    /// `selectionRects(forCodeUnitRange:)`.
-    ///
-    /// - Parameter characterRange: The range of characters in source string.
-    /// - Returns: The rectangles that the range covers, in the order of the lines.
-    public func selectionRects(forCharacterRange characterRange: Range<String.Index>) -> [CGRect] {
-        return container.selectionRects(forCharacterRange: characterRange)
     }
 
     /// Returns the rectangles that the specified replacement covers, in the coordinate system of

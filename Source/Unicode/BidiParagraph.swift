@@ -62,19 +62,13 @@ public struct BidiParagraph: Sendable {
         return Range(uncheckedBounds: (offset, offset + length))
     }
 
-    /// The index to the first character of this paragraph in source string.
-    public var startIndex: String.Index {
-        let offset = Int(SBParagraphGetOffset(paragraph))
-
-        return buffer.string.characterIndex(forUTF16Index: offset)
-    }
-
-    /// The index after the last character of this paragraph in source string.
-    public var endIndex: String.Index {
-        let offset = Int(SBParagraphGetOffset(paragraph))
-        let length = Int(SBParagraphGetLength(paragraph))
-
-        return buffer.string.characterIndex(forUTF16Index: offset + length)
+    /// The text of this paragraph, as a slice of the source string whose indices are valid in it.
+    ///
+    /// If `codeUnitRange` splits a surrogate pair, the boundary of the slice moves to the start of
+    /// the code point, so lengths and positions are to be taken from `codeUnitRange`. A slice keeps
+    /// the whole source string in memory; make a `String` of it to store it for long.
+    public var substring: Substring {
+        return buffer.string.substring(forUTF16Range: codeUnitRange)
     }
 
     /// The base level of this paragraph.
@@ -109,17 +103,6 @@ public struct BidiParagraph: Sendable {
 
         return BidiLine(buffer: buffer, line: bidiLine!)
     }
-
-    /// Creates a line object of specified range by applying Rules L1-L2 of Unicode Bidirectional
-    /// Algorithm.
-    ///
-    /// - Parameter characterRange: The character range of the line in source string.
-    /// - Returns: A line object processed with Rules L1-L2 of Unicode Bidirectional Algorithm.
-    public func makeLine(characterRange: Range<String.Index>) -> BidiLine? {
-        let codeUnitRange: Range<Int> = buffer.string.utf16Range(forCharacterRange: characterRange)
-
-        return makeLine(codeUnitRange: codeUnitRange)
-    }
 }
 
 // MARK: - EmbeddingLevels
@@ -147,18 +130,6 @@ extension BidiParagraph {
         /// The index after the last element.
         public var endIndex: Int {
             return count
-        }
-
-        /// Accesses the embedding level at the specified character index.
-        ///
-        /// - Parameter index: A valid character index of the source string. It must be within the
-        ///                    paragraph's range.
-        public subscript(index: String.Index) -> UInt8 {
-            let paragraphRange = owner.codeUnitRange
-            let codeUnitIndex = owner.buffer.string.utf16Index(forCharacterAt: index)
-            precondition(paragraphRange.contains(codeUnitIndex), String.indexOutOfRange)
-
-            return pointer[codeUnitIndex - paragraphRange.lowerBound]
         }
 
         /// Accesses the embedding level at the specified position.

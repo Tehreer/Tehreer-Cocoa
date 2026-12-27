@@ -66,6 +66,71 @@ struct TypesetterTests {
         #expect(run.indexOfCodeUnit(at: 1200.0) == 1)
     }
 
+    @Test func `substrings are the text of the frame, its lines and runs`() throws {
+        let typesetter = makeTypesetter("abc abc")
+        let frame = try #require(
+            makeResolver(typesetter, width: 4500.0).makeFrame(codeUnitRange: 0 ..< 7)
+        )
+
+        #expect(frame.substring == "abc abc")
+        #expect(frame.lines.map { $0.substring } == ["abc ", "abc"])
+
+        for line in frame.lines {
+            #expect(line.runs.map { $0.substring }.joined() == line.substring)
+        }
+    }
+
+    @Test func `the run of a token has a substring though its range is not in the text`() throws {
+        let line = makeTypesetter("ab").makeTruncatedLine(
+            codeUnitRange: 0 ..< 2,
+            extent: 10.0,
+            breakMode: .character,
+            truncationPlace: .end,
+            tokenString: "cccc"
+        )
+        let run = try #require(line.runs.last)
+
+        #expect(run.codeUnitRange == 0 ..< 4)
+        #expect(run.substring == "ab")
+        #expect(line.substring == "ab")
+    }
+
+    @Test func `the text around a line does not count in its equality`() throws {
+        func line(
+            of string: String,
+            _ range: Range<Int>,
+            extent: CGFloat = 9000.0
+        ) -> ComposedLine {
+            return makeTypesetter(string).makeTruncatedLine(
+                codeUnitRange: range,
+                extent: extent,
+                breakMode: .character,
+                truncationPlace: .end,
+                tokenString: nil
+            )
+        }
+
+        #expect(line(of: "abc abc", 4 ..< 7) == line(of: "cbc abc", 4 ..< 7))
+        #expect(line(of: "abc abc", 4 ..< 7).runs[0] == line(of: "cbc abc", 4 ..< 7).runs[0])
+        #expect(line(of: "abc abc", 0 ..< 3) != line(of: "cbc abc", 0 ..< 3))
+        #expect(line(of: "abc abc", 0 ..< 3) != line(of: "abc abc", 4 ..< 7))
+
+        let truncated = line(of: "abc abcabc", 4 ..< 10, extent: 5500.0)
+        #expect(truncated.isTruncated)
+        #expect(truncated == line(of: "abc abcabc", 4 ..< 10, extent: 5500.0))
+
+        // The missing glyph stands for any character that the font does not have.
+        #expect(line(of: "x", 0 ..< 1) != line(of: "y", 0 ..< 1))
+        #expect(line(of: "x", 0 ..< 1).runs[0] != line(of: "y", 0 ..< 1).runs[0])
+
+        func frame(of string: String) throws -> ComposedFrame {
+            let resolver = makeResolver(makeTypesetter(string), width: 4500.0)
+            return try #require(resolver.makeFrame(codeUnitRange: 4 ..< 11))
+        }
+        try #expect(frame(of: "abc abc abc") == frame(of: "cbc abc abc"))
+        try #expect(frame(of: "abc abc abc") != frame(of: "abc abc abb"))
+    }
+
     @Test func `line is a value that outlives the typesetter`() throws {
         var line: ComposedLine?
 
@@ -175,7 +240,6 @@ struct TypesetterTests {
 
         #expect(line.clusterStart(forCodeUnitAt: 0.0) == 0)
         #expect(line.clusterStart(forCodeUnitAt: 1500.0) == 1)
-        #expect(line.clusterStart(forCharacterAt: 1500.0) == "abc".index(after: "abc".startIndex))
         #expect(line.clusterStart(forCodeUnitAt: -10.0) == nil)
         #expect(line.clusterStart(forCodeUnitAt: 5000.0) == nil)
         #expect(line.clusterStart(forCodeUnitAt: .nan) == nil)

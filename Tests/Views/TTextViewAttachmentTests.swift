@@ -116,8 +116,7 @@ extension ViewTests {
             #expect(blockLine.width >= textView.textFrame!.width - 0.5)
 
             // Only the view, and its newline, are on the line.
-            let string = textView.textFrame!.string as NSString
-            let text = string.substring(with: NSRange(blockLine.codeUnitRange))
+            let text = blockLine.substring
             #expect(text.hasPrefix("\u{FFFC}"))
             #expect(text.trimmingCharacters(in: .whitespacesAndNewlines).count <= 1)
         }

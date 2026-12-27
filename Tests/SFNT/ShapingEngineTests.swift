@@ -89,7 +89,34 @@ struct ShapingEngineTests {
 
         #expect(result.codeUnitRange == 1 ..< 4)
         #expect(Array(result.glyphIDs) == [1, 2, 3])
-        #expect(result.startIndex == "xabcx".index(after: "xabcx".startIndex))
+        #expect(result.substring == "abc")
+    }
+
+    @Test func `results are equal by the text that was shaped`() throws {
+        let engine = try makeEngine()
+        let result = engine.shape(string: "xabcx", codeUnitRange: 1 ..< 4)
+
+        #expect(result == engine.shape(string: "yabcy", codeUnitRange: 1 ..< 4))
+        #expect(result != engine.shape(string: "xxabc", codeUnitRange: 2 ..< 5))
+
+        // Both show the missing glyph.
+        let x = engine.shape(string: "x", codeUnitRange: 0 ..< 1)
+        let y = engine.shape(string: "y", codeUnitRange: 0 ..< 1)
+        #expect(Array(x.glyphIDs) == Array(y.glyphIDs))
+        #expect(x != y)
+    }
+
+    @Test func `shaping a range that splits a surrogate pair`() throws {
+        let engine = try makeEngine()
+
+        // Each half is a code unit of its own, so the result has as many as its range.
+        for range in [1 ..< 2, 2 ..< 3, 0 ..< 2, 2 ..< 4] {
+            let result = engine.shape(string: "a\u{1F44D}b", codeUnitRange: range)
+
+            #expect(result.codeUnitRange == range)
+            #expect(result.clusterMap.count == range.count)
+            #expect(result.clusterMap.allSatisfy { result.glyphIDs.indices.contains($0) })
+        }
     }
 
     @Test func `missing glyphs`() throws {

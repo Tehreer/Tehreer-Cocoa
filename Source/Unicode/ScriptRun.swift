@@ -17,46 +17,25 @@
 import Foundation
 
 /// A script run represents a sequence of characters which have the same script.
-public struct ScriptRun: Sendable {
-    private let string: String
-
+///
+/// Two runs are equal if they have the same text, range and script.
+public struct ScriptRun: Hashable, Sendable {
     /// The UTF-16 range of the run in source string.
     public let codeUnitRange: Range<Int>
 
     /// The resolved script of the run.
     public let script: Script
 
+    /// The text of this run, as a slice of the source string whose indices are valid in it.
+    ///
+    /// If `codeUnitRange` splits a surrogate pair, the boundary of the slice moves to the start of
+    /// the code point, so lengths and positions are to be taken from `codeUnitRange`. A slice keeps
+    /// the whole source string in memory; make a `String` of it to store it for long.
+    public let substring: Substring
+
     init(string: String, codeUnitRange: Range<Int>, script: Script) {
-        self.string = string
         self.codeUnitRange = codeUnitRange
         self.script = script
-    }
-}
-
-extension ScriptRun {
-    /// The index to the first character of the run in source string.
-    public var startIndex: String.Index {
-        return string.characterIndex(forUTF16Index: codeUnitRange.lowerBound)
-    }
-
-    /// The index after the last character of the run in source string.
-    public var endIndex: String.Index {
-        return string.characterIndex(forUTF16Index: codeUnitRange.upperBound)
-    }
-}
-
-extension ScriptRun: Hashable {
-    /// Two runs are equal if they have the same range and the same script. The source strings are
-    /// not compared.
-    public static func == (lhs: ScriptRun, rhs: ScriptRun) -> Bool {
-        return lhs.codeUnitRange == rhs.codeUnitRange && lhs.script == rhs.script
-    }
-
-    /// Hashes the range and the script into the given hasher.
-    ///
-    /// - Parameter hasher: The hasher to use when combining the components of this run.
-    public func hash(into hasher: inout Hasher) {
-        hasher.combine(codeUnitRange)
-        hasher.combine(script)
+        self.substring = string.substring(forUTF16Range: codeUnitRange)
     }
 }

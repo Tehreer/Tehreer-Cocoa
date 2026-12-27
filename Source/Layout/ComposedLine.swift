@@ -68,14 +68,13 @@ public struct ComposedLine: Sendable {
         return Int(TRComposedLineGetStartIndex(core)) ..< Int(TRComposedLineGetEndIndex(core))
     }
 
-    /// The index to the first character of this line in source string.
-    public var startIndex: String.Index {
-        return string.characterIndex(forUTF16Index: codeUnitRange.lowerBound)
-    }
-
-    /// The index after the last character of this line in source string.
-    public var endIndex: String.Index {
-        return string.characterIndex(forUTF16Index: codeUnitRange.upperBound)
+    /// The text of this line, as a slice of the source string whose indices are valid in it.
+    ///
+    /// If `codeUnitRange` splits a surrogate pair, the boundary of the slice moves to the start of
+    /// the code point, so lengths and positions are to be taken from `codeUnitRange`. A slice keeps
+    /// the whole source string in memory; make a `String` of it to store it for long.
+    public var substring: Substring {
+        return string.substring(forUTF16Range: codeUnitRange)
     }
 
     /// The paragraph level of this line.
@@ -158,18 +157,6 @@ public struct ComposedLine: Sendable {
         return CGFloat(distance)
     }
 
-    /// Determines the distance of the specified character from the start of the line assumed at
-    /// zero.
-    ///
-    /// - Parameters:
-    ///   - index: The index of character in source string.
-    /// - Returns: The distance of specified character from the start of the line assumed at zero.
-    public func distance(forCharacterAt index: String.Index) -> CGFloat {
-        precondition(index >= startIndex && index < endIndex, .indexOutOfRange)
-
-        return distance(forCodeUnitAt: string.utf16Index(forCharacterAt: index))
-    }
-
     /// Returns an array of visual edges corresponding to the specified range of UTF-16 code units.
     ///
     /// The resulting array will contain pairs of leading and trailing edges sorted from left to
@@ -205,19 +192,6 @@ public struct ComposedLine: Sendable {
         return edges
     }
 
-    /// Returns an array of visual edges corresponding to the specified character range.
-    ///
-    /// The resulting array will contain pairs of leading and trailing edges sorted from left to
-    /// right. There will be a separate pair for each glyph run occurred in the specified character
-    /// range. Each edge will be positioned relative to the start of the line assumed at zero.
-    ///
-    /// - Parameters:
-    ///   - characterRange: The range of characters in source string.
-    /// - Returns: An array of visual edges corresponding to the specified character range.
-    public func visualEdges(forCharacterRange characterRange: Range<String.Index>) -> [CGFloat] {
-        return visualEdges(forCodeUnitRange: string.utf16Range(forCharacterRange: characterRange))
-    }
-
     /// Returns the index of UTF-16 code unit nearest to the specified distance.
     ///
     /// - Parameters:
@@ -227,16 +201,6 @@ public struct ComposedLine: Sendable {
     ///            distance.
     public func indexOfCodeUnit(at distance: CGFloat) -> Int {
         return Int(TRComposedLineGetCodeUnitIndexAtDistance(core, TRFloat(distance)))
-    }
-
-    /// Returns the index of character nearest to the specified distance.
-    ///
-    /// - Parameters:
-    ///   - distance: The distance for which to determine the character index. It should be offset
-    ///               from zero origin.
-    /// - Returns: The index of character in source string, nearest to the specified distance.
-    public func indexOfCharacter(at distance: CGFloat) -> String.Index {
-        return string.characterIndex(forUTF16Index: indexOfCodeUnit(at: distance))
     }
 
     /// Returns the index of the first UTF-16 code unit of the cluster that covers the specified
@@ -252,19 +216,6 @@ public struct ComposedLine: Sendable {
         let index = TRComposedLineGetClusterStartAtDistance(core, TRFloat(distance))
 
         return index == TRUInteger.max ? nil : Int(index)
-    }
-
-    /// Returns the index of the first character of the cluster that covers the specified distance.
-    ///
-    /// - Parameter distance: The distance from the left edge of this line.
-    /// - Returns: The index of the first character of the cluster in source string, or `nil` if
-    ///            nothing is hit (see `clusterStart(forCodeUnitAt:)`).
-    public func clusterStart(forCharacterAt distance: CGFloat) -> String.Index? {
-        guard let index = clusterStart(forCodeUnitAt: distance) else {
-            return nil
-        }
-
-        return string.characterIndex(forUTF16Index: index)
     }
 
     /// Returns the pen offset required to draw flush text.
@@ -318,8 +269,8 @@ public struct ComposedLine: Sendable {
 // MARK: - Equatable
 
 extension ComposedLine: Equatable {
-    /// Two lines are equal if they were made from the same text, have the same place and metrics,
-    /// and have equal runs.
+    /// Two lines are equal if they have the same text and range, the same place and metrics, and
+    /// the same runs. The text around them does not count.
     public static func == (lhs: ComposedLine, rhs: ComposedLine) -> Bool {
         if lhs.storage === rhs.storage {
             return true
@@ -338,7 +289,7 @@ extension ComposedLine: Equatable {
               lhs.trailingWhitespaceExtent == rhs.trailingWhitespaceExtent,
               lhs.isTruncated == rhs.isTruncated,
               lhs.isBlock == rhs.isBlock,
-              lhs.string == rhs.string else {
+              lhs.substring == rhs.substring else {
             return false
         }
 

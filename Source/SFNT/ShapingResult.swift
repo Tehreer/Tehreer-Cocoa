@@ -64,14 +64,13 @@ public struct ShapingResult: Equatable, Sendable {
         return TRShapingResultIsRTL(core) != 0
     }
 
-    /// The index to the first character in source string.
-    public var startIndex: String.Index {
-        return string.characterIndex(forUTF16Index: codeUnitRange.lowerBound)
-    }
-
-    /// The index after the last character in source string.
-    public var endIndex: String.Index {
-        return string.characterIndex(forUTF16Index: codeUnitRange.upperBound)
+    /// The text that was shaped, as a slice of the source string whose indices are valid in it.
+    ///
+    /// If `codeUnitRange` splits a surrogate pair, the boundary of the slice moves to the start of
+    /// the code point, so lengths and positions are to be taken from `codeUnitRange`. A slice keeps
+    /// the whole source string in memory; make a `String` of it to store it for long.
+    public var substring: Substring {
+        return string.substring(forUTF16Range: codeUnitRange)
     }
 
     var glyphCount: Int {
@@ -124,11 +123,11 @@ public struct ShapingResult: Equatable, Sendable {
         )
     }
 
-    /// Returns whether two shaping results have the same range, direction, glyphs, offsets,
-    /// advances and cluster map.
+    /// Returns whether two shaping results have the same text, range, direction, glyphs, offsets,
+    /// advances and cluster map. The text around them does not count.
     public static func == (lhs: ShapingResult, rhs: ShapingResult) -> Bool {
         if lhs.storage === rhs.storage {
-            return lhs.codeUnitRange == rhs.codeUnitRange
+            return true
         }
 
         return lhs.codeUnitRange == rhs.codeUnitRange
@@ -138,6 +137,7 @@ public struct ShapingResult: Equatable, Sendable {
             && lhs.glyphOffsets.elementsEqual(rhs.glyphOffsets)
             && lhs.glyphAdvances.elementsEqual(rhs.glyphAdvances)
             && lhs.clusterMap.elementsEqual(rhs.clusterMap)
+            && lhs.substring == rhs.substring
     }
 
     /// Creates an array of caret edges.

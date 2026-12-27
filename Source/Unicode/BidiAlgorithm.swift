@@ -104,24 +104,6 @@ public final class BidiAlgorithm {
         return Int(paragraphOffset + actualLength)
     }
 
-    /// Returns the boundary of the first paragraph within the specified character range.
-    ///
-    /// The boundary of the paragraph occurs after a character whose bidirectional type is Paragraph
-    /// Separator (B), or the `characterRange.upperLimit` if no such character exists before it. The
-    /// exception to this rule is when a Carriage Return (CR) is followed by a Line Feed (LF). Both
-    /// CR and LF are paragraph separators, but in that case, the boundary of the paragraph is
-    /// considered after LF character.
-    ///
-    /// - Parameter characterRange: The suggested character range of the paragraph in source string.
-    /// - Returns: The boundary of the first paragraph within the specified character range.
-    public func paragraphBoundary(inCharacterRange characterRange: Range<String.Index>) -> String.Index {
-        let string = buffer.string
-        let codeUnitRange: Range<Int> = string.utf16Range(forCharacterRange: characterRange)
-        let boundaryIndex = paragraphBoundary(inCodeUnitRange: codeUnitRange)
-
-        return string.characterIndex(forUTF16Index: boundaryIndex)
-    }
-
     /// Creates a paragraph object processed with Unicode Bidirectional Algorithm.
     ///
     /// This method processes only first paragraph starting at `codeUnitRange.lowerBound` and ending
@@ -166,49 +148,6 @@ public final class BidiAlgorithm {
 
         return BidiParagraph(buffer: buffer, paragraph: paragraph!)
     }
-
-    /// Creates a paragraph object processed with Unicode Bidirectional Algorithm.
-    ///
-    /// This method processes only first paragraph starting at `range.lowerBound` and ending at
-    /// either `range.upperBound` or some character before it, in accordance with Rule P1 of Unicode
-    /// Bidirectional Algorithm.
-    ///
-    /// The paragraph level is determined by applying Rules P2-P3 and embedding levels are resolved
-    /// by applying Rules X1-I2.
-    ///
-    /// - Parameters:
-    ///   - characterRange: The suggested range of the paragraph in source string.
-    ///   - direction: The base direction of the paragraph.
-    /// - Returns: A paragraph object processed with Unicode Bidirectional Algorithm.
-    public func makeParagraph(characterRange: Range<String.Index>, direction: BaseDirection) -> BidiParagraph? {
-        return makeParagraph(characterRange: characterRange, baseLevel: direction.level)
-    }
-
-    /// Creates a paragraph object processed with Unicode Bidirectional Algorithm.
-    ///
-    /// This method processes only first paragraph starting at `range.lowerBound` and ending at
-    /// either `range.upperBound` or some character before it, in accordance with Rule P1 of Unicode
-    /// Bidirectional Algorithm.
-    ///
-    /// The paragraph level is overridden by `baseLevel` parameter and embedding levels are resolved
-    /// by applying Rules X1-I2.
-    ///
-    /// - Parameters:
-    ///   - characterRange: The suggested range of the paragraph in source string.
-    ///   - baseLevel: Base level to override.
-    /// - Returns: A paragraph object processed with Unicode Bidirectional Algorithm.
-    public func makeParagraph(characterRange: Range<String.Index>, baseLevel: UInt8) -> BidiParagraph? {
-        if characterRange.isEmpty {
-            return nil
-        }
-
-        let string = buffer.string
-        let completeRange = Range(uncheckedBounds: (string.startIndex, string.endIndex))
-        let clampedRange = characterRange.clamped(to: completeRange)
-        let codeUnitRange: Range<Int> = string.utf16Range(forCharacterRange: clampedRange)
-
-        return makeParagraph(codeUnitRange: codeUnitRange, baseLevel: baseLevel)
-    }
 }
 
 // MARK: - CharacterBidiClasses
@@ -241,16 +180,6 @@ extension BidiAlgorithm {
 
             let types = SBAlgorithmGetBidiTypesPtr(owner.algorithm)!
             return BidiClass(rawValue: Int(types[index])) ?? .unknown
-        }
-
-        /// Accesses the bidirectional class at the specified character index.
-        ///
-        /// - Parameter index: A valid character index of the source string.
-        public subscript(index: String.Index) -> BidiClass {
-            let string = owner.buffer.string
-            precondition(index >= string.startIndex && index < string.endIndex, .indexOutOfRange)
-
-            return self[string.utf16Index(forCharacterAt: index)]
         }
     }
 }
