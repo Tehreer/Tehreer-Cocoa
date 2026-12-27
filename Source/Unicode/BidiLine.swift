@@ -81,6 +81,22 @@ public struct BidiLine: Sendable {
     }
 }
 
+// MARK: - Equatable
+
+extension BidiLine: Equatable {
+    /// Two lines are equal if they have the same text and range, and the same visual runs. The text
+    /// around them does not count.
+    public static func == (lhs: BidiLine, rhs: BidiLine) -> Bool {
+        if lhs.storage === rhs.storage {
+            return true
+        }
+
+        return lhs.codeUnitRange == rhs.codeUnitRange
+            && lhs.substring == rhs.substring
+            && lhs.visualRuns.elementsEqual(rhs.visualRuns)
+    }
+}
+
 // MARK: - VisualRuns
 
 extension BidiLine {

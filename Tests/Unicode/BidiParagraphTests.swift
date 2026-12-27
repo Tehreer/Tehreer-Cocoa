@@ -129,6 +129,59 @@ struct BidiParagraphTests {
         #expect(Set(mirrored).count == 2)
     }
 
+    @Test func `paragraphs are equal by their text and levels`() throws {
+        let paragraph = try makeParagraph(of: text)
+        let copy = paragraph
+
+        #expect(paragraph == copy)
+        try #expect(paragraph == makeParagraph(of: text))
+        try #expect(paragraph != makeParagraph(of: text, direction: .rightToLeft))
+        try #expect(paragraph != makeParagraph(of: "abd \u{05D0}\u{05D1}\u{05D2}"))
+        try #expect(paragraph != makeParagraph(of: "abc \u{05D0}\u{05D1}"))
+
+        // The base level counts too, though the levels are the same.
+        let hebrew = "\u{05D0}\u{05D1}"
+        let nested = try makeParagraph(of: hebrew, direction: .leftToRight)
+        let plain = try makeParagraph(of: hebrew, direction: .rightToLeft)
+        #expect(Array(nested.embeddingLevels) == Array(plain.embeddingLevels))
+        #expect(nested != plain)
+
+        // The text around a paragraph does not count, but its place does.
+        func part(of source: String, at range: Range<Int>) throws -> BidiParagraph {
+            let algorithm = try #require(BidiAlgorithm(string: source))
+
+            return try #require(algorithm.makeParagraph(codeUnitRange: range, direction: .leftToRight))
+        }
+
+        let first = try part(of: "x\n\(text)", at: 2 ..< 9)
+        try #expect(first == part(of: "y\n\(text)", at: 2 ..< 9))
+        try #expect(first != part(of: "xy\n\(text)", at: 3 ..< 10))
+    }
+
+    @Test func `lines are equal by their text and runs`() throws {
+        func line(
+            of text: String,
+            at range: Range<Int>,
+            direction: BaseDirection = .leftToRight
+        ) throws -> BidiLine {
+            let paragraph = try makeParagraph(of: text, direction: direction)
+
+            return try #require(paragraph.makeLine(codeUnitRange: range))
+        }
+
+        let first = try line(of: text, at: 1 ..< 6)
+        let copy = first
+
+        #expect(first == copy)
+        try #expect(first == line(of: text, at: 1 ..< 6))
+        try #expect(first != line(of: text, at: 1 ..< 5))
+        try #expect(first != line(of: text, at: 1 ..< 6, direction: .rightToLeft))
+        try #expect(first != line(of: "abd \u{05D0}\u{05D1}\u{05D2}", at: 1 ..< 6))
+
+        // The text around the line does not count.
+        try #expect(first == line(of: "xbc \u{05D0}\u{05D1}\u{05D3}", at: 1 ..< 6))
+    }
+
     @Test func `substrings are slices of the source string`() throws {
         let source = "x\n\(text)"
         let algorithm = try #require(BidiAlgorithm(string: source))

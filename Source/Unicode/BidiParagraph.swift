@@ -102,6 +102,23 @@ public struct BidiParagraph: Sendable {
     }
 }
 
+// MARK: - Equatable
+
+extension BidiParagraph: Equatable {
+    /// Two paragraphs are equal if they have the same text and range, the same base level and the
+    /// same embedding levels. The text around them does not count.
+    public static func == (lhs: BidiParagraph, rhs: BidiParagraph) -> Bool {
+        if lhs.storage === rhs.storage {
+            return true
+        }
+
+        return lhs.codeUnitRange == rhs.codeUnitRange
+            && lhs.baseLevel == rhs.baseLevel
+            && lhs.embeddingLevels.elementsEqual(rhs.embeddingLevels)
+            && lhs.substring == rhs.substring
+    }
+}
+
 // MARK: - EmbeddingLevels
 
 extension BidiParagraph {
