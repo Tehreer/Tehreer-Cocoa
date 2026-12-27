@@ -4,6 +4,10 @@
 build/
 DerivedData/
 
+## Swift Package Manager
+.build/
+.swiftpm/
+
 ## Various settings
 *.pbxuser
 !default.pbxuser
@@ -19,6 +23,9 @@ xcuserdata/
 *.moved-aside
 *.xccheckout
 *.xcscmblueprint
+
+## Editors
+.vscode/
 
 ## fastlane
 Fastlane/report.xml
