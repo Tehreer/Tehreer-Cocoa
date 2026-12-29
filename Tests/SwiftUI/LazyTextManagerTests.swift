@@ -51,17 +51,24 @@ struct LazyTextManagerTests {
 
     @available(iOS 15.0, *)
     @Test func `a link of a given typesetter is found`() async throws {
+        // Given
         let manager = try await manager { $0.typesetter = self.typesetter(linking: 4 ..< 7) }
 
+        // When
         let link = try #require(manager.link(atCodeUnit: 5))
+        let before = manager.link(atCodeUnit: 0)
+        let after = manager.link(atCodeUnit: 11)
+
+        // Then
         #expect(link.url == url)
         #expect(link.codeUnitRange == 4 ..< 7)
-        #expect(manager.link(atCodeUnit: 0) == nil)
-        #expect(manager.link(atCodeUnit: 11) == nil)
+        #expect(before == nil)
+        #expect(after == nil)
     }
 
     @available(iOS 15.0, *)
     @Test func `a link of an attributed string is found`() async throws {
+        // Given
         let text = NSMutableAttributedString(string: "abc abc abc")
         text.addAttribute(.link, value: url, range: NSRange(location: 8, length: 3))
 
@@ -70,20 +77,28 @@ struct LazyTextManagerTests {
             $0.typeface = self.typeface
         }
 
+        // When
         let link = try #require(manager.link(atCodeUnit: 9))
+        let before = manager.link(atCodeUnit: 5)
+
+        // Then
         #expect(link.url == url)
         #expect(link.codeUnitRange == 8 ..< 11)
-        #expect(manager.link(atCodeUnit: 5) == nil)
+        #expect(before == nil)
     }
 
     @available(iOS 15.0, *)
     @Test func `the links follow a change of the typesetter`() async throws {
+        // Given
         let manager = try await manager { $0.typesetter = self.typesetter(linking: 4 ..< 7) }
 
         var properties = TextProperties()
         properties.typesetter = typesetter(linking: 0 ..< 3)
+
+        // When
         manager.updateProperties(properties)
 
+        // Then
         #expect(manager.link(atCodeUnit: 5) == nil)
         #expect(manager.link(atCodeUnit: 1)?.codeUnitRange == 0 ..< 3)
     }

@@ -27,10 +27,16 @@ struct FontFileTests {
     }
 
     @Test func `static font`() throws {
-        let fontFile = try #require(FontFile(path: fontPath("Roboto-Regular.abc.ttf")))
+        // Given
+        let path = fontPath("Roboto-Regular.abc.ttf")
+
+        // When
+        let fontFile = try #require(FontFile(path: path))
+        let typeface = try #require(fontFile.typefaces.first)
+
+        // Then
         #expect(fontFile.typefaces.count == 1)
 
-        let typeface = fontFile.typefaces[0]
         #expect(!typeface.isVariable)
         #expect(typeface.familyName == "Roboto")
         #expect(typeface.styleName == "Regular")
@@ -47,20 +53,30 @@ struct FontFileTests {
     }
 
     @Test func `font from data`() throws {
+        // Given
         let data = try Data(contentsOf: URL(fileURLWithPath: fontPath("Roboto-Regular.abc.ttf")))
-        let fontFile = try #require(FontFile(data: data))
 
+        // When
+        let fontFile = try #require(FontFile(data: data))
+        let fromNoData = FontFile(data: Data())
+        let fromNoFile = FontFile(path: fontPath("Missing.ttf"))
+
+        // Then
         #expect(fontFile.typefaces.count == 1)
         #expect(fontFile.typefaces[0].familyName == "Roboto")
 
-        #expect(FontFile(data: Data()) == nil)
-        #expect(FontFile(path: fontPath("Missing.ttf")) == nil)
+        #expect(fromNoData == nil)
+        #expect(fromNoFile == nil)
     }
 
     @Test func `variable font has a typeface per named style`() throws {
+        // Given
         let fontFile = try #require(FontFile(path: fontPath("Roboto-Variable.abc.ttf")))
+        // When
         let typefaces = fontFile.typefaces
+        let axes = try #require(typefaces.first?.variationAxes)
 
+        // Then
         #expect(typefaces.count == 18)
 
         #expect(typefaces[0].isVariable)
@@ -73,22 +89,27 @@ struct FontFileTests {
         #expect(typefaces[3].fullName == "Roboto Regular")
         #expect(typefaces[3].weight == .regular)
 
-        let axes = try #require(typefaces[0].variationAxes)
         #expect(axes.map { $0.name } == ["Weight", "Width"])
         #expect(axes.map { $0.defaultValue } == [400.0, 100.0])
         #expect(typefaces[0].namedStyles?.count == 18)
     }
 
     @Test func `variation instance`() throws {
+        // Given
         let fontFile = try #require(FontFile(path: fontPath("Roboto-Variable.abc.ttf")))
         let base = fontFile.typefaces[3]
+        let fixed = try #require(FontFile(path: fontPath("Roboto-Regular.abc.ttf"))).typefaces[0]
 
+        // When
         let instance = try #require(base.variationInstance(forCoordinates: [100.0, 100.0]))
+        let custom = try #require(base.variationInstance(forCoordinates: [123.0, 100.0]))
+        let ofFixed = fixed.variationInstance(forCoordinates: [1.0])
+
+        // Then
         #expect(instance.styleName == "Thin")
         #expect(instance.fullName == "Roboto Thin")
 
         // The coordinates that match no style leave the instance without them.
-        let custom = try #require(base.variationInstance(forCoordinates: [123.0, 100.0]))
         #expect(custom.styleName == "")
         #expect(custom.fullName == "")
         #expect(custom.variationCoordinates == [123.0, 100.0])
@@ -96,35 +117,50 @@ struct FontFileTests {
         // The base is not changed.
         #expect(base.variationCoordinates == [400.0, 100.0])
 
-        let fixed = try #require(FontFile(path: fontPath("Roboto-Regular.abc.ttf"))).typefaces[0]
-        #expect(fixed.variationInstance(forCoordinates: [1.0]) == nil)
+        #expect(ofFixed == nil)
     }
 
     @Test func `axis flags`() throws {
+        // Given
         let fontFile = try #require(FontFile(path: fontPath("Roboto-Variable.hidden.ttf")))
+
+        // When
         let axes = try #require(fontFile.typefaces[0].variationAxes)
 
+        // Then
         #expect(axes[0].flags.contains(.hiddenAxis))
         #expect(axes[1].flags.isEmpty)
     }
 
     @Test func `color font`() throws {
-        let fontFile = try #require(FontFile(path: fontPath("RocherColorGX.abc.ttf")))
+        // Given
+        let path = fontPath("RocherColorGX.abc.ttf")
 
+        // When
+        let fontFile = try #require(FontFile(path: path))
+        let typeface = try #require(fontFile.typefaces.first)
+
+        // Then
         // The font has four instances, and a fifth one for its default coordinates.
         #expect(fontFile.typefaces.count == 5)
 
-        let typeface = fontFile.typefaces[0]
         #expect(typeface.styleName == "Regular")
         #expect(typeface.variationAxes?.map { $0.name } == ["Bevel", ""])
         #expect(typeface.paletteEntryNames?.count == 4)
         #expect(typeface.predefinedPalettes?.count == 11)
         #expect(typeface.associatedColors?.count == 4)
+    }
 
+    @Test func `color instance`() throws {
+        // Given
+        let typeface = try #require(FontFile(path: fontPath("RocherColorGX.abc.ttf"))).typefaces[0]
         let colors = [UIColor.red, UIColor.green, UIColor.blue, UIColor.white]
+
+        // When
         let instance = try #require(typeface.colorInstance(forColors: colors))
         let associated = try #require(instance.associatedColors)
 
+        // Then
         #expect(associated.count == 4)
         #expect(associated[0] == UIColor.red)
         #expect(associated[2] == UIColor.blue)
@@ -145,8 +181,10 @@ struct FontFileTests {
     }
 
     @Test func `font properties are values that outlive the typeface`() throws {
+        // When
         let (axes, styles, palettes) = try readPropertiesOfGoneFont()
 
+        // Then
         #expect(axes.map { $0.tag.rawValue } == [0x77676874, 0x77647468])
         #expect(Set(axes).count == 2)
         #expect(styles.count == 18)
@@ -159,11 +197,15 @@ struct FontFileTests {
         #expect(palettes[0] != palettes[1])
     }
 
-    @Test func `instances share the font properties`() throws {
+    @Test func `variation instances share the font properties`() throws {
+        // Given
         let variable = try #require(FontFile(path: fontPath("Roboto-Variable.abc.ttf")))
         let base = variable.typefaces[3]
+
+        // When
         let instance = try #require(base.variationInstance(forCoordinates: [123.0, 100.0]))
 
+        // Then
         // The instance is the one that asks first, and the base tells the same afterwards.
         #expect(instance.variationAxes?.count == 2)
         #expect(base.variationAxes == instance.variationAxes)
@@ -173,10 +215,16 @@ struct FontFileTests {
         // What belongs to the instance is not shared.
         #expect(base.variationCoordinates == [400.0, 100.0])
         #expect(instance.variationCoordinates == [123.0, 100.0])
+    }
 
+    @Test func `color instances share the font properties`() throws {
+        // Given
         let color = try #require(FontFile(path: fontPath("RocherColorGX.abc.ttf"))).typefaces[0]
+
+        // When
         let painted = try #require(color.colorInstance(forColors: [.red, .green, .blue, .white]))
 
+        // Then
         #expect(painted.paletteEntryNames == color.paletteEntryNames)
         #expect(painted.predefinedPalettes == color.predefinedPalettes)
         #expect(painted.associatedColors == [.red, .green, .blue, .white])
@@ -184,18 +232,21 @@ struct FontFileTests {
     }
 
     @Test func `font properties are read once from many threads`() throws {
+        // Given
         let expected = try #require(FontFile(path: fontPath("Roboto-Variable.abc.ttf")))
             .typefaces[3]
         let expectedAxes = expected.variationAxes
         let expectedStyles = expected.namedStyles
 
-        // The instances of a fresh typeface ask for the properties at the same time.
+        // None of the instances of a fresh typeface has asked for the properties yet.
         let fresh = try #require(FontFile(path: fontPath("Roboto-Variable.abc.ttf"))).typefaces[3]
         let instances = [fresh] + (0 ..< 7).compactMap {
             fresh.variationInstance(forCoordinates: [CGFloat(100 + $0 * 50), 100.0])
         }
         let failures = FailureCounter()
+        try #require(instances.count == 8)
 
+        // When
         DispatchQueue.concurrentPerform(iterations: 400) { (iteration) in
             let typeface = instances[iteration % instances.count]
 
@@ -204,13 +255,18 @@ struct FontFileTests {
             )
         }
 
-        #expect(instances.count == 8)
+        // Then
         #expect(failures.value == 0)
     }
 
     @Test func `what a font does not have is nil`() throws {
-        let plain = try #require(FontFile(path: fontPath("Roboto-Regular.abc.ttf"))).typefaces[0]
+        // Given
+        let path = fontPath("Roboto-Regular.abc.ttf")
 
+        // When
+        let plain = try #require(FontFile(path: path)).typefaces[0]
+
+        // Then
         #expect(plain.variationAxes == nil)
         #expect(plain.namedStyles == nil)
         #expect(plain.variationCoordinates == nil)
@@ -219,60 +275,117 @@ struct FontFileTests {
         #expect(plain.associatedColors == nil)
         #expect(plain.colorInstance(forColors: [.red]) == nil)
         #expect(plain.bitmapStrikes.isEmpty)
-
-        // A variable font without color palettes has no colors, and a color font has axes.
-        let variable = try #require(FontFile(path: fontPath("Roboto-Variable.abc.ttf")))
-        #expect(variable.typefaces[0].variationAxes != nil)
-        #expect(variable.typefaces[0].paletteEntryNames == nil)
-        #expect(variable.typefaces[0].associatedColors == nil)
     }
 
-    @Test func `instances tell what they were created with`() throws {
+    @Test func `a variable font without palettes has axes and no colors`() throws {
+        // Given
+        let path = fontPath("Roboto-Variable.abc.ttf")
+
+        // When
+        let variable = try #require(FontFile(path: path)).typefaces[0]
+
+        // Then
+        #expect(variable.variationAxes != nil)
+        #expect(variable.paletteEntryNames == nil)
+        #expect(variable.associatedColors == nil)
+    }
+
+    /// Coordinates that do not survive the conversion to the floats of Core, so reading them back
+    /// from Core would not give the same ones.
+    private let preciseCoordinates: [CGFloat] = [123.456789012345, 99.9999999999]
+
+    private let preciseColors = [
+        UIColor(red: 0.123456, green: 0.5, blue: 0.25, alpha: 0.3),
+        UIColor(red: 1.0, green: 0.0, blue: 0.0, alpha: 1.0),
+        UIColor(red: 0.0, green: 0.333333, blue: 0.0, alpha: 0.7),
+        UIColor.white,
+    ]
+
+    @Test func `a variation instance tells the coordinates that it was created with`() throws {
+        // Given
         let variable = try #require(FontFile(path: fontPath("Roboto-Variable.abc.ttf")))
+        let coordinates = preciseCoordinates
+        try #require(coordinates != coordinates.map { CGFloat(Float($0)) })
 
-        // The values do not survive the conversion to the floats of Core, so reading them back
-        // from Core would not give the same ones.
-        let given: [CGFloat] = [123.456789012345, 99.9999999999]
-        #expect(given != given.map { CGFloat(Float($0)) })
+        // When
+        let instance = try #require(
+            variable.typefaces[3].variationInstance(forCoordinates: coordinates)
+        )
 
-        let instance = try #require(variable.typefaces[3].variationInstance(forCoordinates: given))
-        #expect(instance.variationCoordinates == given)
+        // Then
+        #expect(instance.variationCoordinates == coordinates)
+    }
 
-        // A variation instance of an instance tells its own coordinates.
+    @Test func `a variation instance of an instance tells its own coordinates`() throws {
+        // Given
+        let variable = try #require(FontFile(path: fontPath("Roboto-Variable.abc.ttf")))
+        let instance = try #require(
+            variable.typefaces[3].variationInstance(forCoordinates: preciseCoordinates)
+        )
+
+        // When
         let again = try #require(instance.variationInstance(forCoordinates: [200.0, 90.5]))
+
+        // Then
         #expect(again.variationCoordinates == [200.0, 90.5])
-        #expect(instance.variationCoordinates == given)
+        #expect(instance.variationCoordinates == preciseCoordinates)
+    }
 
+    @Test func `a color instance tells the colors that it was created with`() throws {
+        // Given
         let color = try #require(FontFile(path: fontPath("RocherColorGX.abc.ttf"))).typefaces[0]
-        let colors = [
-            UIColor(red: 0.123456, green: 0.5, blue: 0.25, alpha: 0.3),
-            UIColor(red: 1.0, green: 0.0, blue: 0.0, alpha: 1.0),
-            UIColor(red: 0.0, green: 0.333333, blue: 0.0, alpha: 0.7),
-            UIColor.white,
-        ]
 
-        let painted = try #require(color.colorInstance(forColors: colors))
-        #expect(painted.associatedColors == colors)
+        // When
+        let painted = try #require(color.colorInstance(forColors: preciseColors))
 
-        // Each kind of instance keeps what the other kind of instance gave, in both orders.
+        // Then
+        #expect(painted.associatedColors == preciseColors)
+    }
+
+    @Test func `a variation instance keeps the colors of a color instance`() throws {
+        // Given
+        let color = try #require(FontFile(path: fontPath("RocherColorGX.abc.ttf"))).typefaces[0]
+        let painted = try #require(color.colorInstance(forColors: preciseColors))
+
+        // When
         let moved = try #require(painted.variationInstance(forCoordinates: [0.5, 0.25]))
-        #expect(moved.variationCoordinates == [0.5, 0.25])
-        #expect(moved.associatedColors == colors)
 
+        // Then
+        #expect(moved.variationCoordinates == [0.5, 0.25])
+        #expect(moved.associatedColors == preciseColors)
+    }
+
+    @Test func `a color instance keeps the coordinates of a variation instance`() throws {
+        // Given
+        let color = try #require(FontFile(path: fontPath("RocherColorGX.abc.ttf"))).typefaces[0]
+        let painted = try #require(color.colorInstance(forColors: preciseColors))
+        let moved = try #require(painted.variationInstance(forCoordinates: [0.5, 0.25]))
+
+        // When
         let repainted = try #require(moved.colorInstance(forColors: [.white, .black, .red, .blue]))
+
+        // Then
         #expect(repainted.associatedColors == [.white, .black, .red, .blue])
         #expect(repainted.variationCoordinates == [0.5, 0.25])
-        #expect(painted.associatedColors == colors)
+        #expect(painted.associatedColors == preciseColors)
     }
 
     @Test func `names in Mac Roman`() throws {
-        let fontFile = try #require(FontFile(path: fontPath("nameID.dup.expected.ttf")))
+        // Given
+        let path = fontPath("nameID.dup.expected.ttf")
+
+        // When
+        let fontFile = try #require(FontFile(path: path))
+
+        // Then
         #expect(fontFile.typefaces[0].familyName == "Roboto")
     }
 
     @Test func `axes and styles and palettes are made of their values`() throws {
+        // Given
         let (axes, styles, palettes) = try readPropertiesOfGoneFont()
 
+        // When
         let axis = VariationAxis(
             tag: axes[0].tag,
             name: axes[0].name,
@@ -281,33 +394,38 @@ struct FontFileTests {
             minValue: axes[0].minValue,
             maxValue: axes[0].maxValue
         )
-        #expect(axis == axes[0])
-        #expect(axis != axes[1])
-
         let style = NamedStyle(
             styleName: styles[0].styleName,
             coordinates: styles[0].coordinates,
             postScriptName: styles[0].postScriptName
         )
-        #expect(style == styles[0])
-        #expect(style != styles[1])
-
         let palette = ColorPalette(
             name: palettes[0].name,
             flags: palettes[0].flags,
             colors: palettes[0].colors
         )
+
+        // Then
+        #expect(axis == axes[0])
+        #expect(axis != axes[1])
+
+        #expect(style == styles[0])
+        #expect(style != styles[1])
+
         #expect(palette == palettes[0])
         #expect(palette != palettes[1])
     }
 
     @Test func `bitmap strikes are values`() {
-        let strikes: Set = [
-            BitmapStrike(pixelWidth: 20.0, pixelHeight: 20.0),
-            BitmapStrike(pixelWidth: 20.0, pixelHeight: 20.0),
-            BitmapStrike(pixelWidth: 32.0, pixelHeight: 20.0),
-        ]
+        // Given
+        let strike = BitmapStrike(pixelWidth: 20.0, pixelHeight: 20.0)
+        let same = BitmapStrike(pixelWidth: 20.0, pixelHeight: 20.0)
+        let wider = BitmapStrike(pixelWidth: 32.0, pixelHeight: 20.0)
 
+        // When
+        let strikes: Set = [strike, same, wider]
+
+        // Then
         #expect(strikes.count == 2)
     }
 }

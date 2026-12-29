@@ -36,17 +36,23 @@ private actor ActorBox: TextReplacement {
 
 struct ReplacementManagerTests {
     @Test func `an object has one replacement`() {
+        // Given
         let manager = ReplacementManager()
         let box = Box()
 
+        // When
         let trReplacement = manager.trReplacement(for: box)
+        let again = manager.trReplacement(for: box)
+        let ofAnother = manager.trReplacement(for: Box())
 
+        // Then
         #expect(trReplacement != nil)
-        #expect(manager.trReplacement(for: box) == trReplacement)
-        #expect(manager.trReplacement(for: Box()) != trReplacement)
+        #expect(again == trReplacement)
+        #expect(ofAnother != trReplacement)
     }
 
     @Test func `an actor can be a replacement`() {
+        // Given
         let typeface = FontFile(path: TestFonts.path("Roboto-Regular.abc.ttf"))!.typefaces[0]
         let box = ActorBox()
 
@@ -54,37 +60,47 @@ struct ReplacementManagerTests {
         source.addAttribute(.replacement, value: box, range: NSRange(location: 1, length: 1))
 
         let defaults: [Attribute] = [.typeface(typeface), .typeSize(10.0)]
-        let text = Typesetter(text: source, defaultAttributes: defaults)
 
-        #expect(text == Typesetter(text: source, defaultAttributes: defaults))
+        // When
+        let text = Typesetter(text: source, defaultAttributes: defaults)
+        let same = Typesetter(text: source, defaultAttributes: defaults)
+
+        // Then
+        #expect(text == same)
         #expect(text.attribute(.replacement, at: 1) == .replacement(box))
     }
 
     @Test func `objects that are gone do not pile up`() {
+        // Given
         let manager = ReplacementManager()
         let kept = Box()
         let trReplacement = manager.trReplacement(for: kept)
 
+        // When
         for _ in 0 ..< 1000 {
             _ = manager.trReplacement(for: Box())
         }
 
+        // Then
         #expect(manager.count <= ReplacementManager.minimumSweepCount)
         #expect(manager.trReplacement(for: kept) == trReplacement)
     }
 
     @Test func `many threads get the same replacement`() {
+        // Given
         let manager = ReplacementManager()
         let box = Box()
         // The pointer is compared as its address, which can be sent to the other threads.
         let address = manager.trReplacement(for: box).map { Int(bitPattern: $0) }
         let failures = FailureCounter()
 
+        // When
         DispatchQueue.concurrentPerform(iterations: 400) { _ in
             _ = manager.trReplacement(for: Box())
             failures.record(manager.trReplacement(for: box).map { Int(bitPattern: $0) } == address)
         }
 
+        // Then
         #expect(failures.value == 0)
     }
 }

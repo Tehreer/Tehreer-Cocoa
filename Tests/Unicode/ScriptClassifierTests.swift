@@ -25,11 +25,13 @@ struct ScriptClassifierTests {
     }
 
     @Test func `runs are equal by text, range and script`() {
+        // When
         let first = runs(of: "abc\u{0627}\u{0628}")
         let same = runs(of: "abc\u{0627}\u{0628}")
         let other = runs(of: "cba\u{0627}\u{0628}")
         let longer = runs(of: "abcd\u{0627}")
 
+        // Then
         #expect(first.map { $0.script } == [.latin, .arabic])
         #expect(first == same)
         #expect(Set(first + same).count == 2)

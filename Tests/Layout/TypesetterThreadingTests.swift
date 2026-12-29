@@ -48,10 +48,12 @@ struct TypesetterThreadingTests {
 
     /// An immutable text is read by many threads, which share its caches.
     @Test func `reading an immutable text`() {
+        // Given
         let text = Typesetter(text: makeAttributedString(), defaultAttributes: defaults)
         let expected = read(text)
         let wrong = FailureCounter()
 
+        // When
         DispatchQueue.concurrentPerform(iterations: iterations) { _ in
             let fresh = Typesetter(text: makeAttributedString(), defaultAttributes: defaults)
             _ = fresh.string
@@ -59,18 +61,21 @@ struct TypesetterThreadingTests {
             wrong.record(read(text) == expected)
         }
 
+        // Then
         #expect(wrong.value == 0)
     }
 
     /// Many threads edit their own copies of a text that they share, which an immutable text and an
     /// editable text both do: every one of them clones the storage that they share.
     @Test func `editing copies of a shared text`() {
+        // Given
         var editable = Typesetter(defaultAttributes: defaults)
         editable.append(String(repeating: "abc ", count: 50))
 
         let immutable = Typesetter(text: makeAttributedString(), defaultAttributes: defaults)
         let wrong = FailureCounter()
 
+        // When
         for shared in [editable, immutable] {
             DispatchQueue.concurrentPerform(iterations: iterations) { index in
                 var copy = shared
@@ -84,6 +89,7 @@ struct TypesetterThreadingTests {
             }
         }
 
+        // Then
         #expect(wrong.value == 0)
         #expect(editable.length == 200)
         #expect(immutable.length == 200)
@@ -92,6 +98,7 @@ struct TypesetterThreadingTests {
     /// A text is edited while the threads that got a copy of it still read it, which is what
     /// handing a snapshot to a background thread does.
     @Test func `editing while snapshots are read`() {
+        // Given
         var text = Typesetter(defaultAttributes: defaults)
         text.append(String(repeating: "abc ", count: 50))
 
@@ -99,6 +106,7 @@ struct TypesetterThreadingTests {
         let queue = DispatchQueue(label: "snapshots", attributes: .concurrent)
         let wrong = FailureCounter()
 
+        // When
         for index in 0 ..< iterations {
             let snapshot = text
             let length = snapshot.length
@@ -118,6 +126,8 @@ struct TypesetterThreadingTests {
         }
 
         group.wait()
+
+        // Then
         #expect(wrong.value == 0)
     }
 }

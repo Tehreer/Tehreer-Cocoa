@@ -78,20 +78,27 @@ struct DrawTests {
     }
 
     @Test func `run attributes`() {
-        let typesetter = makeTypesetter([.backgroundColor: UIColor.red,
-                                         .underlineStyle: 1,
-                                         .strikethroughStyle: 1,
-                                         .underlineColor: UIColor.blue,
-                                         .foregroundColor: UIColor.green])
-        let run = typesetter.makeSimpleLine(codeUnitRange: 0 ..< 3).runs[0]
+        // Given
+        let typesetter = makeTypesetter([
+            .backgroundColor: UIColor.red,
+            .underlineStyle: 1,
+            .strikethroughStyle: 1,
+            .underlineColor: UIColor.blue,
+            .foregroundColor: UIColor.green,
+        ])
+        let plainTypesetter = makeTypesetter()
 
+        // When
+        let run = typesetter.makeSimpleLine(codeUnitRange: 0 ..< 3).runs[0]
+        let plain = plainTypesetter.makeSimpleLine(codeUnitRange: 0 ..< 3).runs[0]
+
+        // Then
         #expect(run.backgroundColor == UIColor.red)
         #expect(run.hasUnderline)
         #expect(run.hasStrikethrough)
         #expect(run.decorationColor == UIColor.blue)
         #expect(run.foregroundColor == UIColor.green)
 
-        let plain = makeTypesetter().makeSimpleLine(codeUnitRange: 0 ..< 3).runs[0]
         #expect(plain.backgroundColor == nil)
         #expect(!plain.hasUnderline)
         #expect(!plain.hasStrikethrough)
@@ -100,15 +107,18 @@ struct DrawTests {
     }
 
     @Test func `line background`() throws {
+        // Given
         let line = makeTypesetter([.backgroundColor: UIColor.red])
             .makeSimpleLine(codeUnitRange: 0 ..< 3)
         let renderer = makeRenderer()
 
+        // When
         let pixels = try draw { (context) in
             context.translateBy(x: 10.0, y: line.ascent + 10.0)
             line.draw(with: renderer, in: context)
         }
 
+        // Then
         // A point at the far right of the line is not covered by a glyph, so it is background.
         let background = pixel(pixels, x: 10 + Int(line.width) - 2, y: 10 + Int(line.height / 2))
         #expect(background.r == 0xFF)
@@ -120,10 +130,12 @@ struct DrawTests {
     }
 
     @Test func `decorations and ink box`() throws {
+        // Given
         let renderer = makeRenderer()
         let plain = makeTypesetter().makeSimpleLine(codeUnitRange: 0 ..< 3)
         let underlined = makeTypesetter([.underlineStyle: 1]).makeSimpleLine(codeUnitRange: 0 ..< 3)
 
+        // When
         let first = try draw { (context) in
             context.translateBy(x: 10.0, y: plain.ascent + 10.0)
             plain.draw(with: renderer, in: context)
@@ -132,85 +144,117 @@ struct DrawTests {
             context.translateBy(x: 10.0, y: underlined.ascent + 10.0)
             underlined.draw(with: renderer, in: context)
         }
+        let box = plain.computeInkBox(with: renderer)
+        let runBox = plain.runs[0].computeInkBox(with: renderer)
 
+        // Then
         #expect(inkCount(first) > 0)
         #expect(inkCount(second) > inkCount(first))
 
-        let box = plain.computeInkBox(with: renderer)
         #expect(!box.isNull)
         #expect(box.width > 0.0)
-        expectClose(plain.runs[0].computeInkBox(with: renderer).width, box.width, within: 1.0)
+        expectClose(runBox.width, box.width, within: 1.0)
     }
 
     @Test func `frame draw`() throws {
+        // Given
         let resolver = FrameResolver()
         resolver.typesetter = makeTypesetter()
         resolver.frameWidth = 100.0
         resolver.frameHeight = 1000.0
 
         let frame = try #require(resolver.makeFrame(codeUnitRange: 0 ..< 3))
-        #expect(frame.lines.count > 1)
+        try #require(frame.lines.count > 1)
 
         let renderer = makeRenderer()
+
+        // When
         let pixels = try draw { (context) in
             frame.draw(with: renderer, in: context, at: CGPoint(x: 10.0, y: 10.0))
         }
 
+        // Then
         #expect(inkCount(pixels) > 0)
     }
 
-    @Test func `shadow is drawn by Core`() throws {
+    private func drawLine(with renderer: Renderer) throws -> [UInt8] {
         let line = makeTypesetter().makeSimpleLine(codeUnitRange: 0 ..< 3)
-        let renderer = makeRenderer()
-        renderer.foregroundColor = .red
 
-        let plain = try draw { (context) in
+        return try draw { (context) in
             context.translateBy(x: 10.0, y: line.ascent + 10.0)
             line.draw(with: renderer, in: context)
         }
+    }
 
+    /// Counts the pixels with a blue tint. A blue shadow is blended with the background, so it is
+    /// found by its tint.
+    private func bluishCount(_ pixels: [UInt8]) -> Int {
+        return stride(from: 0, to: pixels.count, by: 4).filter {
+            pixels[$0 + 2] > pixels[$0] &+ 30 && pixels[$0] < 0xFF
+        }.count
+    }
+
+    private func addShadow(to renderer: Renderer) {
         renderer.shadowRadius = 2.0
         renderer.shadowDx = 6.0
         renderer.shadowDy = 6.0
         renderer.shadowColor = .blue
+    }
 
-        let shadowed = try draw { (context) in
-            context.translateBy(x: 10.0, y: line.ascent + 10.0)
-            line.draw(with: renderer, in: context)
-        }
+    @Test func `no shadow is drawn by default`() throws {
+        // Given
+        let renderer = makeRenderer()
+        renderer.foregroundColor = .red
 
-        // The shadow is blended with the background, so it is found by its blue tint.
-        func bluish(_ pixels: [UInt8]) -> Int {
-            return stride(
-                from: 0,
-                to: pixels.count,
-                by: 4
-            ).filter { pixels[$0 + 2] > pixels[$0] &+ 30 && pixels[$0] < 0xFF }.count
-        }
+        // When
+        let pixels = try drawLine(with: renderer)
 
-        #expect(bluish(plain) == 0)
-        #expect(bluish(shadowed) > 0)
+        // Then
+        #expect(bluishCount(pixels) == 0)
+    }
 
-        // The scope of the shadow ends with the draw call.
+    @Test func `shadow is drawn by Core`() throws {
+        // Given
+        let renderer = makeRenderer()
+        renderer.foregroundColor = .red
+        addShadow(to: renderer)
+
+        // When
+        let pixels = try drawLine(with: renderer)
+
+        // Then
+        #expect(bluishCount(pixels) > 0)
+    }
+
+    @Test func `the scope of a shadow ends with the draw call`() throws {
+        // Given
+        let renderer = makeRenderer()
+        renderer.foregroundColor = .red
+        addShadow(to: renderer)
+        _ = try drawLine(with: renderer)
+
+        // When
         renderer.shadowRadius = 0.0
-        let after = try draw { (context) in
-            context.translateBy(x: 10.0, y: line.ascent + 10.0)
-            line.draw(with: renderer, in: context)
-        }
-        #expect(bluish(after) == 0)
+        let pixels = try drawLine(with: renderer)
+
+        // Then
+        #expect(bluishCount(pixels) == 0)
     }
 
     @Test func `stroke style`() throws {
+        // Given
         let line = makeTypesetter().makeSimpleLine(codeUnitRange: 0 ..< 3)
         let renderer = makeRenderer()
         renderer.strokeColor = .blue
         renderer.drawStyle = .stroke
 
+        // When
         let pixels = try draw { (context) in
             context.translateBy(x: 10.0, y: line.ascent + 10.0)
             line.draw(with: renderer, in: context)
         }
 
+        // Then
         // The outlines are blue, and the insides of the glyphs are left empty.
         #expect(stride(from: 0, to: pixels.count, by: 4).contains {
             pixels[$0] < 0x40 && pixels[$0 + 1] < 0x40 && pixels[$0 + 2] > 0xC0
@@ -218,66 +262,105 @@ struct DrawTests {
     }
 
     @Test func `font features and language`() {
+        // Given
         let features: [SFNTTag: Int] = ["liga": 0]
         let text = NSAttributedString(
             string: "abc",
-            attributes: [.fontFeatures: features,
-                                                                                                                                                                                                                                                                          .language: "ur-PK"]
+            attributes: [.fontFeatures: features, .language: "ur-PK"]
         )
         let typesetter = Typesetter(
             text: text,
             defaultAttributes: [.typeface(typeface), .typeSize(100.0)]
         )
 
-        #expect(typesetter.makeSimpleLine(codeUnitRange: 0 ..< 3).runs.count == 1)
-        #expect(ShapingEngine.languageTag(forName: "ur-PK") == "URD ")
-        #expect(ShapingEngine.languageTag(forName: "") == "dflt")
+        // When
+        let line = typesetter.makeSimpleLine(codeUnitRange: 0 ..< 3)
+        let urdu = ShapingEngine.languageTag(forName: "ur-PK")
+        let unnamed = ShapingEngine.languageTag(forName: "")
+
+        // Then
+        #expect(line.runs.count == 1)
+        #expect(urdu == "URD ")
+        #expect(unnamed == "dflt")
     }
 
     @Test func `simple line with layout width`() {
+        // Given
         let typesetter = makeTypesetter()
+
+        // When
         let line = typesetter.makeSimpleLine(codeUnitRange: 0 ..< 3, layoutWidth: 500.0)
 
+        // Then
         #expect(line.codeUnitRange == 0 ..< 3)
         #expect(!line.isTruncated)
     }
 
-    @Test func `glyph cache`() {
-        let cache = GlyphCache(capacity: 1024 * 1024)
-        #expect(cache?.capacity == 1024 * 1024)
+    @Test func `the default glyph cache has a capacity of 8 MB`() {
+        // When
+        let cache = GlyphCache.default
 
+        // Then
+        #expect(cache.capacity == 8 * 1024 * 1024)
+    }
+
+    @Test func `glyph cache keeps the images of a renderer`() throws {
+        // Given
+        let cache = try #require(GlyphCache(capacity: 1024 * 1024))
         let renderer = makeRenderer()
-        renderer.glyphCache = cache!
-        _ = renderer.glyphImage(forGlyph: 1)?.layer
-        #expect(cache!.size > 0)
+        renderer.glyphCache = cache
 
-        cache!.clear()
-        #expect(cache!.size == 0)
-        #expect(GlyphCache.default.capacity == 8 * 1024 * 1024)
+        // When
+        _ = renderer.glyphImage(forGlyph: 1)?.layer
+
+        // Then
+        #expect(cache.capacity == 1024 * 1024)
+        #expect(cache.size > 0)
+    }
+
+    @Test func `glyph cache is empty after it is cleared`() throws {
+        // Given
+        let cache = try #require(GlyphCache(capacity: 1024 * 1024))
+        let renderer = makeRenderer()
+        renderer.glyphCache = cache
+        _ = renderer.glyphImage(forGlyph: 1)?.layer
+        try #require(cache.size > 0)
+
+        // When
+        cache.clear()
+
+        // Then
+        #expect(cache.size == 0)
     }
 
     @Test func `the size of the glyph cache includes the layer of a glyph`() throws {
+        // Given
         let cache = try #require(GlyphCache(capacity: 1024 * 1024))
         let renderer = makeRenderer()
         renderer.glyphCache = cache
 
         let image = try #require(renderer.glyphImage(forGlyph: 1))
         let size = cache.size
-        #expect(size > 0)
+        try #require(size > 0)
 
+        // When
         // The cache sees the layer when the glyph is asked for again.
-        #expect(image.layer != nil)
+        let layer = image.layer
         _ = renderer.glyphImage(forGlyph: 1)
 
+        // Then
+        #expect(layer != nil)
         #expect(cache.size == size + image.width * image.height)
     }
 
     @Test func `drawn glyphs stay within the capacity of the glyph cache`() throws {
+        // Given
         let cache = try #require(GlyphCache(capacity: 16 * 1024))
         let renderer = makeRenderer()
         renderer.glyphCache = cache
         let line = makeTypesetter().makeSimpleLine(codeUnitRange: 0 ..< 3)
 
+        // When
         let pixels = try draw { (context) in
             context.translateBy(x: 10.0, y: line.ascent + 10.0)
 
@@ -293,12 +376,14 @@ struct DrawTests {
             }
         }
 
+        // Then
         #expect(inkCount(pixels) > 0)
         #expect(cache.size > 0)
         #expect(cache.size <= cache.capacity)
     }
 
     @Test func `a frame is first drawn by many threads at once`() throws {
+        // Given
         let resolver = FrameResolver()
         resolver.typesetter = makeTypesetter([.backgroundColor: UIColor.red, .underlineStyle: 1])
         resolver.frameWidth = 100.0
@@ -311,36 +396,41 @@ struct DrawTests {
         }
 
         let expected = try drawn(#require(resolver.makeFrame(codeUnitRange: 0 ..< 3)))
-        #expect(inkCount(expected) > 0)
+        try #require(inkCount(expected) > 0)
 
         for _ in 0 ..< 20 {
             let frame = try #require(resolver.makeFrame(codeUnitRange: 0 ..< 3))
             let failures = FailureCounter()
 
+            // When
             DispatchQueue.concurrentPerform(iterations: 8) { _ in
                 failures.record((try? drawn(frame)) == expected)
             }
 
+            // Then
             #expect(failures.value == 0)
         }
     }
 
     @Test func `slices of the glyphs of a run are drawn as they are`() throws {
+        // Given
         let run = makeTypesetter().makeSimpleLine(codeUnitRange: 0 ..< 3).runs[0]
         let renderer = makeRenderer()
         let range = 1 ..< 3
-
-        let box = renderer.computeInkBox(
-            forGlyphs: run.glyphIDs[range],
-            offsets: run.glyphOffsets[range],
-            advances: run.glyphAdvances[range]
-        )
         let expected = renderer.computeInkBox(
             forGlyphs: Array(run.glyphIDs)[range],
             offsets: Array(run.glyphOffsets)[range],
             advances: Array(run.glyphAdvances)[range]
         )
 
+        // When
+        let box = renderer.computeInkBox(
+            forGlyphs: run.glyphIDs[range],
+            offsets: run.glyphOffsets[range],
+            advances: run.glyphAdvances[range]
+        )
+
+        // Then
         #expect(box == expected)
         #expect(box.width > 0.0)
         #expect(box.width < run.computeInkBox(with: renderer).width)

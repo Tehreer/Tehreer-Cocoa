@@ -105,10 +105,14 @@ extension ViewTests {
 
         @Test
         func `a block view has a line of its own as tall as the view and its margins`() async throws {
+            // Given
             let block = FixedBlock(height: 120.0)
+
+            // When
             textView.attributedText = text(with: block)
             try await awaitFrame()
 
+            // Then
             let blockLine = line(of: block)!
 
             #expect(blockLine.isBlock)
@@ -122,10 +126,14 @@ extension ViewTests {
         }
 
         @Test func `the view of a block is as wide as the text without its margins`() async throws {
+            // Given
             let block = FixedBlock(height: 120.0)
+
+            // When
             textView.attributedText = text(with: block)
             try await awaitFrame()
 
+            // Then
             let blockLine = line(of: block)!
             let view = block.view
             #expect(view != nil)
@@ -142,6 +150,7 @@ extension ViewTests {
 
         @Test
         func `a block is on its own line even when it would fit the line before`() async throws {
+            // Given
             let block = FixedBlock(height: 20.0)
 
             let result = NSMutableAttributedString(string: "ab ")
@@ -150,9 +159,11 @@ extension ViewTests {
             result.append(marker)
             result.append(NSAttributedString(string: " cd"))
 
+            // When
             textView.attributedText = result
             try await awaitFrame()
 
+            // Then
             #expect(lines.count == 3)
             #expect(lines[1].isBlock)
             #expect(!lines[0].isBlock)
@@ -160,33 +171,44 @@ extension ViewTests {
         }
 
         @Test func `the line spacing does not apply to a block`() async throws {
+            // Given
             textView.lineHeightMultiplier = 2.0
             textView.extraLineSpacing = 10.0
 
             let block = FixedBlock(height: 100.0)
+
+            // When
             textView.attributedText = text(with: block)
             try await awaitFrame()
 
+            // Then
             expectClose(line(of: block)!.height, 110.0, within: 0.5)
         }
 
         // MARK: - Measured height
 
         @Test func `the height of a wrapping block is what the view measured to`() async throws {
+            // Given
             let block = WrappingBlock(contentHeight: 90.0)
+
+            // When
             textView.attributedText = text(with: block)
             try await awaitFrame()
 
+            // Then
             expectClose(line(of: block)!.height, 90.0, within: 0.5)
             expectClose(block.view?.frame.height ?? 0.0, 90.0, within: 0.5)
         }
 
         @Test func `a resize request frames the text again with the new height`() async throws {
+            // Given
             let block = WrappingBlock(contentHeight: 90.0)
             textView.attributedText = text(with: block)
             try await awaitFrame()
 
             let oldFrame = textView.textFrame!
+
+            // When
             block.contentHeight = 200.0
             block.setNeedsResize()
 
@@ -196,58 +218,72 @@ extension ViewTests {
             try await spin(0.2)
             textView.layoutIfNeeded()
 
+            // Then
             expectClose(line(of: block)!.height, 200.0, within: 0.5)
             expectClose(block.view?.frame.height ?? 0.0, 200.0, within: 0.5)
             #expect(block.view?.isHidden == false)
         }
 
         @Test func `a resize to the same height does not frame the text again`() async throws {
+            // Given
             let block = WrappingBlock(contentHeight: 90.0)
             textView.attributedText = text(with: block)
             try await awaitFrame()
 
             let oldFrame = textView.textFrame!
-            block.setNeedsResize()
 
+            // When
+            block.setNeedsResize()
             try await spin(0.5)
 
+            // Then
             // The same frame of Core, as an equal one could also come from a new layout.
             #expect(textView.textFrame?.trComposedFrame == oldFrame.trComposedFrame)
         }
 
-        @Test
-        func `the view is kept out of sight while it is resized unless the attachment says otherwise`() async throws {
+        @Test func `the view is kept out of sight while it is resized`() async throws {
+            // Given
             let block = WrappingBlock(contentHeight: 90.0)
             textView.attributedText = text(with: block)
             try await awaitFrame()
 
             let view = block.view!
-            #expect(view.frame.intersects(textView.container.visibleRect))
+            try #require(view.frame.intersects(textView.container.visibleRect))
 
+            // When
             block.contentHeight = 150.0
             textView.container.attachmentResizeRequested(block)
+
+            // Then
             #expect(view.isHidden)
 
             // It is shown again once it is where the new frame has put it.
             try await wait("the view to show") { !view.isHidden && view.frame.height == 150.0 }
+        }
 
-            // The other kind of attachment lets it be seen.
-            let stayer = WrappingBlock(contentHeight: 90.0)
-            stayer.hides = false
-            textView.attributedText = text(with: stayer)
+        @Test
+        func `the view is seen while it is resized if the attachment says so`() async throws {
+            // Given
+            let block = WrappingBlock(contentHeight: 90.0)
+            block.hides = false
+            textView.attributedText = text(with: block)
             try await awaitFrame()
 
-            let stayerView = stayer.view!
-            stayer.contentHeight = 150.0
-            textView.container.attachmentResizeRequested(stayer)
+            let view = block.view!
 
-            #expect(!stayerView.isHidden)
+            // When
+            block.contentHeight = 150.0
+            textView.container.attachmentResizeRequested(block)
+
+            // Then
+            #expect(!view.isHidden)
         }
 
         // MARK: - Inline
 
         @Test
         func `an inline view sits in the line and makes it taller than the text`() async throws {
+            // Given
             let box = InlineBox()
 
             let result = NSMutableAttributedString(string: "ab ")
@@ -256,9 +292,11 @@ extension ViewTests {
             result.append(marker)
             result.append(NSAttributedString(string: " cd"))
 
+            // When
             textView.attributedText = result
             try await awaitFrame()
 
+            // Then
             #expect(lines.count == 1)
 
             let textLine = lines[0]
@@ -275,83 +313,118 @@ extension ViewTests {
 
         // MARK: - Placement of views
 
-        @Test
-        func `views far from the screen are dropped and made again when they come back`() async throws {
+        private func scroll(to y: CGFloat) {
+            textView.setContentOffset(CGPoint(x: 0.0, y: y), animated: false)
+            textView.layoutIfNeeded()
+        }
+
+        @Test func `views far from the screen are dropped`() async throws {
+            // Given
             let block = FixedBlock(height: 120.0)
             textView.attributedText = text(with: block, before: 2, after: 80)
             try await awaitFrame()
 
-            #expect(block.view != nil)
-            #expect(block.loadCount == 1)
+            try #require(block.view != nil)
+            try #require(block.loadCount == 1)
 
-            textView.setContentOffset(
-                CGPoint(x: 0.0, y: textView.contentSize.height - 480.0),
-                animated: false
-            )
-            textView.layoutIfNeeded()
+            // When
+            scroll(to: textView.contentSize.height - 480.0)
 
+            // Then
             #expect(block.view == nil)
+        }
 
-            textView.setContentOffset(.zero, animated: false)
-            textView.layoutIfNeeded()
+        @Test func `dropped views are made again when they come back`() async throws {
+            // Given
+            let block = FixedBlock(height: 120.0)
+            textView.attributedText = text(with: block, before: 2, after: 80)
+            try await awaitFrame()
 
+            scroll(to: textView.contentSize.height - 480.0)
+            try #require(block.view == nil)
+
+            // When
+            scroll(to: 0.0)
+
+            // Then
             #expect(block.view != nil)
             #expect(block.loadCount == 2)
         }
 
-        @Test
-        func `the view prefetch distance makes the view before it is on the screen`() async throws {
-            let block = FixedBlock(height: 120.0)
+        /// Shows the block in a long text, with its line 100 points below the screen.
+        private func showBelowScreen(_ block: FixedBlock) async throws {
             textView.attributedText = text(with: block, before: 40, after: 40)
             try await awaitFrame()
+            try #require(block.view == nil)
 
             let blockLine = line(of: block)!
-            #expect(block.view == nil)
+            scroll(to: (blockLine.origin.y - blockLine.ascent) - 480.0 - 100.0)
+        }
 
-            textView.setContentOffset(
-                CGPoint(x: 0.0, y: (blockLine.origin.y - blockLine.ascent) - 480.0 - 100.0),
-                animated: false
-            )
-            textView.layoutIfNeeded()
-            #expect(block.view == nil)
+        @Test func `the view is not made before it is on the screen by default`() async throws {
+            // Given
+            let block = FixedBlock(height: 120.0)
 
+            // When
+            try await showBelowScreen(block)
+
+            // Then
+            #expect(block.view == nil)
+        }
+
+        @Test
+        func `the view prefetch distance makes the view before it is on the screen`() async throws {
+            // Given
+            let block = FixedBlock(height: 120.0)
+            try await showBelowScreen(block)
+
+            // When
             textView.viewAttachmentPrefetchDistance = 200.0
             textView.setNeedsLayout()
             textView.layoutIfNeeded()
+
+            // Then
             #expect(block.view != nil)
         }
 
         @Test
         func `an attachment that retains its view keeps it far from the screen`() async throws {
+            // Given
             let block = RetainedBlock()
             textView.attributedText = text(with: block, before: 2, after: 80)
             try await awaitFrame()
 
+            // When
             textView.setContentOffset(
                 CGPoint(x: 0.0, y: textView.contentSize.height - 480.0),
                 animated: false
             )
             textView.layoutIfNeeded()
 
+            // Then
             #expect(block.view != nil)
         }
 
         @Test
         func `the view of an attachment that is not in the new text is removed`() async throws {
+            // Given
             let block = FixedBlock(height: 120.0)
             textView.attributedText = text(with: block)
             try await awaitFrame()
 
             let view = block.view!
-            #expect(view.superview === textView.container)
+            try #require(view.superview === textView.container)
 
+            // When
             try await show(urduText(10))
 
+            // Then
             #expect(block.view == nil)
             #expect(view.superview == nil)
         }
 
         @Test func `the view is kept while the text is framed again`() async throws {
+            // Given
             let block = FixedBlock(height: 120.0)
             textView.attributedText = text(with: block)
             try await awaitFrame()
@@ -359,6 +432,7 @@ extension ViewTests {
             let view = block.view!
             let oldFrame = textView.textFrame!
 
+            // When
             textView.extraLineSpacing = 6.0
             try await wait("the reframe") {
                 textView.textFrame != nil && textView.textFrame != oldFrame
@@ -366,6 +440,7 @@ extension ViewTests {
             try await spin(0.2)
             textView.layoutIfNeeded()
 
+            // Then
             #expect(block.view === view)
             #expect(block.loadCount == 1)
         }
@@ -396,13 +471,16 @@ extension ViewTests {
         }
 
         @Test func `an attachment has a view in each text view that shows it`() async throws {
+            // Given
             let block = FixedBlock(height: 120.0)
             let source = text(with: block)
             textView.attributedText = source
             try await awaitFrame()
 
+            // When
             let other = try await showInAnother(source)
 
+            // Then
             #expect(blockViews(in: textView).count == 1)
             #expect(blockViews(in: other).count == 1)
             #expect(block.loadCount == 2)
@@ -411,14 +489,18 @@ extension ViewTests {
 
         @Test
         func `a text view leaves the view that another one made for the attachment`() async throws {
+            // Given
             let block = FixedBlock(height: 120.0)
             let source = text(with: block)
             textView.attributedText = source
             try await awaitFrame()
 
             let other = try await showInAnother(source)
+
+            // When
             try await show(urduText(10))
 
+            // Then
             #expect(blockViews(in: textView).isEmpty)
             #expect(blockViews(in: other).count == 1)
             #expect(block.view != nil)
@@ -427,15 +509,19 @@ extension ViewTests {
 
         @Test
         func `a measured attachment has a view in each text view that shows it`() async throws {
+            // Given
             let block = WrappingBlock(contentHeight: 90.0)
             let source = text(with: block)
+
+            // When
             textView.attributedText = source
             try await awaitFrame()
-
             let first = try #require(block.view)
+
             let other = try await showInAnother(source)
             let second = try #require(block.view)
 
+            // Then
             #expect(first.superview === textView.container)
             #expect(second.superview === other.container)
         }
@@ -443,16 +529,20 @@ extension ViewTests {
         // MARK: - Geometry
 
         @Test func `the rect of a view attachment is the room of its view`() async throws {
+            // Given
             let block = FixedBlock(height: 120.0)
             textView.attributedText = text(with: block)
             try await awaitFrame()
 
+            // When
             let rect = textView.rects(for: block).first!
 
+            // Then
             #expect(rect == block.view!.frame)
         }
 
         @Test func `touches reach the view of a block and not the lines under it`() async throws {
+            // Given
             let block = FixedBlock(height: 120.0)
             textView.attributedText = text(with: block)
             try await awaitFrame()
@@ -460,17 +550,32 @@ extension ViewTests {
             let view = block.view!
             let center = CGPoint(x: view.frame.midX, y: view.frame.midY)
 
-            #expect(textView.hitTest(center, with: nil) === view)
+            // When
+            let touched = textView.hitTest(center, with: nil)
 
-            // Scrolling the lines about does not bring them over the view.
-            textView.setContentOffset(CGPoint(x: 0.0, y: 5.0), animated: false)
-            textView.layoutIfNeeded()
+            // Then
+            #expect(touched === view)
+        }
 
-            let moved = CGPoint(x: view.frame.midX, y: view.frame.midY)
-            #expect(textView.hitTest(moved, with: nil) === view)
+        @Test func `scrolling does not bring the lines over the view of a block`() async throws {
+            // Given
+            let block = FixedBlock(height: 120.0)
+            textView.attributedText = text(with: block)
+            try await awaitFrame()
+
+            let view = block.view!
+
+            // When
+            scroll(to: 5.0)
+            let center = CGPoint(x: view.frame.midX, y: view.frame.midY)
+            let touched = textView.hitTest(center, with: nil)
+
+            // Then
+            #expect(touched === view)
         }
 
         @Test func `text under the view of a block is inert`() async throws {
+            // Given
             let block = FixedBlock(height: 120.0)
             let source = NSMutableAttributedString(attributedString: text(with: block))
             source.addAttribute(
@@ -482,8 +587,12 @@ extension ViewTests {
             textView.attributedText = source
             try await awaitFrame()
 
+            // When
             let center = CGPoint(x: block.view!.frame.midX, y: block.view!.frame.midY)
-            #expect(textView.container.interactionTarget(at: center) == nil)
+            let target = textView.container.interactionTarget(at: center)
+
+            // Then
+            #expect(target == nil)
         }
     }
 }

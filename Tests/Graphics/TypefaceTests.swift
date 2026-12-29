@@ -24,41 +24,67 @@ struct TypefaceTests {
     }
 
     @Test func tables() throws {
+        // Given
         let typeface = try makeTypeface("Roboto-Regular.abc.ttf")
-        let size = typeface.sizeOfTable("head")
 
+        // When
+        let size = typeface.sizeOfTable("head")
+        let whole = typeface.dataOfTable("head")
+        let part = typeface.dataOfTable("head", offset: 4, length: 8)
+        let end = typeface.dataOfTable("head", offset: size - 2, length: 8)
+        let afterEnd = typeface.dataOfTable("head", offset: size, length: 8)
+        let missingSize = typeface.sizeOfTable("ZZZZ")
+        let missing = typeface.dataOfTable("ZZZZ")
+
+        // Then
         #expect(size > 0)
-        #expect(typeface.dataOfTable("head")?.count == size)
-        #expect(typeface.dataOfTable("head", offset: 4, length: 8)?.count == 8)
-        #expect(typeface.dataOfTable("head", offset: size - 2, length: 8)?.count == 2)
-        #expect(typeface.dataOfTable("head", offset: size, length: 8) == nil)
-        #expect(typeface.sizeOfTable("ZZZZ") == 0)
-        #expect(typeface.dataOfTable("ZZZZ") == nil)
+        #expect(whole?.count == size)
+        #expect(part?.count == 8)
+        #expect(end?.count == 2)
+        #expect(afterEnd == nil)
+        #expect(missingSize == 0)
+        #expect(missing == nil)
     }
 
     @Test func `is variable`() throws {
-        try #expect(!makeTypeface("Roboto-Regular.abc.ttf").isVariable)
-        try #expect(makeTypeface("Roboto-Variable.abc.ttf").isVariable)
+        // When
+        let fixed = try makeTypeface("Roboto-Regular.abc.ttf")
+        let variable = try makeTypeface("Roboto-Variable.abc.ttf")
+
+        // Then
+        #expect(!fixed.isVariable)
+        #expect(variable.isVariable)
     }
 
     @Test func `scalable and strikes`() throws {
+        // When
         let outline = try makeTypeface("Roboto-Regular.abc.ttf")
+        let emoji = try makeTypeface("NotoColorEmoji-CBDT.flags.ttf")
+
+        // Then
         #expect(outline.isScalable)
         #expect(outline.bitmapStrikes.isEmpty)
 
-        let emoji = try makeTypeface("NotoColorEmoji-CBDT.flags.ttf")
         #expect(!emoji.isScalable)
         #expect(!emoji.bitmapStrikes.isEmpty)
     }
 
     @Test func `glyph names`() throws {
+        // Given
         // The names come from the post table of the font.
         let typeface = try makeTypeface("Roboto-Regular.names.ttf")
 
-        #expect(typeface.glyphName(forGlyph: 1) == "a")
-        #expect(typeface.glyphName(forGlyph: 0) == ".notdef")
-        #expect(typeface.glyphName(forGlyph: 100) == nil)
-        #expect(typeface.variantGlyphID(forCodePoint: 0x61, selector: 0xFE00) == 0)
+        // When
+        let letter = typeface.glyphName(forGlyph: 1)
+        let notdef = typeface.glyphName(forGlyph: 0)
+        let outOfRange = typeface.glyphName(forGlyph: 100)
+        let variant = typeface.variantGlyphID(forCodePoint: 0x61, selector: 0xFE00)
+
+        // Then
+        #expect(letter == "a")
+        #expect(notdef == ".notdef")
+        #expect(outOfRange == nil)
+        #expect(variant == 0)
         #expect(!TehreerCore.version.isEmpty)
     }
 }

@@ -76,10 +76,12 @@ xcodebuild build -project Demo/Demo.xcodeproj -scheme TehreerDemo -destination '
 - Tests: `RendererTests`, `TypesetterTests`, `TypesetterTextTests`, `DrawTests` (pixel counts on a bitmap), `TypefaceManagerTests` (unregister in `deinit`; the manager is process-global), `TypefaceTests`, `FontFileTests`, `SFNTTableTests`, `TTextView*Tests` (nested in `ViewTests`), `LazyTextManagerTests` (the SwiftUI `ScrollableText`), `ReplacementManagerTests`. Fixtures are the fonts of Core. Add a test for every bridged capability, next to the neighbouring one.
 - Writing tests (Swift Testing, not XCTest):
   - The name is a sentence in backticks: ``@Test func `a link is found under its text`()``. Run one with ``-only-testing:'TehreerCocoaTests/TypefaceTests/`glyph names`()'``; a view suite is `TehreerCocoaTests/ViewTests/TTextViewTests`.
+  - The body has the sections `// Given`, `// When` and `// Then`, once each and in this order. `// Given` is left out when there is nothing to set up. A second scenario or a next step is another test, whose `// Given` brings the state about; setup that tests share goes in a private helper. Only a loop over inputs has `// When` and `// Then` inside it.
+  - An action is made under `// When` and its result is kept in a constant; `// Then` only checks. A condition that the setup relies on is a `try #require` under `// Given`, not an `#expect`.
   - Suites run in parallel in one process. A suite that touches process-global state is `.serialized`, and a suite that shows a view is nested in `ViewTests`, which is.
   - Wait by suspending (`TTextViewFixture.wait`, `Task.sleep`), never by running a run loop: the test is a job of the main queue, so nothing else that is on the queue would run.
   - Threads that a test makes itself record into a `FailureCounter`; an `#expect` that fails there is not reported for the test.
   - Compare with a tolerance through `expectClose`, and convert literal arithmetic, as in `#expect(line.width == CGFloat(1114.0 + 1149.0))`. The macro takes the arithmetic as `Double`: `==` then fails for equal values, and a call that has it as an argument, `#expect(contains(x, 1.0 + 2.0))`, **checks nothing**.
-  - The result of a mutating call is compared, `#expect(text.append("c") == true)`, as the macro cannot make the call by itself.
+  - The result of a mutating call is kept first, `let isAppended = text.append("c")`, as the macro cannot make the call by itself.
   - The build of the tests must have no warnings either. "Result of call is unused" in an `#expect` means that it checks nothing.
 - Commit only when asked; tag `[lib]`/`[test]`; stage explicit files (not `.build/`).

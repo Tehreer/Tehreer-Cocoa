@@ -83,34 +83,50 @@ extension ViewTests {
         }
 
         @Test func `there is no shadow by default`() throws {
+            // When
             let label = makeLabel()
 
+            // Then
             #expect(label.shadowRadius == 0.0)
             #expect(label.shadowDx == 0.0)
             #expect(label.shadowDy == 0.0)
             try #expect(shadowBox(of: label).isNull)
         }
 
-        @Test func `the shadow is at its offset from the text`() throws {
+        @Test func `the shadow is drawn as it is set`() throws {
+            // Given
             let label = makeLabel()
+
+            // When
             label.shadowRadius = 1.0
             label.shadowDx = 4.0
             label.shadowDy = 4.0
             label.shadowColor = .blue
 
+            // Then
             #expect(label.shadowRadius == 1.0)
             #expect(label.shadowDx == 4.0)
             #expect(label.shadowDy == 4.0)
             #expect(label.shadowColor == .blue)
+            try #expect(!shadowBox(of: label).isNull)
+        }
 
+        @Test func `the shadow is at its offset from the text`() throws {
+            // Given
+            let label = makeLabel()
+            label.shadowRadius = 1.0
+            label.shadowDx = 4.0
+            label.shadowDy = 4.0
+            label.shadowColor = .blue
             let near = try shadowBox(of: label)
-            #expect(!near.isNull)
 
-            // Positive offsets are to the right and to the bottom.
+            // When
             label.shadowDx = 24.0
             label.shadowDy = 14.0
             let far = try shadowBox(of: label)
 
+            // Then
+            // Positive offsets are to the right and to the bottom.
             expectClose(far.maxX - near.maxX, 20.0, within: 2.0)
             expectClose(far.maxY - near.maxY, 10.0, within: 2.0)
         }

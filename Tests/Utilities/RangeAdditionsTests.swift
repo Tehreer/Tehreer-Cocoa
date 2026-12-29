@@ -20,17 +20,26 @@ import Testing
 
 struct RangeAdditionsTests {
     @Test func `code units of a range of a string`() throws {
+        // Given
         let string = "a\u{1F44D}b \u{06A9}\u{064E}"
         let emoji = try #require(string.range(of: "\u{1F44D}"))
         let word = try #require(string.range(of: "\u{06A9}\u{064E}"))
 
-        #expect(Range(codeUnitsOf: emoji, in: string) == 1 ..< 3)
-        #expect(Range(codeUnitsOf: word, in: string) == 5 ..< 7)
-        #expect(Range(codeUnitsOf: string.startIndex ..< string.endIndex, in: string) == 0 ..< 7)
-        #expect(Range(codeUnitsOf: emoji.upperBound ..< emoji.upperBound, in: string) == 3 ..< 3)
+        // When
+        let ofEmoji = Range(codeUnitsOf: emoji, in: string)
+        let ofWord = Range(codeUnitsOf: word, in: string)
+        let ofWhole = Range(codeUnitsOf: string.startIndex ..< string.endIndex, in: string)
+        let ofEmpty = Range(codeUnitsOf: emoji.upperBound ..< emoji.upperBound, in: string)
+
+        // Then
+        #expect(ofEmoji == 1 ..< 3)
+        #expect(ofWord == 5 ..< 7)
+        #expect(ofWhole == 0 ..< 7)
+        #expect(ofEmpty == 3 ..< 3)
     }
 
     @Test func `a range found in a substring is of the source string`() throws {
+        // Given
         let string = "\u{1F44D} abc abc"
         let algorithm = try #require(BidiAlgorithm(string: string))
         let paragraph = try #require(
@@ -39,6 +48,10 @@ struct RangeAdditionsTests {
         let line = try #require(paragraph.makeLine(codeUnitRange: 6 ..< 10))
         let word = try #require(line.substring.range(of: "abc"))
 
-        #expect(Range(codeUnitsOf: word, in: string) == 7 ..< 10)
+        // When
+        let range = Range(codeUnitsOf: word, in: string)
+
+        // Then
+        #expect(range == 7 ..< 10)
     }
 }

@@ -77,139 +77,170 @@ struct RendererTests {
     }
 
     @Test func `glyph path`() throws {
+        // Given
         let renderer = try makeRenderer()
-        let path = try #require(renderer.glyphPath(for: 1))
-        let box = path.boundingBox
+        let withoutTypeface = Renderer()
 
+        // When
+        let path = try #require(renderer.glyphPath(for: 1))
+        let missing = withoutTypeface.glyphPath(for: 1)
+
+        // Then
         // The path is in pixels, and points downward from the baseline.
+        let box = path.boundingBox
         #expect(!box.isEmpty)
         #expect(box.minY < 0.0)
         #expect(box.maxY < 5.0)
         #expect(box.width < 100.0)
 
         // A glyph without a typeface has no path.
-        #expect(Renderer().glyphPath(for: 1) == nil)
+        #expect(missing == nil)
     }
 
     @Test func `glyph images`() throws {
+        // Given
         let renderer = try makeRenderer()
-        let image = try #require(renderer.glyphImage(forGlyph: 1))
+        let withoutTypeface = Renderer()
 
+        // When
+        let image = try #require(renderer.glyphImage(forGlyph: 1))
+        let layer = try #require(image.layer)
+        let stroke = try #require(renderer.strokeImage(forGlyph: 1))
+        let missingImage = withoutTypeface.glyphImage(forGlyph: 1)
+        let missingStroke = withoutTypeface.strokeImage(forGlyph: 1)
+
+        // Then
         #expect(image.format == .alpha)
         #expect(image.width > 0)
         #expect(image.height > 0)
         // The top is the distance above the baseline.
         #expect(image.top > 0)
 
-        let layer = try #require(image.layer)
         #expect(layer.size == CGSize(width: image.width, height: image.height))
         // The layer is made once, and kept with the image.
         #expect(image.layer === layer)
 
-        let stroke = try #require(renderer.strokeImage(forGlyph: 1))
         #expect(stroke.format == .alpha)
         #expect(stroke.width > image.width)
         #expect(stroke.layer != nil)
 
-        // A glyph without an image, and a renderer without a typeface, give no image.
-        #expect(Renderer().glyphImage(forGlyph: 1) == nil)
-        #expect(Renderer().strokeImage(forGlyph: 1) == nil)
+        // A renderer without a typeface gives no image.
+        #expect(missingImage == nil)
+        #expect(missingStroke == nil)
     }
 
     @Test func `glyph image is a value that outlives the renderer`() throws {
+        // Given
         var image: GlyphImage?
 
         do {
             image = try makeRenderer().glyphImage(forGlyph: 1)
         }
 
-        // The image keeps its pixels after the renderer that made it is gone, and the copies of it
-        // share the layer that is made the first time that one of them is asked.
+        // When
         let copy = try #require(image)
         image = nil
 
+        // Then
+        // The image keeps its pixels after the renderer that made it is gone, and the copies of it
+        // share the layer that is made the first time that one of them is asked.
         let first = copy
         let layer = try #require(copy.layer)
         #expect(first.layer === layer)
         #expect(layer.size == CGSize(width: copy.width, height: copy.height))
+    }
 
-        // Many threads ask for the layer of a new image at once, and all of them get the same one.
+    @Test func `many threads get the same layer of a glyph image`() throws {
+        // Given
         let fresh = try #require(makeRenderer().glyphImage(forGlyph: 2))
         let layers = ImageLayers()
 
+        // When
         DispatchQueue.concurrentPerform(iterations: 400) { _ in
             let local = fresh
             layers.add(local.layer)
         }
 
+        // Then
         #expect(layers.count == 400)
         #expect(layers.allAreSame)
     }
 
     @Test func `run path`() throws {
+        // Given
         let renderer = try makeRenderer()
         let ids: [GlyphID] = [1, 2]
         let offsets = [CGPoint.zero, CGPoint.zero]
         let advances: [CGFloat] = [50.0, 50.0]
+        let single = try #require(renderer.glyphPath(for: 2))
 
+        // When
         let path = try #require(renderer.generatePath(
             glyphIDs: ids,
             offsets: offsets,
             advances: advances
         ))
-        let single = try #require(renderer.glyphPath(for: 2))
 
+        // Then
         // The second glyph is moved by the advance of the first one.
         expectClose(path.boundingBox.maxX, single.boundingBox.maxX + 50.0, within: 1.0)
         expectClose(path.boundingBox.minY, single.boundingBox.minY, within: 1.0)
     }
 
     @Test func `bounding boxes`() throws {
+        // Given
         let renderer = try makeRenderer()
 
+        // When
         let glyphBox = renderer.computeInkBox(forGlyph: 1)
-        #expect(!glyphBox.isEmpty)
-        #expect(glyphBox.minY < 0.0)
-
         let runBox = renderer.computeInkBox(
             forGlyphs: [1, 2] as [GlyphID],
             offsets: [CGPoint.zero, CGPoint.zero],
             advances: [50.0, 50.0] as [CGFloat]
         )
-        #expect(runBox.width > glyphBox.width)
-
         let empty = renderer.computeInkBox(
             forGlyphs: [] as [GlyphID],
             offsets: [] as [CGPoint],
             advances: [] as [CGFloat]
         )
+
+        // Then
+        #expect(!glyphBox.isEmpty)
+        #expect(glyphBox.minY < 0.0)
+        #expect(runBox.width > glyphBox.width)
         #expect(empty.isNull)
     }
 
     @Test func `drawing fills pixels`() throws {
+        // Given
         let renderer = try makeRenderer()
 
+        // When
         let pixels = try draw(width: 200, height: 200) { (context) in
             context.translateBy(x: 50.0, y: 150.0)
             renderer.drawGlyphs(in: context, glyphIDs: [1] as [GlyphID],
                                 offsets: [CGPoint.zero], advances: [50.0] as [CGFloat])
         }
 
+        // Then
         let columns = try #require(inkedColumns(pixels, width: 200))
         #expect(columns.lowerBound >= 45)
         #expect(columns.upperBound < 110)
     }
 
     @Test func `fill color`() throws {
+        // Given
         let renderer = try makeRenderer()
         renderer.foregroundColor = UIColor(red: 1.0, green: 0.0, blue: 0.0, alpha: 1.0)
 
+        // When
         let pixels = try draw(width: 200, height: 200) { (context) in
             context.translateBy(x: 50.0, y: 150.0)
             renderer.drawGlyphs(in: context, glyphIDs: [1] as [GlyphID],
                                 offsets: [CGPoint.zero], advances: [50.0] as [CGFloat])
         }
 
+        // Then
         // Where the glyph is solid, it is red.
         var hasRed = false
         for index in stride(from: 0, to: pixels.count, by: 4) {
@@ -222,9 +253,11 @@ struct RendererTests {
     }
 
     @Test func `right to left runs go left of the origin`() throws {
+        // Given
         let renderer = try makeRenderer()
         renderer.writingDirection = .rightToLeft
 
+        // When
         let pixels = try draw(width: 300, height: 200) { (context) in
             context.translateBy(x: 200.0, y: 150.0)
             renderer.drawGlyphs(in: context, glyphIDs: [1, 2] as [GlyphID],
@@ -232,12 +265,14 @@ struct RendererTests {
                                 advances: [50.0, 50.0] as [CGFloat])
         }
 
+        // Then
         let columns = try #require(inkedColumns(pixels, width: 300))
         #expect(columns.upperBound <= 205)
         #expect(columns.lowerBound >= 95)
     }
 
     @Test func `stroke styles`() throws {
+        // Given
         let renderer = try makeRenderer()
         renderer.strokeRadius = 2.0
 
@@ -251,10 +286,12 @@ struct RendererTests {
             }
         }
 
+        // When
         let fill = try render(.fill)
         let stroke = try render(.stroke)
         let both = try render(.fillStroke)
 
+        // Then
         #expect(fill != stroke)
         #expect(fill != both)
 
@@ -266,9 +303,11 @@ struct RendererTests {
     }
 
     @Test func `render scale`() throws {
+        // Given
         let renderer = try makeRenderer()
         renderer.renderScale = 2.0
 
+        // When
         // The context is scaled by the render scale as well, so the glyph keeps its size.
         let pixels = try draw(width: 400, height: 400, scale: 2.0) { (context) in
             context.translateBy(x: 50.0, y: 150.0)
@@ -276,43 +315,52 @@ struct RendererTests {
                                 offsets: [CGPoint.zero], advances: [50.0] as [CGFloat])
         }
 
+        // Then
         let columns = try #require(inkedColumns(pixels, width: 400))
         #expect(columns.lowerBound >= 90)
         #expect(columns.upperBound < 220)
     }
 
     @Test func `tiny glyphs are not drawn`() throws {
+        // Given
         let renderer = try makeRenderer()
         renderer.typeSize = 0.0
 
+        // When
         let pixels = try draw(width: 100, height: 100) { (context) in
             context.translateBy(x: 20.0, y: 50.0)
             renderer.drawGlyphs(in: context, glyphIDs: [1] as [GlyphID],
                                 offsets: [CGPoint.zero], advances: [50.0] as [CGFloat])
         }
 
+        // Then
         #expect(inkedColumns(pixels, width: 100) == nil)
     }
 
     @Test func `color font draws in color`() throws {
+        // Given
         let renderer = try makeRenderer(fontName: "COLRv0.extents.ttf")
         renderer.typeSize = 100.0
 
+        // When
         let pixels = try draw(width: 300, height: 300) { (context) in
             context.translateBy(x: 20.0, y: 200.0)
             renderer.drawGlyphs(in: context, glyphIDs: [13] as [GlyphID],
                                 offsets: [CGPoint.zero], advances: [100.0] as [CGFloat])
         }
 
+        // Then
         #expect(inkedColumns(pixels, width: 300) != nil)
     }
 
     @Test func `drawing from threads`() throws {
+        // Given
         let typeface = try #require(makeRenderer().typeface)
         let group = DispatchGroup()
         let queue = DispatchQueue(label: "renderer", attributes: .concurrent)
         let failures = FailureCounter()
 
+        // When
         for _ in 0 ..< 8 {
             queue.async(group: group) {
                 let local = Renderer()
@@ -331,12 +379,16 @@ struct RendererTests {
         }
 
         group.wait()
+
+        // Then
         #expect(failures.value == 0)
     }
 
-    @Test func `properties are read from Core`() {
+    @Test func `default properties`() {
+        // When
         let renderer = Renderer()
 
+        // Then
         #expect(renderer.typeSize == 16.0)
         #expect(renderer.scaleX == 1.0)
         #expect(renderer.strokeRadius == 0.5)
@@ -346,7 +398,13 @@ struct RendererTests {
         #expect(renderer.strokeCap == .butt)
         #expect(renderer.strokeJoin == .round)
         #expect(renderer.writingDirection == .leftToRight)
+    }
 
+    @Test func `properties are read back as they were set`() {
+        // Given
+        let renderer = Renderer()
+
+        // When
         renderer.typeSize = 30.0
         renderer.obliqueness = 0.25
         renderer.renderScale = 2.0
@@ -361,6 +419,7 @@ struct RendererTests {
         renderer.shadowColor = UIColor(red: 1.0, green: 0.0, blue: 0.0, alpha: 1.0)
         renderer.foregroundColor = UIColor(red: 0.0, green: 0.0, blue: 1.0, alpha: 1.0)
 
+        // Then
         #expect(renderer.typeSize == 30.0)
         #expect(renderer.obliqueness == 0.25)
         #expect(renderer.renderScale == 2.0)

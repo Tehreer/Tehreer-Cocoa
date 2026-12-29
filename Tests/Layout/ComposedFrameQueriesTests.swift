@@ -36,18 +36,27 @@ struct ComposedFrameQueriesTests {
     }
 
     @Test func `frame is a value that outlives the resolver`() throws {
+        // Given
         // The resolver and the typesetter that it was given are gone when the frame is used.
         let frame = try makeFrame()
+
+        // When
         let copy = frame
+        let same = try makeFrame()
 
+        // Then
         #expect(frame == copy)
-        try #expect(frame == makeFrame())
+        #expect(frame == same)
+    }
 
-        // The copies make and share the lines, even when they are first asked on many threads.
-        let lineCount = frame.lines.count
+    @Test func `copies of a frame share the lines on many threads`() throws {
+        // Given
+        let lineCount = try makeFrame().lines.count
         let fresh = try makeFrame()
         let failures = FailureCounter()
 
+        // When
+        // The copies make and share the lines, even when they are first asked on many threads.
         DispatchQueue.concurrentPerform(iterations: 400) { _ in
             let local = fresh
             let lines = local.lines
@@ -59,6 +68,7 @@ struct ComposedFrameQueriesTests {
             )
         }
 
+        // Then
         #expect(failures.value == 0)
     }
 
@@ -81,21 +91,39 @@ struct ComposedFrameQueriesTests {
         return try #require(resolver.makeFrame(codeUnitRange: 0 ..< text.length))
     }
 
-    @Test func `equality is by content`() throws {
+    @Test func `frames that are resolved separately from the same input are equal`() throws {
+        // Given
         let string = String(repeating: "abc ", count: 20)
+
+        // When
         let frame = try makeFrame(string)
         let same = try makeFrame(string)
 
-        // Frames, lines and runs that are resolved separately from the same input are equal.
+        // Then
         #expect(frame == same)
         #expect(Array(frame.lines) == Array(same.lines))
         #expect(Array(frame.lines[0].runs) == Array(same.lines[0].runs))
         #expect(frame.lines[0] != frame.lines[1])
+    }
 
-        // The width of the frame, the text, and the looks of a part of it make a difference.
-        try #expect(frame != makeFrame(string, width: 200.0))
-        try #expect(frame != makeFrame(string + "abc"))
+    @Test func `frames of another width or text are not equal`() throws {
+        // Given
+        let string = String(repeating: "abc ", count: 20)
+        let frame = try makeFrame(string)
 
+        // When
+        let wider = try makeFrame(string, width: 200.0)
+        let longer = try makeFrame(string + "abc")
+
+        // Then
+        #expect(frame != wider)
+        #expect(frame != longer)
+    }
+
+    @Test func `frames with other looks of a part of the text are not equal`() throws {
+        // Given
+        let string = String(repeating: "abc ", count: 20)
+        let frame = try makeFrame(string)
         let looks: [[NSAttributedString.Key: Any]] = [
             [.typeSize: CGFloat(21.0)],
             [.foregroundColor: UIColor.red],
@@ -105,8 +133,10 @@ struct ComposedFrameQueriesTests {
         ]
 
         for attributes in looks {
+            // When
             let changed = try makeFrame(string, adding: attributes)
 
+            // Then
             #expect(frame != changed, "\(attributes.keys)")
             #expect(frame.lines[0] != changed.lines[0], "\(attributes.keys)")
             #expect(frame.lines[0].runs[0] != changed.lines[0].runs[0], "\(attributes.keys)")
@@ -114,21 +144,30 @@ struct ComposedFrameQueriesTests {
     }
 
     @Test func `selection rects follow the lines`() throws {
+        // Given
         let frame = try makeFrame()
-        #expect(frame.lines.count > 2)
+        try #require(frame.lines.count > 2)
 
+        // When
         let rects = frame.selectionRects(forCodeUnitRange: 0 ..< 80)
+        let ofEmptyRange = frame.selectionRects(forCodeUnitRange: 5 ..< 5)
+
+        // Then
         #expect(rects.count >= frame.lines.count)
-        #expect(frame.selectionRects(forCodeUnitRange: 5 ..< 5).isEmpty)
+        #expect(ofEmptyRange.isEmpty)
 
         let first = try #require(rects.first)
         expectClose(first.minY, frame.lines[0].origin.y - frame.lines[0].ascent, within: 0.01)
     }
 
     @Test func `selection rects leave out the trailing whitespace`() throws {
+        // Given
         let frame = try makeFrame()
+
+        // When
         let rects = frame.selectionRects(forCodeUnitRange: 0 ..< 80)
 
+        // Then
         // The lines break at spaces, so each of them but the last hangs one out of its margin.
         for line in frame.lines.dropLast() {
             #expect(line.trailingWhitespaceExtent > 0.0)
@@ -141,13 +180,17 @@ struct ComposedFrameQueriesTests {
     }
 
     @Test func `runs that touch are in one selection rect`() throws {
+        // Given
         // The first three letters have a size of their own, which makes them another run.
         let frame = try makeFrame("abcabc", adding: [.typeSize: CGFloat(24.0)])
         let line = frame.lines[0]
         let edges = line.visualEdges(forCodeUnitRange: 1 ..< 5)
-        #expect(edges.count == 4)
+        try #require(edges.count == 4)
 
+        // When
         let rects = frame.selectionRects(forCodeUnitRange: 1 ..< 5)
+
+        // Then
         #expect(rects.count == 1)
 
         let rect = try #require(rects.first)
@@ -157,11 +200,15 @@ struct ComposedFrameQueriesTests {
     }
 
     @Test func `pieces that are apart have their own selection rects`() throws {
+        // Given
         // The paragraph is from right to left, so 'c' is between the selected pieces.
         let frame = try makeFrame("\u{0627}\u{0628} abc")
-        #expect(frame.lines.count == 1)
+        try #require(frame.lines.count == 1)
 
+        // When
         let rects = frame.selectionRects(forCodeUnitRange: 1 ..< 5)
+
+        // Then
         #expect(rects.count == 2)
 
         let first = try #require(rects.first)
@@ -170,15 +217,24 @@ struct ComposedFrameQueriesTests {
     }
 
     @Test func `index of code unit hits the start of cluster`() throws {
+        // Given
         let frame = try makeFrame()
         let line = frame.lines[0]
         let point = CGPoint(x: line.origin.x + 1.0, y: line.origin.y - line.ascent / 2.0)
 
-        #expect(frame.indexOfCodeUnit(at: point) == 0)
+        // When
+        let index = frame.indexOfCodeUnit(at: point)
+
+        // Then
+        #expect(index == 0)
     }
 
     @Test func `version is defined by Core`() {
-        #expect(!TehreerCore.version.isEmpty)
-        #expect(TehreerCore.version.contains("."))
+        // When
+        let version = TehreerCore.version
+
+        // Then
+        #expect(!version.isEmpty)
+        #expect(version.contains("."))
     }
 }

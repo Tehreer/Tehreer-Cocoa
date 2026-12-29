@@ -38,25 +38,32 @@ struct StyledTextManagerTests {
 
     @available(iOS 15.0, *)
     @Test func `the size is that of the text in a wider container`() throws {
+        // Given
         let manager = manager(textAlignment: .trailing)
+
+        // When
         let size = try #require(
             manager.determineFrameSize(for: CGSize(width: 600.0, height: 400.0))
         )
 
+        // Then
         #expect(size.width > 0.0 && size.width < 600.0)
         #expect(size.height > 0.0 && size.height < 400.0)
     }
 
     @available(iOS 15.0, *)
     @Test func `the lines are aligned in the whole width of the view`() throws {
+        // Given
         let manager = manager(textAlignment: .trailing)
         let size = try #require(
             manager.determineFrameSize(for: CGSize(width: 600.0, height: 400.0))
         )
 
         for width in [size.width, 600.0] {
+            // When
             manager.refreshLayout(forSize: CGSize(width: width, height: size.height))
 
+            // Then
             let frame = try #require(manager.textFrame)
             #expect(frame.lines.count == 1)
             expectClose(frame.width, width, within: 0.01)

@@ -51,9 +51,13 @@ struct LineLocatorTests {
     }
 
     @Test func `boxes cover the lines`() throws {
+        // Given
         let frame = try makeFrame()
+
+        // When
         let locator = try #require(LineLocator(frame: frame, renderer: makeRenderer()))
 
+        // Then
         #expect(locator.lineCount == frame.lines.count)
         #expect(locator.lineCount > 5)
 
@@ -67,6 +71,7 @@ struct LineLocatorTests {
     }
 
     @Test func `lines match a scan of all boxes`() throws {
+        // Given
         let frame = try makeFrame()
         let locator = try #require(LineLocator(frame: frame, renderer: makeRenderer()))
         let boxes = (0 ..< locator.lineCount).map { locator.box(ofLineAt: $0) }
@@ -75,31 +80,65 @@ struct LineLocatorTests {
             let rect = CGRect(x: 0.0, y: top, width: 150.0, height: 90.0)
             let expected = boxes.indices.filter { boxes[$0].intersects(rect) }
 
-            #expect(lines(locator, in: rect).sorted() == expected, "at \(top)")
-        }
+            // When
+            let found = lines(locator, in: rect)
 
-        #expect(lines(locator, in: CGRect(x: 0.0, y: 1.0e7, width: 10.0, height: 10.0)).isEmpty)
+            // Then
+            #expect(found.sorted() == expected, "at \(top)")
+        }
     }
 
-    @Test func `found lines reuse the array`() throws {
+    @Test func `no lines are found below the frame`() throws {
+        // Given
         let frame = try makeFrame()
         let locator = try #require(LineLocator(frame: frame, renderer: makeRenderer()))
 
-        var indexes: [Int] = []
-        locator.findLines(in: CGRect(x: 0.0, y: 0.0, width: 150.0, height: frame.height), into: &indexes)
-        #expect(indexes.count == locator.lineCount)
+        // When
+        let found = lines(locator, in: CGRect(x: 0.0, y: 1.0e7, width: 10.0, height: 10.0))
 
+        // Then
+        #expect(found.isEmpty)
+    }
+
+    @Test func `all lines are found in the whole frame`() throws {
+        // Given
+        let frame = try makeFrame()
+        let locator = try #require(LineLocator(frame: frame, renderer: makeRenderer()))
+
+        // When
+        let found = lines(locator, in: CGRect(x: 0.0, y: 0.0, width: 150.0, height: frame.height))
+
+        // Then
+        #expect(found.count == locator.lineCount)
+    }
+
+    @Test func `found lines reuse the array`() throws {
+        // Given
+        let frame = try makeFrame()
+        let locator = try #require(LineLocator(frame: frame, renderer: makeRenderer()))
+        let whole = CGRect(x: 0.0, y: 0.0, width: 150.0, height: frame.height)
+        let top = CGRect(x: 0.0, y: 0.0, width: 150.0, height: 30.0)
+
+        var indexes: [Int] = []
+        locator.findLines(in: whole, into: &indexes)
         let capacity = indexes.capacity
-        locator.findLines(in: CGRect(x: 0.0, y: 0.0, width: 150.0, height: 30.0), into: &indexes)
+
+        // When
+        locator.findLines(in: top, into: &indexes)
+
+        // Then
         #expect(indexes.count < locator.lineCount)
         #expect(indexes.capacity == capacity)
     }
 
     @Test func `enumeration can be stopped`() throws {
+        // Given
         let frame = try makeFrame()
         let locator = try #require(LineLocator(frame: frame, renderer: makeRenderer()))
 
         var count = 0
+
+        // When
         locator.enumerateLines(in: CGRect(
             x: 0.0,
             y: 0.0,
@@ -110,20 +149,25 @@ struct LineLocatorTests {
             stop = true
         }
 
+        // Then
         #expect(count == 1)
     }
 
     @Test func `first line below`() throws {
+        // Given
         let frame = try makeFrame()
         let locator = try #require(LineLocator(frame: frame, renderer: makeRenderer()))
         let line = frame.lines[3]
-
-        #expect(locator.indexOfFirstLine(below: -10.0) == 0)
-
         let top = line.origin.y - line.ascent
-        let index = try #require(locator.indexOfFirstLine(below: top + 1.0))
-        #expect(index == 2 || index == 3)
 
-        #expect(locator.indexOfFirstLine(below: 1.0e7) == nil)
+        // When
+        let belowNegative = locator.indexOfFirstLine(below: -10.0)
+        let belowTop = try #require(locator.indexOfFirstLine(below: top + 1.0))
+        let belowAll = locator.indexOfFirstLine(below: 1.0e7)
+
+        // Then
+        #expect(belowNegative == 0)
+        #expect(belowTop == 2 || belowTop == 3)
+        #expect(belowAll == nil)
     }
 }

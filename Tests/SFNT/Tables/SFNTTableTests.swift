@@ -24,30 +24,38 @@ struct SFNTTableTests {
     }
 
     @Test func tables() throws {
+        // Given
         let typeface = try makeTypeface()
 
+        // When
         let head = try #require(HeadTable(typeface: typeface))
+        let maxp = try #require(MaxpTable(typeface: typeface))
+        let hhea = try #require(HheaTable(typeface: typeface))
+        let os2 = try #require(OS2Table(typeface: typeface))
+        let post = try #require(PostTable(typeface: typeface))
+
+        // Then
         #expect(head.unitsPerEm == typeface.unitsPerEm)
         #expect(head.magicNumber == 0x5F0F3CF5)
 
-        let maxp = try #require(MaxpTable(typeface: typeface))
         #expect(maxp.numGlyphs == typeface.glyphCount)
 
-        let hhea = try #require(HheaTable(typeface: typeface))
         #expect(Int(hhea.ascender) == typeface.ascent)
 
-        let os2 = try #require(OS2Table(typeface: typeface))
         #expect(os2.panose.count == 10)
 
-        let post = try #require(PostTable(typeface: typeface))
         #expect(post.numberOfGlyphs == typeface.glyphCount)
         #expect(post.glyphName(at: 1) == "a")
     }
 
     @Test func `name table`() throws {
+        // Given
         let typeface = try makeTypeface()
+
+        // When
         let table = try #require(NameTable(typeface: typeface))
 
+        // Then
         #expect(table.recordCount > 0)
 
         let family = table.records.first { $0.nameID == 1 && $0.string != nil }
@@ -55,20 +63,33 @@ struct SFNTTableTests {
     }
 
     @Test func `code points`() {
-        #expect(CodePoint.bidiClass(of: "a") == .leftToRight)
-        #expect(CodePoint.bidiClass(of: "\u{0627}") == .arabicLetter)
-        #expect(CodePoint.generalCategory(of: "A") == .uppercaseLetter)
-        #expect(CodePoint.script(of: "\u{0627}") == .arabic)
-        #expect(CodePoint.mirror(of: "(") == ")")
-        #expect(CodePoint.mirror(of: "a") == nil)
-        #expect(Script.arabic.unicodeTag == "Arab")
+        // When
+        let latinClass = CodePoint.bidiClass(of: "a")
+        let arabicClass = CodePoint.bidiClass(of: "\u{0627}")
+        let category = CodePoint.generalCategory(of: "A")
+        let script = CodePoint.script(of: "\u{0627}")
+        let mirror = CodePoint.mirror(of: "(")
+        let missingMirror = CodePoint.mirror(of: "a")
+        let tag = Script.arabic.unicodeTag
+
+        // Then
+        #expect(latinClass == .leftToRight)
+        #expect(arabicClass == .arabicLetter)
+        #expect(category == .uppercaseLetter)
+        #expect(script == .arabic)
+        #expect(mirror == ")")
+        #expect(missingMirror == nil)
+        #expect(tag == "Arab")
     }
 
     @Test func `bidi classes`() throws {
+        // Given
         let algorithm = try #require(BidiAlgorithm(string: "a\u{0627}1"))
 
-        #expect(
-            Array(algorithm.characterBidiClasses) == [.leftToRight, .arabicLetter, .europeanNumber]
-        )
+        // When
+        let classes = Array(algorithm.characterBidiClasses)
+
+        // Then
+        #expect(classes == [.leftToRight, .arabicLetter, .europeanNumber])
     }
 }

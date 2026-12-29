@@ -32,9 +32,11 @@ struct BidiParagraphTests {
         ))
     }
 
-    @Test func `levels and runs`() throws {
+    @Test func `levels and logical runs`() throws {
+        // When
         let paragraph = try makeParagraph(of: text)
 
+        // Then
         #expect(paragraph.codeUnitRange == 0 ..< 7)
         #expect(paragraph.baseLevel == 0)
         #expect(Array(paragraph.embeddingLevels) == [0, 0, 0, 0, 1, 1, 1])
@@ -43,21 +45,47 @@ struct BidiParagraphTests {
         let runs = Array(paragraph.logicalRuns)
         #expect(runs.map { $0.codeUnitRange } == [0 ..< 4, 4 ..< 7])
         #expect(runs.map { $0.embeddingLevel } == [0, 1])
+    }
 
+    @Test func `visual runs of a line`() throws {
+        // Given
+        let paragraph = try makeParagraph(of: text)
+
+        // When
         let line = try #require(paragraph.makeLine(codeUnitRange: 0 ..< 7))
-        #expect(line.visualRuns.map { $0.codeUnitRange } == [0 ..< 4, 4 ..< 7])
-        #expect(paragraph.makeLine(codeUnitRange: 9 ..< 12) == nil)
 
-        try #expect(makeParagraph(of: text, direction: .rightToLeft).baseLevel == 1)
+        // Then
+        #expect(line.visualRuns.map { $0.codeUnitRange } == [0 ..< 4, 4 ..< 7])
+    }
+
+    @Test func `there is no line after the end of a paragraph`() throws {
+        // Given
+        let paragraph = try makeParagraph(of: text)
+
+        // When
+        let line = paragraph.makeLine(codeUnitRange: 9 ..< 12)
+
+        // Then
+        #expect(line == nil)
+    }
+
+    @Test func `base level of a right to left paragraph`() throws {
+        // When
+        let paragraph = try makeParagraph(of: text, direction: .rightToLeft)
+
+        // Then
+        #expect(paragraph.baseLevel == 1)
     }
 
     @Test func `paragraph is a value that outlives the algorithm`() throws {
+        // Given
         var paragraph: BidiParagraph?
 
         do {
             paragraph = try makeParagraph(of: text)
         }
 
+        // When
         // The paragraph keeps the levels and the string after the algorithm that made it is gone,
         // and so does a collection that was taken from it after the paragraph itself is gone.
         var copy = paragraph
@@ -66,18 +94,22 @@ struct BidiParagraphTests {
         let levels = try #require(copy).embeddingLevels
         copy = nil
 
+        // Then
         #expect(Array(levels) == [0, 0, 0, 0, 1, 1, 1])
         #expect(levels[4] == 1)
     }
 
     @Test func `line is a value that outlives the paragraph`() throws {
+        // Given
         let mirrored = "\u{05D0}(\u{05D1})"
         var line: BidiLine?
 
         do {
-            line = try makeParagraph(of: mirrored, direction: .rightToLeft).makeLine(codeUnitRange: 0 ..< 4)
+            let paragraph = try makeParagraph(of: mirrored, direction: .rightToLeft)
+            line = paragraph.makeLine(codeUnitRange: 0 ..< 4)
         }
 
+        // When
         // The line keeps its runs and the string after the paragraph and the algorithm that made it
         // are gone, and so do the sequences that were taken from it.
         var copy = line
@@ -88,77 +120,121 @@ struct BidiParagraphTests {
         let range = try #require(copy).codeUnitRange
         copy = nil
 
+        // Then
         #expect(range == 0 ..< 4)
         #expect(runs.map { $0.codeUnitRange } == [0 ..< 4])
         #expect(runs.map { $0.embeddingLevel } == [1])
         #expect(pairs.map { $0.codeUnitIndex } == [1, 3])
         #expect(pairs.map { $0.actualCodePoint } == ["(", ")"])
         #expect(pairs.map { $0.pairingCodePoint } == [")", "("])
-
-        // Every iterator has a locator of its own, which moves on without the others.
-        let first = pairs.makeIterator()
-        let second = pairs.makeIterator()
-        #expect(first.next()?.codeUnitIndex == 1)
-        #expect(first.next()?.codeUnitIndex == 3)
-        #expect(first.next() == nil)
-        #expect(second.next()?.codeUnitIndex == 1)
     }
 
-    @Test func `runs and pairs are equal by their values`() throws {
+    @Test func `iterators of mirroring pairs move on without each other`() throws {
+        // Given
+        let paragraph = try makeParagraph(of: "\u{05D0}(\u{05D1})", direction: .rightToLeft)
+        let pairs = try #require(paragraph.makeLine(codeUnitRange: 0 ..< 4)).mirroringPairs
+        let first = pairs.makeIterator()
+        let second = pairs.makeIterator()
+
+        // When
+        let ofFirst = [first.next(), first.next(), first.next()]
+        let ofSecond = second.next()
+
+        // Then
+        #expect(ofFirst.map { $0?.codeUnitIndex } == [1, 3, nil])
+        #expect(ofSecond?.codeUnitIndex == 1)
+    }
+
+    @Test func `runs are equal by their values`() throws {
+        // When
         let runs = try Array(makeParagraph(of: text).logicalRuns)
         let same = try Array(makeParagraph(of: text).logicalRuns)
+        let other = try Array(makeParagraph(of: "abd \u{05D0}\u{05D1}\u{05D2}").logicalRuns)
 
+        // Then
         #expect(runs == same)
         #expect(Set(runs + same).count == 2)
         #expect(runs[0] != runs[1])
 
         // The text counts too, though the range and the level are the same.
-        let other = try Array(makeParagraph(of: "abd \u{05D0}\u{05D1}\u{05D2}").logicalRuns)
         #expect(runs[0] != other[0])
         #expect(runs[1] == other[1])
+    }
 
+    @Test func `pairs are equal by their values`() throws {
+        // Given
         func pairs(of string: String) throws -> [BidiPair] {
             let paragraph = try makeParagraph(of: string, direction: .rightToLeft)
 
             return Array(try #require(paragraph.makeLine(codeUnitRange: 0 ..< 4)).mirroringPairs)
         }
 
+        // When
         let mirrored = try pairs(of: "\u{05D0}(\u{05D1})")
-        try #expect(mirrored == pairs(of: "\u{05D1}(\u{05D0})"))
-        try #expect(mirrored != pairs(of: "\u{05D0}[\u{05D1}]"))
+        let same = try pairs(of: "\u{05D1}(\u{05D0})")
+        let other = try pairs(of: "\u{05D0}[\u{05D1}]")
+
+        // Then
+        #expect(mirrored == same)
+        #expect(mirrored != other)
         #expect(Set(mirrored).count == 2)
     }
 
     @Test func `paragraphs are equal by their text and levels`() throws {
+        // Given
         let paragraph = try makeParagraph(of: text)
+
+        // When
         let copy = paragraph
+        let same = try makeParagraph(of: text)
+        let rtl = try makeParagraph(of: text, direction: .rightToLeft)
+        let otherText = try makeParagraph(of: "abd \u{05D0}\u{05D1}\u{05D2}")
+        let shorter = try makeParagraph(of: "abc \u{05D0}\u{05D1}")
 
+        // Then
         #expect(paragraph == copy)
-        try #expect(paragraph == makeParagraph(of: text))
-        try #expect(paragraph != makeParagraph(of: text, direction: .rightToLeft))
-        try #expect(paragraph != makeParagraph(of: "abd \u{05D0}\u{05D1}\u{05D2}"))
-        try #expect(paragraph != makeParagraph(of: "abc \u{05D0}\u{05D1}"))
+        #expect(paragraph == same)
+        #expect(paragraph != rtl)
+        #expect(paragraph != otherText)
+        #expect(paragraph != shorter)
+    }
 
-        // The base level counts too, though the levels are the same.
+    @Test func `paragraphs of the same levels are not equal if their base levels differ`() throws {
+        // Given
         let hebrew = "\u{05D0}\u{05D1}"
+
+        // When
         let nested = try makeParagraph(of: hebrew, direction: .leftToRight)
         let plain = try makeParagraph(of: hebrew, direction: .rightToLeft)
+
+        // Then
         #expect(Array(nested.embeddingLevels) == Array(plain.embeddingLevels))
         #expect(nested != plain)
+    }
 
-        // The text around a paragraph does not count, but its place does.
+    @Test
+    func `the place of a paragraph counts in its equality but not the text around it`() throws {
+        // Given
         func part(of source: String, at range: Range<Int>) throws -> BidiParagraph {
             let algorithm = try #require(BidiAlgorithm(string: source))
 
-            return try #require(algorithm.makeParagraph(codeUnitRange: range, direction: .leftToRight))
+            return try #require(
+                algorithm.makeParagraph(codeUnitRange: range, direction: .leftToRight)
+            )
         }
 
+        // When
         let first = try part(of: "x\n\(text)", at: 2 ..< 9)
-        try #expect(first == part(of: "y\n\(text)", at: 2 ..< 9))
-        try #expect(first != part(of: "xy\n\(text)", at: 3 ..< 10))
+        let otherAround = try part(of: "y\n\(text)", at: 2 ..< 9)
+        let moved = try part(of: "xy\n\(text)", at: 3 ..< 10)
+
+        // Then
+        #expect(first == otherAround)
+        #expect(first != moved)
     }
 
     @Test func `lines are equal by their text and runs`() throws {
+        // Given
         func line(
             of text: String,
             at range: Range<Int>,
@@ -170,27 +246,39 @@ struct BidiParagraphTests {
         }
 
         let first = try line(of: text, at: 1 ..< 6)
-        let copy = first
 
+        // When
+        let copy = first
+        let same = try line(of: text, at: 1 ..< 6)
+        let shorter = try line(of: text, at: 1 ..< 5)
+        let rtl = try line(of: text, at: 1 ..< 6, direction: .rightToLeft)
+        let otherText = try line(of: "abd \u{05D0}\u{05D1}\u{05D2}", at: 1 ..< 6)
+        let otherAround = try line(of: "xbc \u{05D0}\u{05D1}\u{05D3}", at: 1 ..< 6)
+
+        // Then
         #expect(first == copy)
-        try #expect(first == line(of: text, at: 1 ..< 6))
-        try #expect(first != line(of: text, at: 1 ..< 5))
-        try #expect(first != line(of: text, at: 1 ..< 6, direction: .rightToLeft))
-        try #expect(first != line(of: "abd \u{05D0}\u{05D1}\u{05D2}", at: 1 ..< 6))
+        #expect(first == same)
+        #expect(first != shorter)
+        #expect(first != rtl)
+        #expect(first != otherText)
 
         // The text around the line does not count.
-        try #expect(first == line(of: "xbc \u{05D0}\u{05D1}\u{05D3}", at: 1 ..< 6))
+        #expect(first == otherAround)
     }
 
     @Test func `substrings are slices of the source string`() throws {
+        // Given
         let source = "x\n\(text)"
         let algorithm = try #require(BidiAlgorithm(string: source))
+
+        // When
         let paragraph = try #require(algorithm.makeParagraph(
             codeUnitRange: 2 ..< source.utf16.count,
             direction: .leftToRight
         ))
         let line = try #require(paragraph.makeLine(codeUnitRange: 3 ..< 8))
 
+        // Then
         #expect(paragraph.substring == text)
         #expect(line.substring == "bc \u{05D0}\u{05D1}")
         #expect(source[paragraph.substring.startIndex...] == text)
@@ -201,9 +289,11 @@ struct BidiParagraphTests {
     }
 
     @Test func `paragraph is used from many threads`() throws {
+        // Given
         let paragraph = try makeParagraph(of: text)
         let failures = FailureCounter()
 
+        // When
         DispatchQueue.concurrentPerform(iterations: 400) { _ in
             let local = paragraph
             let line = local.makeLine(codeUnitRange: 0 ..< 7)
@@ -216,6 +306,7 @@ struct BidiParagraphTests {
             )
         }
 
+        // Then
         #expect(failures.value == 0)
     }
 }

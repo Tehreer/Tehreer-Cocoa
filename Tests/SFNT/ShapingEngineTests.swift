@@ -33,8 +33,11 @@ struct ShapingEngineTests {
         return engine
     }
 
-    @Test func `defaults and round trips`() throws {
+    @Test func `default properties`() {
+        // When
         let engine = ShapingEngine()
+
+        // Then
         #expect(engine.typeface == nil)
         #expect(engine.typeSize == 16.0)
         #expect(engine.scriptTag == "DFLT")
@@ -42,10 +45,15 @@ struct ShapingEngineTests {
         #expect(engine.writingDirection == .leftToRight)
         #expect(engine.shapingOrder == .forward)
         #expect(engine.openTypeFeatures.isEmpty)
+    }
 
+    @Test func `properties are read back as they were set`() throws {
+        // Given
         let fontFile = try #require(FontFile(path: TestFonts.path("Roboto-Regular.abc.ttf")))
         let typeface = fontFile.typefaces[0]
+        let engine = ShapingEngine()
 
+        // When
         engine.typeface = typeface
         engine.typeSize = 24.5
         engine.scriptTag = "arab"
@@ -54,6 +62,7 @@ struct ShapingEngineTests {
         engine.shapingOrder = .backward
         engine.openTypeFeatures = ["liga": 0, "kern": 1]
 
+        // Then
         #expect(engine.typeface === typeface)
         #expect(engine.typeSize == 24.5)
         #expect(engine.scriptTag == "arab")
@@ -61,20 +70,39 @@ struct ShapingEngineTests {
         #expect(engine.writingDirection == .rightToLeft)
         #expect(engine.shapingOrder == .backward)
         #expect(engine.openTypeFeatures == ["liga": 0, "kern": 1])
+    }
 
-        #expect(ShapingEngine.languageTag(forName: "ur-PK") == "URD ")
+    @Test func `language tag of a language name`() {
+        // Given
+        let name = "ur-PK"
+
+        // When
+        let tag = ShapingEngine.languageTag(forName: name)
+
+        // Then
+        #expect(tag == "URD ")
     }
 
     @Test func `default directions`() {
-        #expect(ShapingEngine.defaultDirectionForScript("latn") == .leftToRight)
-        #expect(ShapingEngine.defaultDirectionForScript("arab") == .rightToLeft)
-        #expect(ShapingEngine.defaultDirectionForScript("hebr") == .rightToLeft)
+        // When
+        let latin = ShapingEngine.defaultDirectionForScript("latn")
+        let arabic = ShapingEngine.defaultDirectionForScript("arab")
+        let hebrew = ShapingEngine.defaultDirectionForScript("hebr")
+
+        // Then
+        #expect(latin == .leftToRight)
+        #expect(arabic == .rightToLeft)
+        #expect(hebrew == .rightToLeft)
     }
 
     @Test func `shaping forward`() throws {
+        // Given
         let engine = try makeEngine()
+
+        // When
         let result = engine.shape(string: "abc", codeUnitRange: 0 ..< 3)
 
+        // Then
         #expect(result.codeUnitRange == 0 ..< 3)
         #expect(!result.isBackward)
         #expect(Array(result.glyphIDs) == [1, 2, 3])
@@ -84,35 +112,55 @@ struct ShapingEngineTests {
     }
 
     @Test func `shaping a range`() throws {
+        // Given
         let engine = try makeEngine()
+
+        // When
         let result = engine.shape(string: "xabcx", codeUnitRange: 1 ..< 4)
 
+        // Then
         #expect(result.codeUnitRange == 1 ..< 4)
         #expect(Array(result.glyphIDs) == [1, 2, 3])
         #expect(result.substring == "abc")
     }
 
     @Test func `results are equal by the text that was shaped`() throws {
+        // Given
         let engine = try makeEngine()
+
+        // When
         let result = engine.shape(string: "xabcx", codeUnitRange: 1 ..< 4)
+        let same = engine.shape(string: "yabcy", codeUnitRange: 1 ..< 4)
+        let moved = engine.shape(string: "xxabc", codeUnitRange: 2 ..< 5)
 
-        #expect(result == engine.shape(string: "yabcy", codeUnitRange: 1 ..< 4))
-        #expect(result != engine.shape(string: "xxabc", codeUnitRange: 2 ..< 5))
+        // Then
+        #expect(result == same)
+        #expect(result != moved)
+    }
 
-        // Both show the missing glyph.
+    @Test func `results of separate characters that show the missing glyph are not equal`() throws {
+        // Given
+        let engine = try makeEngine()
+
+        // When
         let x = engine.shape(string: "x", codeUnitRange: 0 ..< 1)
         let y = engine.shape(string: "y", codeUnitRange: 0 ..< 1)
+
+        // Then
         #expect(Array(x.glyphIDs) == Array(y.glyphIDs))
         #expect(x != y)
     }
 
     @Test func `shaping a range that splits a surrogate pair`() throws {
+        // Given
         let engine = try makeEngine()
 
-        // Each half is a code unit of its own, so the result has as many as its range.
         for range in [1 ..< 2, 2 ..< 3, 0 ..< 2, 2 ..< 4] {
+            // When
             let result = engine.shape(string: "a\u{1F44D}b", codeUnitRange: range)
 
+            // Then
+            // Each half is a code unit of its own, so the result has as many as its range.
             #expect(result.codeUnitRange == range)
             #expect(result.clusterMap.count == range.count)
             #expect(result.clusterMap.allSatisfy { result.glyphIDs.indices.contains($0) })
@@ -120,97 +168,156 @@ struct ShapingEngineTests {
     }
 
     @Test func `missing glyphs`() throws {
+        // Given
         let engine = try makeEngine()
+
+        // When
         let result = engine.shape(string: "a b", codeUnitRange: 0 ..< 3)
 
+        // Then
         #expect(Array(result.glyphIDs) == [1, 0, 2])
         #expect(Array(result.glyphAdvances) == [1114.0, 908.0, 1149.0])
     }
 
     @Test func `type size scales advances`() throws {
+        // Given
         let engine = try makeEngine()
         engine.typeSize = 1024.0
 
+        // When
         let result = engine.shape(string: "ab", codeUnitRange: 0 ..< 2)
+
+        // Then
         #expect(Array(result.glyphAdvances) == [557.0, 574.5])
     }
 
-    @Test func `right to left and backward`() throws {
+    @Test func `shaping from right to left`() throws {
+        // Given
         let engine = try makeEngine()
         engine.writingDirection = .rightToLeft
 
-        // The text is in its logical order, as it is shaped forward. Only the pen moves left.
-        let rtl = engine.shape(string: "abc", codeUnitRange: 0 ..< 3)
-        #expect(!rtl.isBackward)
-        #expect(Array(rtl.glyphIDs) == [1, 2, 3])
-        #expect(Array(rtl.clusterMap) == [0, 1, 2])
-        #expect(rtl.makeCaretEdges(caretStops: nil) == [3335.0, 2221.0, 1072.0, 0.0])
+        // When
+        let result = engine.shape(string: "abc", codeUnitRange: 0 ..< 3)
 
-        // Backward order reads the text from its end, which a left to right direction flips back.
+        // Then
+        // The text is in its logical order, as it is shaped forward. Only the pen moves left.
+        #expect(!result.isBackward)
+        #expect(Array(result.glyphIDs) == [1, 2, 3])
+        #expect(Array(result.clusterMap) == [0, 1, 2])
+        #expect(result.makeCaretEdges(caretStops: nil) == [3335.0, 2221.0, 1072.0, 0.0])
+    }
+
+    @Test func `shaping backward`() throws {
+        // Given
+        let engine = try makeEngine()
         engine.writingDirection = .leftToRight
         engine.shapingOrder = .backward
 
-        let backward = engine.shape(string: "abc", codeUnitRange: 0 ..< 3)
-        #expect(backward.isBackward)
-        #expect(Array(backward.glyphIDs) == [3, 2, 1])
-        #expect(Array(backward.clusterMap) == [2, 1, 0])
+        // When
+        let result = engine.shape(string: "abc", codeUnitRange: 0 ..< 3)
+
+        // Then
+        // Backward order reads the text from its end, which a left to right direction flips back.
+        #expect(result.isBackward)
+        #expect(Array(result.glyphIDs) == [3, 2, 1])
+        #expect(Array(result.clusterMap) == [2, 1, 0])
     }
 
     @Test func `caret edges`() throws {
+        // Given
         let engine = try makeEngine()
         let result = engine.shape(string: "abc", codeUnitRange: 0 ..< 3)
 
-        #expect(result.makeCaretEdges(caretStops: nil) == [0.0, 1114.0, 2263.0, 3335.0])
+        // When
+        let everyEdge = result.makeCaretEdges(caretStops: nil)
+        let withoutSecond = result.makeCaretEdges(caretStops: [true, false, true])
+        let withoutFirst = result.makeCaretEdges(caretStops: [false, true, true])
+        let withoutThird = result.makeCaretEdges(caretStops: [true, true, false])
+
+        // Then
+        #expect(everyEdge == [0.0, 1114.0, 2263.0, 3335.0])
 
         // Without a caret stop before a cluster, the edge before it is the one after the cluster
         // that comes first.
-        #expect(
-            result.makeCaretEdges(caretStops: [true, false, true]) == [0.0, 1114.0, 1114.0, 3335.0]
-        )
-        #expect(
-            result.makeCaretEdges(caretStops: [false, true, true]) == [0.0, 0.0, 2263.0, 3335.0]
-        )
-        #expect(
-            result.makeCaretEdges(caretStops: [true, true, false]) == [0.0, 1114.0, 2263.0, 3335.0]
-        )
+        #expect(withoutSecond == [0.0, 1114.0, 1114.0, 3335.0])
+        #expect(withoutFirst == [0.0, 0.0, 2263.0, 3335.0])
+        #expect(withoutThird == [0.0, 1114.0, 2263.0, 3335.0])
     }
 
     @Test func `result outlives engine`() throws {
+        // Given
         var engine: ShapingEngine? = try makeEngine()
         let result = engine!.shape(string: "abc", codeUnitRange: 0 ..< 3)
+
+        // When
         engine = nil
 
+        // Then
         #expect(Array(result.glyphIDs) == [1, 2, 3])
     }
 
-    @Test func `result is a value`() throws {
+    @Test func `a copy of a result is equal to it`() throws {
+        // Given
+        let result = try makeEngine().shape(string: "abc", codeUnitRange: 0 ..< 3)
+
+        // When
+        let copy = result
+
+        // Then
+        #expect(copy == result)
+    }
+
+    @Test func `the glyphs of a result outlive it`() throws {
+        // Given
+        var result: ShapingResult? = try makeEngine().shape(string: "abc", codeUnitRange: 0 ..< 3)
+        let glyphs = try #require(result).glyphIDs
+
+        // When
+        result = nil
+
+        // Then
+        #expect(Array(glyphs) == [1, 2, 3])
+    }
+
+    @Test func `results that are shaped separately are equal by what they hold`() throws {
+        // Given
         let engine = try makeEngine()
         let result = engine.shape(string: "abc", codeUnitRange: 0 ..< 3)
 
-        // A copy shares the glyphs of Core, and outlives the result that it was copied from.
-        var copy: ShapingResult? = result
-        #expect(copy == result)
+        // When
+        let same = engine.shape(string: "abc", codeUnitRange: 0 ..< 3)
+        let moved = engine.shape(string: "xabc", codeUnitRange: 1 ..< 4)
+        let otherText = engine.shape(string: "abd", codeUnitRange: 0 ..< 3)
+        let shorter = engine.shape(string: "ab", codeUnitRange: 0 ..< 2)
 
-        let glyphs = copy!.glyphIDs
-        copy = nil
-        #expect(Array(glyphs) == [1, 2, 3])
+        // Then
+        #expect(same == result)
+        #expect(moved.glyphIDs.count == 3)
+        #expect(moved != result)
+        #expect(otherText != result)
+        #expect(shorter != result)
+    }
 
-        // A result that was shaped again is equal to the first one, by what it holds.
-        #expect(engine.shape(string: "abc", codeUnitRange: 0 ..< 3) == result)
-        #expect(engine.shape(string: "xabc", codeUnitRange: 1 ..< 4).glyphIDs.count == 3)
-        #expect(engine.shape(string: "xabc", codeUnitRange: 1 ..< 4) != result)
-        #expect(engine.shape(string: "abd", codeUnitRange: 0 ..< 3) != result)
-        #expect(engine.shape(string: "ab", codeUnitRange: 0 ..< 2) != result)
+    @Test func `results of another direction are not equal`() throws {
+        // Given
+        let engine = try makeEngine()
+        let result = engine.shape(string: "abc", codeUnitRange: 0 ..< 3)
 
+        // When
         engine.writingDirection = .rightToLeft
-        #expect(engine.shape(string: "abc", codeUnitRange: 0 ..< 3) != result)
+        let rtl = engine.shape(string: "abc", codeUnitRange: 0 ..< 3)
+
+        // Then
+        #expect(rtl != result)
     }
 
     @Test func `result is used from many threads`() throws {
+        // Given
         let engine = try makeEngine()
         let result = engine.shape(string: "abc", codeUnitRange: 0 ..< 3)
         let wrong = FailureCounter()
 
+        // When
         DispatchQueue.concurrentPerform(iterations: 400) { _ in
             let copy = result
             wrong.record(
@@ -220,14 +327,19 @@ struct ShapingEngineTests {
             )
         }
 
+        // Then
         #expect(wrong.value == 0)
     }
 
     @Test func features() throws {
+        // Given
         let engine = try makeEngine()
         engine.openTypeFeatures = ["kern": 0, "liga": 1]
 
+        // When
         let result = engine.shape(string: "abc", codeUnitRange: 0 ..< 3)
+
+        // Then
         #expect(Array(result.glyphIDs) == [1, 2, 3])
     }
 }
