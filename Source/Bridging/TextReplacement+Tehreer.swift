@@ -50,7 +50,7 @@ private final class ReplacementBox {
 extension TextReplacement {
     /// Creates the replacement of Core for this replacement, which the caller owns. Core only uses
     /// its room to lay out the line, while the drawing is left to the wrapper.
-    func makeCoreReplacement(isBlock: Bool) -> TRReplacementRef? {
+    func makeTRReplacement(isBlock: Bool) -> TRReplacementRef? {
         var callbacks = TRReplacementCallbacks()
         callbacks.computeRoom = { (user, layoutWidth, room) in
             let box = Unmanaged<ReplacementBox>.fromOpaque(user!).takeUnretainedValue()
@@ -65,11 +65,11 @@ extension TextReplacement {
         let kind = isBlock ? TRReplacementKind(TRReplacementKindBlock)
                            : TRReplacementKind(TRReplacementKindInline)
 
-        guard let core = TRReplacementCreate(&callbacks, box.toOpaque(), kind) else {
+        guard let trReplacement = TRReplacementCreate(&callbacks, box.toOpaque(), kind) else {
             box.release()
             return nil
         }
 
-        return core
+        return trReplacement
     }
 }

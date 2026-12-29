@@ -52,7 +52,7 @@ public final class BidiAlgorithm {
     public static let maxLevel: UInt8 = 125
 
     private let buffer: BidiBuffer
-    private let algorithm: SBAlgorithmRef
+    private let sbAlgorithm: SBAlgorithmRef
 
     /// Creates a bidi algorithm object for the specified string.
     ///
@@ -69,11 +69,11 @@ public final class BidiAlgorithm {
             stringBuffer: UnsafeMutableRawPointer(mutating: buffer.data),
             stringLength: SBUInteger(buffer.length))
 
-        algorithm = SBAlgorithmCreate(&codepointSequence)
+        sbAlgorithm = SBAlgorithmCreate(&codepointSequence)
     }
 
     deinit {
-        SBAlgorithmRelease(algorithm)
+        SBAlgorithmRelease(sbAlgorithm)
     }
 
     /// The bidirectional classes of the characters of the string, represented by UTF-16 code unit
@@ -97,7 +97,7 @@ public final class BidiAlgorithm {
         let suggestedLength = SBUInteger(codeUnitRange.count)
         var actualLength: SBUInteger = 0
 
-        SBAlgorithmGetParagraphBoundary(algorithm,
+        SBAlgorithmGetParagraphBoundary(sbAlgorithm,
                                         paragraphOffset, suggestedLength,
                                         &actualLength, nil)
 
@@ -144,9 +144,14 @@ public final class BidiAlgorithm {
         let paragraphOffset = SBUInteger(codeUnitRange.lowerBound)
         let suggestedLength = SBUInteger(codeUnitRange.count)
         let inputLevel = SBLevel(baseLevel)
-        let paragraph = SBAlgorithmCreateParagraph(algorithm, paragraphOffset, suggestedLength, inputLevel)
+        let sbParagraph = SBAlgorithmCreateParagraph(
+            sbAlgorithm,
+            paragraphOffset,
+            suggestedLength,
+            inputLevel
+        )
 
-        return BidiParagraph(buffer: buffer, paragraph: paragraph!)
+        return BidiParagraph(buffer: buffer, sbParagraph: sbParagraph!)
     }
 }
 
@@ -178,7 +183,7 @@ extension BidiAlgorithm {
         public subscript(index: Int) -> BidiClass {
             precondition(index >= 0 && index < count, .indexOutOfRange)
 
-            let types = SBAlgorithmGetBidiTypesPtr(owner.algorithm)!
+            let types = SBAlgorithmGetBidiTypesPtr(owner.sbAlgorithm)!
             return BidiClass(rawValue: Int(types[index])) ?? .unknown
         }
     }

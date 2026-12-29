@@ -24,37 +24,37 @@ import Foundation
 public struct BidiParagraph: Sendable {
     final class Storage: @unchecked Sendable {
         let buffer: BidiBuffer
-        let paragraph: SBParagraphRef
+        let sbParagraph: SBParagraphRef
 
         /// Takes over the reference of the paragraph of SheenBidi.
-        init(buffer: BidiBuffer, paragraph: SBParagraphRef) {
+        init(buffer: BidiBuffer, sbParagraph: SBParagraphRef) {
             self.buffer = buffer
-            self.paragraph = paragraph
+            self.sbParagraph = sbParagraph
         }
 
         deinit {
-            SBParagraphRelease(paragraph)
+            SBParagraphRelease(sbParagraph)
         }
     }
 
     private let storage: Storage
 
-    init(buffer: BidiBuffer, paragraph: SBParagraphRef) {
-        self.storage = Storage(buffer: buffer, paragraph: paragraph)
+    init(buffer: BidiBuffer, sbParagraph: SBParagraphRef) {
+        self.storage = Storage(buffer: buffer, sbParagraph: sbParagraph)
     }
 
     var buffer: BidiBuffer {
         return storage.buffer
     }
 
-    var paragraph: SBParagraphRef {
-        return storage.paragraph
+    var sbParagraph: SBParagraphRef {
+        return storage.sbParagraph
     }
 
     /// The UTF-16 range of this paragraph in source string.
     public var codeUnitRange: Range<Int> {
-        let offset = Int(SBParagraphGetOffset(paragraph))
-        let length = Int(SBParagraphGetLength(paragraph))
+        let offset = Int(SBParagraphGetOffset(sbParagraph))
+        let length = Int(SBParagraphGetLength(sbParagraph))
 
         return Range(uncheckedBounds: (offset, offset + length))
     }
@@ -70,7 +70,7 @@ public struct BidiParagraph: Sendable {
 
     /// The base level of this paragraph.
     public var baseLevel: UInt8 {
-        return UInt8(SBParagraphGetBaseLevel(paragraph))
+        return UInt8(SBParagraphGetBaseLevel(sbParagraph))
     }
 
     /// The collection containing the levels of all characters in this paragraph.
@@ -96,9 +96,9 @@ public struct BidiParagraph: Sendable {
 
         let lineOffset = SBUInteger(clampedRange.lowerBound)
         let lineLength = SBUInteger(clampedRange.count)
-        let bidiLine = SBParagraphCreateLine(paragraph, lineOffset, lineLength)
+        let sbLine = SBParagraphCreateLine(sbParagraph, lineOffset, lineLength)
 
-        return BidiLine(buffer: buffer, line: bidiLine!)
+        return BidiLine(buffer: buffer, sbLine: sbLine!)
     }
 }
 
@@ -129,8 +129,8 @@ extension BidiParagraph {
 
         init(_ owner: BidiParagraph) {
             self.owner = owner
-            self.pointer = SBParagraphGetLevelsPtr(owner.paragraph)
-            self.count = Int(SBParagraphGetLength(owner.paragraph))
+            self.pointer = SBParagraphGetLevelsPtr(owner.sbParagraph)
+            self.count = Int(SBParagraphGetLength(owner.sbParagraph))
         }
 
         /// The number of elements in the collection.
@@ -187,12 +187,12 @@ extension BidiParagraph {
 
         /// Advances to the next bidirectional run and returns it, or `nil` if no next run exists.
         public mutating func next() -> BidiRun? {
-            let bidiParagraph = owner.paragraph
-            let paragraphOffset = SBParagraphGetOffset(bidiParagraph)
-            let paragraphLength = SBParagraphGetLength(bidiParagraph)
+            let sbParagraph = owner.sbParagraph
+            let paragraphOffset = SBParagraphGetOffset(sbParagraph)
+            let paragraphLength = SBParagraphGetLength(sbParagraph)
 
             if levelIndex < paragraphLength {
-                let levelsPtr = SBParagraphGetLevelsPtr(bidiParagraph)!
+                let levelsPtr = SBParagraphGetLevelsPtr(sbParagraph)!
                 let currentLevel = levelsPtr[levelIndex]
                 var nextIndex = levelIndex + 1
 

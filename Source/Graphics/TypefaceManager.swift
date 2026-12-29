@@ -49,7 +49,7 @@ public final class TypefaceManager: Sendable {
 
         registered.withLock { (registered) in
             let isRegistered = TRTypefaceManagerRegisterTypeface(
-                typeface.core,
+                typeface.trTypeface,
                 TRUInteger(tag),
                 TRUInteger(familyID)
             ) != 0
@@ -59,7 +59,7 @@ public final class TypefaceManager: Sendable {
                 "This typeface is already registered, or the tag is already taken"
             )
 
-            registered[typeface.core] = typeface
+            registered[typeface.trTypeface] = typeface
         }
     }
 
@@ -68,8 +68,8 @@ public final class TypefaceManager: Sendable {
     /// - Parameter typeface: The typeface to unregister.
     public func unregister(_ typeface: Typeface) {
         registered.withLock { (registered) in
-            if TRTypefaceManagerUnregisterTypeface(typeface.core) != 0 {
-                registered.removeValue(forKey: typeface.core)
+            if TRTypefaceManagerUnregisterTypeface(typeface.trTypeface) != 0 {
+                registered.removeValue(forKey: typeface.trTypeface)
             }
         }
     }
@@ -95,7 +95,7 @@ public final class TypefaceManager: Sendable {
     /// - Returns: The tag of the typeface, or zero if it is not registered, or no tag was specified
     ///            while registration.
     public func tag(of typeface: Typeface) -> TypefaceTag {
-        return TypefaceTag(TRTypefaceManagerGetTypefaceTag(typeface.core))
+        return TypefaceTag(TRTypefaceManagerGetTypefaceTag(typeface.trTypeface))
     }
 
     /// Returns the ID of the family that a registered typeface belongs to.
@@ -104,7 +104,7 @@ public final class TypefaceManager: Sendable {
     /// - Returns: The ID of the family, or zero if the typeface is not registered, or no family ID
     ///            was specified while registration.
     public func familyID(of typeface: Typeface) -> TypeFamilyID {
-        return TypeFamilyID(TRTypefaceManagerGetTypefaceFamilyID(typeface.core))
+        return TypeFamilyID(TRTypefaceManagerGetTypefaceFamilyID(typeface.trTypeface))
     }
 
     /// Looks for a registered typeface having the specified full name.

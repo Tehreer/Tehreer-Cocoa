@@ -37,7 +37,7 @@ struct CoreTextObjects: @unchecked Sendable {
 /// changes it.
 public struct Typesetter: @unchecked Sendable {
     final class Storage: @unchecked Sendable {
-        let core: TRTypesetterRef
+        let trTypesetter: TRTypesetterRef
 
         /// Whether Core can edit the text.
         let isMutable: Bool
@@ -50,19 +50,19 @@ public struct Typesetter: @unchecked Sendable {
         private(set) var attributedStringCache = Lazy<NSAttributedString>()
 
         /// Takes over the reference of the typesetter of Core.
-        init(core: TRTypesetterRef, isMutable: Bool, objects: CoreTextObjects) {
-            self.core = core
+        init(trTypesetter: TRTypesetterRef, isMutable: Bool, objects: CoreTextObjects) {
+            self.trTypesetter = trTypesetter
             self.isMutable = isMutable
             self.objects = objects
         }
 
         deinit {
-            TRTypesetterRelease(core)
+            TRTypesetterRelease(trTypesetter)
         }
 
         func makeMutableCopy() -> Storage {
             return Storage(
-                core: TRTypesetterCreateMutableCopy(core)!,
+                trTypesetter: TRTypesetterCreateMutableCopy(trTypesetter)!,
                 isMutable: true,
                 objects: objects
             )
@@ -87,8 +87,8 @@ public struct Typesetter: @unchecked Sendable {
         self.defaultAttributes = defaultAttributes
     }
 
-    var core: TRTypesetterRef {
-        return storage.core
+    var trTypesetter: TRTypesetterRef {
+        return storage.trTypesetter
     }
 
     var objects: CoreTextObjects {
@@ -104,7 +104,7 @@ public struct Typesetter: @unchecked Sendable {
 
         var objects = CoreTextObjects()
         let defaults = TRAttribute.defaults(from: defaultAttributes, objects: &objects)
-        let core = withExtendedLifetime(defaults) {
+        let trTypesetter = withExtendedLifetime(defaults) {
             TRTypesetterCreateMutable(
                 TRStringEncoding(TRStringEncodingUTF16),
                 defaults.map { $0.value },
@@ -113,7 +113,7 @@ public struct Typesetter: @unchecked Sendable {
         }
 
         self.init(
-            storage: Storage(core: core!, isMutable: true, objects: objects),
+            storage: Storage(trTypesetter: trTypesetter!, isMutable: true, objects: objects),
             defaultAttributes: defaultAttributes
         )
     }
@@ -130,7 +130,7 @@ public struct Typesetter: @unchecked Sendable {
         var objects = CoreTextObjects()
         let defaults = TRAttribute.defaults(from: defaultAttributes, objects: &objects)
         let units = Array(string.utf16)
-        let core = withExtendedLifetime(defaults) {
+        let trTypesetter = withExtendedLifetime(defaults) {
             units.withUnsafeBufferPointer { (pointer) in
                 TRTypesetterCreate(
                     pointer.baseAddress,
@@ -143,7 +143,7 @@ public struct Typesetter: @unchecked Sendable {
         }
 
         self.init(
-            storage: Storage(core: core!, isMutable: false, objects: objects),
+            storage: Storage(trTypesetter: trTypesetter!, isMutable: false, objects: objects),
             defaultAttributes: defaultAttributes
         )
     }
@@ -183,7 +183,7 @@ public struct Typesetter: @unchecked Sendable {
         editable.endEditing()
 
         let storage = Storage(
-            core: TRTypesetterCreateCopy(editable.core)!,
+            trTypesetter: TRTypesetterCreateCopy(editable.trTypesetter)!,
             isMutable: false,
             objects: editable.objects
         )
@@ -193,7 +193,7 @@ public struct Typesetter: @unchecked Sendable {
 
     /// The number of UTF-16 code units in this text.
     public var length: Int {
-        return Int(TRTypesetterGetLength(core))
+        return Int(TRTypesetterGetLength(trTypesetter))
     }
 
     /// The string of this text.
@@ -212,7 +212,7 @@ public struct Typesetter: @unchecked Sendable {
 
         var units = [UInt16](repeating: 0, count: range.count)
         let isCopied = TRTypesetterGetCodeUnits(
-            core,
+            trTypesetter,
             TRUInteger(range.lowerBound),
             TRUInteger(range.count),
             &units
@@ -243,7 +243,7 @@ public struct Typesetter: @unchecked Sendable {
         }
 
         var length: TRUInteger = 0
-        guard let list = TRTypesetterCopyAttributes(core, TRUInteger(index), &length) else {
+        guard let list = TRTypesetterCopyAttributes(trTypesetter, TRUInteger(index), &length) else {
             return nil
         }
         defer { TRAttributeListRelease(list) }
@@ -351,7 +351,7 @@ public struct Typesetter: @unchecked Sendable {
         }
 
         let boundary = TRTypesetterFindBoundary(
-            core,
+            trTypesetter,
             TRUInteger(index),
             type.coreValue,
             direction.coreValue
@@ -373,7 +373,7 @@ public struct Typesetter: @unchecked Sendable {
             return nil
         }
 
-        let range = TRTypesetterGetBoundaryRange(core, TRUInteger(index), type.coreValue)
+        let range = TRTypesetterGetBoundaryRange(trTypesetter, TRUInteger(index), type.coreValue)
 
         return range.index != TRUInteger.max
             ? Int(range.index) ..< Int(range.index + range.length)
@@ -395,15 +395,16 @@ public struct Typesetter: @unchecked Sendable {
         return result
     }
 
-    private static func makeFeatures(of features: TRFontFeaturesRef?) -> [SFNTTag: Int] {
-        guard let features = features, let items = TRFontFeaturesGetItemsPtr(features) else {
+    private static func makeFeatures(of trFontFeatures: TRFontFeaturesRef?) -> [SFNTTag: Int] {
+        guard let trFontFeatures = trFontFeatures,
+              let items = TRFontFeaturesGetItemsPtr(trFontFeatures) else {
             return [:]
         }
 
         var result: [SFNTTag: Int] = [:]
         for item in UnsafeBufferPointer(
             start: items,
-            count: Int(TRFontFeaturesGetCount(features))
+            count: Int(TRFontFeaturesGetCount(trFontFeatures))
         ) {
             result[SFNTTag(rawValue: item.tag)!] = Int(item.value)
         }
@@ -411,12 +412,12 @@ public struct Typesetter: @unchecked Sendable {
         return result
     }
 
-    private func makeLine(_ line: TRComposedLineRef?) -> ComposedLine {
-        guard let line = line else {
+    private func makeLine(_ trComposedLine: TRComposedLineRef?) -> ComposedLine {
+        guard let trComposedLine = trComposedLine else {
             fatalError("Could not make the line")
         }
 
-        return ComposedLine(core: line, string: string, objects: objects)
+        return ComposedLine(trComposedLine: trComposedLine, string: string, objects: objects)
     }
 
     /// Suggests a forward break index based on the specified range and the extent. The measurement
@@ -433,7 +434,7 @@ public struct Typesetter: @unchecked Sendable {
         precondition(codeUnitRange.lowerBound >= 0 && codeUnitRange.upperBound <= length, String.indexOutOfRange)
 
         return Int(TRTypesetterSuggestForwardBreak(
-            core,
+            trTypesetter,
             TRUInteger(codeUnitRange.lowerBound),
             TRUInteger(codeUnitRange.count),
             TRFloat(extent),
@@ -455,7 +456,7 @@ public struct Typesetter: @unchecked Sendable {
         precondition(codeUnitRange.lowerBound >= 0 && codeUnitRange.upperBound <= length, String.indexOutOfRange)
 
         return Int(TRTypesetterSuggestBackwardBreak(
-            core,
+            trTypesetter,
             TRUInteger(codeUnitRange.lowerBound),
             TRUInteger(codeUnitRange.count),
             TRFloat(extent),
@@ -476,7 +477,7 @@ public struct Typesetter: @unchecked Sendable {
         precondition(!codeUnitRange.isEmpty, "The range of a line is empty")
 
         return makeLine(TRTypesetterCreateSimpleLine(
-            core,
+            trTypesetter,
             TRUInteger(codeUnitRange.lowerBound),
             TRUInteger(codeUnitRange.count),
             TRFloat(layoutWidth)
@@ -501,7 +502,7 @@ public struct Typesetter: @unchecked Sendable {
         let token = units.map { (units) in
             units.withUnsafeBufferPointer { (pointer) in
                 TRTypesetterCreateTruncationToken(
-                    core,
+                    trTypesetter,
                     TRUInteger(codeUnitRange.lowerBound),
                     TRUInteger(codeUnitRange.count),
                     truncationPlace.coreValue,
@@ -511,7 +512,7 @@ public struct Typesetter: @unchecked Sendable {
                 )
             }
         } ?? TRTypesetterCreateTruncationToken(
-            core,
+            trTypesetter,
             TRUInteger(codeUnitRange.lowerBound),
             TRUInteger(codeUnitRange.count),
             truncationPlace.coreValue,
@@ -543,13 +544,13 @@ public struct Typesetter: @unchecked Sendable {
         precondition(!codeUnitRange.isEmpty, "The range of a line is empty")
 
         return makeLine(TRTypesetterCreateTruncatedLine(
-            core,
+            trTypesetter,
             TRUInteger(codeUnitRange.lowerBound),
             TRUInteger(codeUnitRange.count),
             TRFloat(extent),
             breakMode.coreValue,
             truncationPlace.coreValue,
-            tokenLine.core
+            tokenLine.trComposedLine
         ))
     }
 
@@ -572,7 +573,7 @@ public struct Typesetter: @unchecked Sendable {
         precondition(!codeUnitRange.isEmpty, "The range of a line is empty")
 
         return makeLine(TRTypesetterCreateJustifiedLine(
-            core,
+            trTypesetter,
             TRUInteger(codeUnitRange.lowerBound),
             TRUInteger(codeUnitRange.count),
             TRFloat(justificationFactor),
@@ -604,7 +605,7 @@ public struct Typesetter: @unchecked Sendable {
 
         precondition(!storage.isEditing, "The typesetter is already in an editing batch.")
 
-        TRTypesetterBeginEditing(storage.core)
+        TRTypesetterBeginEditing(storage.trTypesetter)
         storage.isEditing = true
     }
 
@@ -615,7 +616,7 @@ public struct Typesetter: @unchecked Sendable {
         precondition(storage.isEditing, "The typesetter is not in an editing batch.")
 
         storage.isEditing = false
-        TRTypesetterEndEditing(storage.core)
+        TRTypesetterEndEditing(storage.trTypesetter)
     }
 
     /// Starts the batch of an edit that changes several attributes, so that each paragraph that
@@ -629,7 +630,7 @@ public struct Typesetter: @unchecked Sendable {
             return false
         }
 
-        TRTypesetterBeginEditing(storage.core)
+        TRTypesetterBeginEditing(storage.trTypesetter)
         storage.isEditing = true
 
         return true
@@ -638,7 +639,7 @@ public struct Typesetter: @unchecked Sendable {
     private func endGroup(_ isStarted: Bool) {
         if isStarted {
             storage.isEditing = false
-            TRTypesetterEndEditing(storage.core)
+            TRTypesetterEndEditing(storage.trTypesetter)
         }
     }
 
@@ -661,7 +662,9 @@ public struct Typesetter: @unchecked Sendable {
     public mutating func append(_ string: String) -> Bool {
         makeEditable()
 
-        return edited(withUnits(string) { TRTypesetterAppendCodeUnits(storage.core, $0, $1) != 0 })
+        return edited(withUnits(string) {
+            TRTypesetterAppendCodeUnits(storage.trTypesetter, $0, $1) != 0
+        })
     }
 
     /// Inserts the string at an index of this text.
@@ -676,7 +679,7 @@ public struct Typesetter: @unchecked Sendable {
         makeEditable()
 
         return edited(withUnits(string) { TRTypesetterInsertCodeUnits(
-            storage.core,
+            storage.trTypesetter,
             TRUInteger(index),
             $0,
             $1
@@ -695,7 +698,7 @@ public struct Typesetter: @unchecked Sendable {
         makeEditable()
 
         return edited(TRTypesetterDeleteCodeUnits(
-            storage.core,
+            storage.trTypesetter,
             TRUInteger(range.lowerBound),
             TRUInteger(range.count)
         ) != 0)
@@ -714,7 +717,7 @@ public struct Typesetter: @unchecked Sendable {
 
         return edited(withUnits(string) {
             TRTypesetterReplaceCodeUnits(
-                storage.core,
+                storage.trTypesetter,
                 TRUInteger(range.lowerBound),
                 TRUInteger(range.count),
                 $0,
@@ -730,14 +733,16 @@ public struct Typesetter: @unchecked Sendable {
     public mutating func setString(_ string: String) -> Bool {
         makeEditable()
 
-        return edited(withUnits(string) { TRTypesetterSetCodeUnits(storage.core, $0, $1) != 0 })
+        return edited(withUnits(string) {
+            TRTypesetterSetCodeUnits(storage.trTypesetter, $0, $1) != 0
+        })
     }
 
     private func setCore(_ attribute: TRAttribute, in range: Range<Int>) -> Bool {
         var attribute = attribute
 
         return TRTypesetterSetAttribute(
-            storage.core,
+            storage.trTypesetter,
             TRUInteger(range.lowerBound),
             TRUInteger(range.count),
             &attribute
@@ -800,7 +805,7 @@ public struct Typesetter: @unchecked Sendable {
         makeEditable()
 
         return edited(TRTypesetterRemoveAttribute(
-            storage.core,
+            storage.trTypesetter,
             TRUInteger(range.lowerBound),
             TRUInteger(range.count),
             TRAttributeType(name.coreType)
@@ -814,6 +819,7 @@ extension Typesetter: Equatable {
     ///
     /// The typeface and a text replacement are equal if they are the same object.
     public static func == (lhs: Typesetter, rhs: Typesetter) -> Bool {
-        return lhs.storage === rhs.storage || TRTypesetterIsEqual(lhs.core, rhs.core) != 0
+        return lhs.storage === rhs.storage
+            || TRTypesetterIsEqual(lhs.trTypesetter, rhs.trTypesetter) != 0
     }
 }

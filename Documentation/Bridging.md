@@ -25,7 +25,7 @@ As a result, most Swift members are short. This is all there is to a typical one
 
 ```swift
 public func computeInkBox(forGlyph glyphID: GlyphID) -> CGRect {
-    return CGRect(TRRendererComputeGlyphInkBox(core, glyphID))
+    return CGRect(TRRendererComputeGlyphInkBox(trRenderer, glyphID))
 }
 ```
 
@@ -40,11 +40,11 @@ Core objects are reference counted, but Swift's ARC knows nothing about them. Th
 - **`Create` and `Copy`** hand you a reference that you have to release.
 - **`Get`** only lends you the object. To keep it, you have to retain it.
 
-In Swift, a class takes over that duty: it keeps the reference in a `core` property and releases it in `deinit`. From then on, ARC does the rest.
+In Swift, a class takes over that duty: it keeps the reference in a property and releases it in `deinit`. The property is named after the C type, as Apple does with `cgColor` and `ctFont`: `trTypeface` for a `TRTypefaceRef` of Core, and `sbLine` for an `SBLineRef` of SheenBidi. From then on, ARC does the rest.
 
 ```swift
 deinit {
-    TRTypefaceRelease(core)
+    TRTypefaceRelease(trTypeface)
 }
 ```
 
@@ -59,9 +59,9 @@ A line of text is a value: it has no identity, and it never changes. So `Compose
 ```swift
 public struct ComposedLine {
     final class Storage {
-        let core: TRComposedLineRef
+        let trComposedLine: TRComposedLineRef
         …
-        deinit { TRComposedLineRelease(core) }
+        deinit { TRComposedLineRelease(trComposedLine) }
     }
 
     private let storage: Storage

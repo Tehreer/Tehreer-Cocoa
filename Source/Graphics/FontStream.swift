@@ -21,35 +21,35 @@ import Foundation
 /// The font file of Core that is behind a font file and its typefaces.
 final class FontStream {
     /// The font file of Core.
-    let coreFile: TRFontFileRef
+    let trFontFile: TRFontFileRef
 
     /// The number of default typefaces in the font file.
     var typefaceCount: Int {
-        return Int(TRFontFileGetTypefaceCount(coreFile))
+        return Int(TRFontFileGetTypefaceCount(trFontFile))
     }
 
     /// Returns a default typeface of the font file, which stays valid as long as the font file does.
-    func coreTypeface(at index: Int) -> TRTypefaceRef? {
-        return TRFontFileGetTypeface(coreFile, TRUInteger(index))
+    func trTypeface(at index: Int) -> TRTypefaceRef? {
+        return TRFontFileGetTypeface(trFontFile, TRUInteger(index))
     }
 
     init?(path: String) {
-        guard let coreFile = TRFontFileCreateFromPath(path) else {
+        guard let trFontFile = TRFontFileCreateFromPath(path) else {
             return nil
         }
 
-        self.coreFile = coreFile
+        self.trFontFile = trFontFile
     }
 
     init?(data: Data) {
-        let coreFile = data.withUnsafeBytes { (bytes) in
+        let trFontFile = data.withUnsafeBytes { (bytes) in
             TRFontFileCreateFromMemory(bytes.baseAddress, TRUInteger(bytes.count))
         }
-        guard let coreFile = coreFile else {
+        guard let trFontFile = trFontFile else {
             return nil
         }
 
-        self.coreFile = coreFile
+        self.trFontFile = trFontFile
     }
 
     convenience init?(stream: InputStream) {
@@ -76,6 +76,6 @@ final class FontStream {
     }
 
     deinit {
-        TRFontFileRelease(coreFile)
+        TRFontFileRelease(trFontFile)
     }
 }

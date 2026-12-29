@@ -25,29 +25,29 @@ import Foundation
 /// advances.
 public struct ShapingResult: Equatable, Sendable {
     final class Storage: @unchecked Sendable {
-        let core: TRShapingResultRef
+        let trShapingResult: TRShapingResultRef
 
         /// Takes over the reference of the shaping result of Core.
-        init(core: TRShapingResultRef) {
-            self.core = core
+        init(trShapingResult: TRShapingResultRef) {
+            self.trShapingResult = trShapingResult
         }
 
         deinit {
-            TRShapingResultRelease(core)
+            TRShapingResultRelease(trShapingResult)
         }
     }
 
     private let storage: Storage
     private let string: String
 
-    init(core: TRShapingResultRef, string: String, codeUnitRange: Range<Int>) {
-        self.storage = Storage(core: core)
+    init(trShapingResult: TRShapingResultRef, string: String, codeUnitRange: Range<Int>) {
+        self.storage = Storage(trShapingResult: trShapingResult)
         self.string = string
         self.codeUnitRange = codeUnitRange
     }
 
-    private var core: TRShapingResultRef {
-        return storage.core
+    private var trShapingResult: TRShapingResultRef {
+        return storage.trShapingResult
     }
 
     /// The UTF-16 range in source string.
@@ -55,12 +55,12 @@ public struct ShapingResult: Equatable, Sendable {
 
     /// A boolean value that indicates whether the shaped text segment flows backward.
     public var isBackward: Bool {
-        return TRShapingResultIsBackward(core) != 0
+        return TRShapingResultIsBackward(trShapingResult) != 0
     }
 
     /// A boolean value that indicates whether the shaped text segment is right-to-left.
     public var isRTL: Bool {
-        return TRShapingResultIsRTL(core) != 0
+        return TRShapingResultIsRTL(trShapingResult) != 0
     }
 
     /// The text that was shaped, as a slice of the source string whose indices are valid in it.
@@ -73,14 +73,14 @@ public struct ShapingResult: Equatable, Sendable {
     }
 
     var glyphCount: Int {
-        return Int(TRShapingResultGetGlyphCount(core))
+        return Int(TRShapingResultGetGlyphCount(trShapingResult))
     }
 
     /// The collection of glyph IDs.
     public var glyphIDs: GlyphIDs {
         return GlyphIDs(
             owner: storage,
-            pointer: TRShapingResultGetGlyphIDsPtr(core),
+            pointer: TRShapingResultGetGlyphIDsPtr(trShapingResult),
             count: glyphCount
         )
     }
@@ -89,7 +89,7 @@ public struct ShapingResult: Equatable, Sendable {
     public var glyphOffsets: GlyphOffsets {
         return GlyphOffsets(
             owner: storage,
-            pointer: TRShapingResultGetGlyphOffsetsPtr(core),
+            pointer: TRShapingResultGetGlyphOffsetsPtr(trShapingResult),
             count: glyphCount
         )
     }
@@ -98,7 +98,7 @@ public struct ShapingResult: Equatable, Sendable {
     public var glyphAdvances: GlyphAdvances {
         return GlyphAdvances(
             owner: storage,
-            pointer: TRShapingResultGetGlyphAdvancesPtr(core),
+            pointer: TRShapingResultGetGlyphAdvancesPtr(trShapingResult),
             count: glyphCount
         )
     }
@@ -117,7 +117,7 @@ public struct ShapingResult: Equatable, Sendable {
     public var clusterMap: ClusterMap {
         return ClusterMap(
             owner: storage,
-            pointer: TRShapingResultGetClusterMapPtr(core),
+            pointer: TRShapingResultGetClusterMapPtr(trShapingResult),
             count: codeUnitRange.count
         )
     }
@@ -155,9 +155,9 @@ public struct ShapingResult: Equatable, Sendable {
 
         if let caretStops = caretStops {
             let flags = caretStops[0 ..< codeUnitCount].map { $0 ? TRBoolean(1) : TRBoolean(0) }
-            TRShapingResultGetCaretEdges(core, flags, &edges)
+            TRShapingResultGetCaretEdges(trShapingResult, flags, &edges)
         } else {
-            TRShapingResultGetCaretEdges(core, nil, &edges)
+            TRShapingResultGetCaretEdges(trShapingResult, nil, &edges)
         }
 
         return edges.map { CGFloat($0) }

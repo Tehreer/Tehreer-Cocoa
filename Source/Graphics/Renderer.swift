@@ -55,17 +55,17 @@ public final class Renderer {
         case round = 0
     }
 
-    let core: TRRendererRef
+    let trRenderer: TRRendererRef
 
     /// The context and the objects of the text while a run, a line or a frame is being drawn, which
     /// the draw callbacks of Core use.
     private var drawingContext: CGContext?
     private var drawingObjects = CoreTextObjects()
-    private var drawingColor: (core: TRColor, color: CGColor)?
+    private var drawingColor: (trColor: TRColor, color: CGColor)?
 
     /// Creates a renderer.
     public init() {
-        core = TRRendererCreate()
+        trRenderer = TRRendererCreate()
 
         var callbacks = TRDrawCallbacks()
         callbacks.drawGlyphImage = { (user, image, origin, scaleX, scaleY, color, clip) in
@@ -96,141 +96,145 @@ public final class Renderer {
             Unmanaged<Renderer>.fromOpaque(user!).takeUnretainedValue().endShadow()
         }
 
-        TRRendererSetDrawCallbacks(core, &callbacks, Unmanaged.passUnretained(self).toOpaque())
+        TRRendererSetDrawCallbacks(
+            trRenderer,
+            &callbacks,
+            Unmanaged.passUnretained(self).toOpaque()
+        )
     }
 
     deinit {
-        TRRendererSetDrawCallbacks(core, nil, nil)
-        TRRendererRelease(core)
+        TRRendererSetDrawCallbacks(trRenderer, nil, nil)
+        TRRendererRelease(trRenderer)
     }
 
     /// The cache that this renderer takes the images and outlines of glyphs from. Its default value
     /// is `GlyphCache.default`.
     public var glyphCache: GlyphCache = .default {
         didSet {
-            TRRendererSetGlyphCache(core, glyphCache.core)
+            TRRendererSetGlyphCache(trRenderer, glyphCache.trGlyphCache)
         }
     }
 
     /// The typeface, used for drawing glyphs.
     public var typeface: Typeface! = nil {
         didSet {
-            TRRendererSetTypeface(core, typeface?.core)
+            TRRendererSetTypeface(trRenderer, typeface?.trTypeface)
         }
     }
 
     /// The type size applied on the glyphs while drawing.
     public var typeSize: CGFloat {
-        get { CGFloat(TRRendererGetTypeSize(core)) }
-        set { TRRendererSetTypeSize(core, TRFloat(newValue)) }
+        get { CGFloat(TRRendererGetTypeSize(trRenderer)) }
+        set { TRRendererSetTypeSize(trRenderer, TRFloat(newValue)) }
     }
 
     /// The horizontal scale factor applied on the glyphs while drawing. Its default value is 1.0.
     /// Values greater than 1.0 will stretch the glyphs wider. Values less than 1.0 will stretch the
     /// glyphs narrower.
     public var scaleX: CGFloat {
-        get { CGFloat(TRRendererGetScaleX(core)) }
-        set { TRRendererSetScaleX(core, TRFloat(newValue)) }
+        get { CGFloat(TRRendererGetScaleX(trRenderer)) }
+        set { TRRendererSetScaleX(trRenderer, TRFloat(newValue)) }
     }
 
     /// The vertical scale factor applied on the glyphs while drawing. Its default value is 1.0.
     /// Values greater than 1.0 will stretch the glyphs wider. Values less than 1.0 will stretch the
     /// glyphs narrower.
     public var scaleY: CGFloat {
-        get { CGFloat(TRRendererGetScaleY(core)) }
-        set { TRRendererSetScaleY(core, TRFloat(newValue)) }
+        get { CGFloat(TRRendererGetScaleY(trRenderer)) }
+        set { TRRendererSetScaleY(trRenderer, TRFloat(newValue)) }
     }
 
     /// The slant of the glyphs: the distance that a point moves to the right for each unit that it
     /// is above the baseline. A positive value leans to the right, as italic text does, and a
     /// negative one to the left. Its default value is zero.
     public var obliqueness: CGFloat {
-        get { CGFloat(TRRendererGetObliqueness(core)) }
-        set { TRRendererSetObliqueness(core, TRFloat(newValue)) }
+        get { CGFloat(TRRendererGetObliqueness(trRenderer)) }
+        set { TRRendererSetObliqueness(trRenderer, TRFloat(newValue)) }
     }
 
     /// The scale factor applied to the glyphs and their metrics such as offsets and advances.
     public var renderScale: CGFloat {
-        get { CGFloat(TRRendererGetRenderScale(core)) }
-        set { TRRendererSetRenderScale(core, TRFloat(newValue)) }
+        get { CGFloat(TRRendererGetRenderScale(trRenderer)) }
+        set { TRRendererSetRenderScale(trRenderer, TRFloat(newValue)) }
     }
 
     /// The direction in which the pen will advance after drawing a glyph. Its default value is
     /// `.leftToRight`.
     public var writingDirection: WritingDirection {
-        get { WritingDirection(coreValue: TRRendererGetWritingDirection(core)) }
-        set { TRRendererSetWritingDirection(core, newValue.coreValue) }
+        get { WritingDirection(coreValue: TRRendererGetWritingDirection(trRenderer)) }
+        set { TRRendererSetWritingDirection(trRenderer, newValue.coreValue) }
     }
 
     /// The foreground color for glyphs. Its default value is `.black`.
     public var foregroundColor: UIColor {
-        get { UIColor(coreValue: TRRendererGetForegroundColor(core)) }
-        set { TRRendererSetForegroundColor(core, newValue.coreValue) }
+        get { UIColor(coreValue: TRRendererGetForegroundColor(trRenderer)) }
+        set { TRRendererSetForegroundColor(trRenderer, newValue.coreValue) }
     }
 
     /// The radius, in pixels, for stroking glyphs: how far the stroke reaches from the outline of a
     /// glyph, so a stroked line is twice as wide. Its default value is 0.5.
     public var strokeRadius: CGFloat {
-        get { CGFloat(TRRendererGetStrokeRadius(core)) }
-        set { TRRendererSetStrokeRadius(core, TRFloat(newValue)) }
+        get { CGFloat(TRRendererGetStrokeRadius(trRenderer)) }
+        set { TRRendererSetStrokeRadius(trRenderer, TRFloat(newValue)) }
     }
 
     /// The stroke cap style which controls how the start and end of stroked lines and paths are
     /// treated. Its default value is `.butt`.
     public var strokeCap: StrokeCap {
-        get { StrokeCap(coreValue: TRRendererGetStrokeCap(core)) }
-        set { TRRendererSetStrokeCap(core, newValue.coreValue) }
+        get { StrokeCap(coreValue: TRRendererGetStrokeCap(trRenderer)) }
+        set { TRRendererSetStrokeCap(trRenderer, newValue.coreValue) }
     }
 
     /// The stroke join type. Its default value is `.round`.
     public var strokeJoin: StrokeJoin {
-        get { StrokeJoin(coreValue: TRRendererGetStrokeJoin(core)) }
-        set { TRRendererSetStrokeJoin(core, newValue.coreValue) }
+        get { StrokeJoin(coreValue: TRRendererGetStrokeJoin(trRenderer)) }
+        set { TRRendererSetStrokeJoin(trRenderer, newValue.coreValue) }
     }
 
     /// The stroke miter limit in pixels. This is used to control the behavior of miter joins when
     /// the joins angle is sharp.
     public var strokeMiter: CGFloat {
-        get { CGFloat(TRRendererGetStrokeMiter(core)) }
-        set { TRRendererSetStrokeMiter(core, TRFloat(newValue)) }
+        get { CGFloat(TRRendererGetStrokeMiter(trRenderer)) }
+        set { TRRendererSetStrokeMiter(trRenderer, TRFloat(newValue)) }
     }
 
     /// The stroke color for glyphs. Its default value is `.black`.
     public var strokeColor: UIColor {
-        get { UIColor(coreValue: TRRendererGetStrokeColor(core)) }
-        set { TRRendererSetStrokeColor(core, newValue.coreValue) }
+        get { UIColor(coreValue: TRRendererGetStrokeColor(trRenderer)) }
+        set { TRRendererSetStrokeColor(trRenderer, newValue.coreValue) }
     }
 
     /// The shadow radius, in pixels, used when drawing glyphs. Its default value is
     /// zero. The shadow would be disabled if the value is set to zero.
     public var shadowRadius: CGFloat {
-        get { CGFloat(TRRendererGetShadowRadius(core)) }
-        set { TRRendererSetShadowRadius(core, TRFloat(newValue)) }
+        get { CGFloat(TRRendererGetShadowRadius(trRenderer)) }
+        set { TRRendererSetShadowRadius(trRenderer, TRFloat(newValue)) }
     }
 
     /// The horizontal shadow offset, in pixels.
     public var shadowDx: CGFloat {
-        get { CGFloat(TRRendererGetShadowDx(core)) }
-        set { TRRendererSetShadowDx(core, TRFloat(newValue)) }
+        get { CGFloat(TRRendererGetShadowDx(trRenderer)) }
+        set { TRRendererSetShadowDx(trRenderer, TRFloat(newValue)) }
     }
 
     /// The vertical shadow offset in pixels.
     public var shadowDy: CGFloat {
-        get { CGFloat(TRRendererGetShadowDy(core)) }
-        set { TRRendererSetShadowDy(core, TRFloat(newValue)) }
+        get { CGFloat(TRRendererGetShadowDy(trRenderer)) }
+        set { TRRendererSetShadowDy(trRenderer, TRFloat(newValue)) }
     }
 
     /// The shadow color.
     public var shadowColor: UIColor {
-        get { UIColor(coreValue: TRRendererGetShadowColor(core)) }
-        set { TRRendererSetShadowColor(core, newValue.coreValue) }
+        get { UIColor(coreValue: TRRendererGetShadowColor(trRenderer)) }
+        set { TRRendererSetShadowColor(trRenderer, newValue.coreValue) }
     }
 
     /// The style, used for controlling how glyphs should appear while drawing. Its default value is
     /// `.fill`.
     public var drawStyle: DrawStyle {
-        get { DrawStyle(coreValue: TRRendererGetDrawStyle(core)) }
-        set { TRRendererSetDrawStyle(core, newValue.coreValue) }
+        get { DrawStyle(coreValue: TRRendererGetDrawStyle(trRenderer)) }
+        set { TRRendererSetDrawStyle(trRenderer, newValue.coreValue) }
     }
 
     /// Gets the image that fills the specified glyph. The image of a glyph of a bitmap font is the
@@ -240,7 +244,7 @@ public final class Renderer {
     /// - Returns: The image of the glyph, or `nil` if there is no typeface or the glyph has no
     ///            image, such as a space.
     public func glyphImage(forGlyph glyphID: GlyphID) -> GlyphImage? {
-        return TRRendererCreateGlyphImage(core, glyphID).map { GlyphImage(owning: $0) }
+        return TRRendererCreateGlyphImage(trRenderer, glyphID).map { GlyphImage(owning: $0) }
     }
 
     /// Gets the image that is made of the outline of the specified glyph, as stroked with the
@@ -250,7 +254,7 @@ public final class Renderer {
     /// - Returns: The image of the stroke, or `nil` if there is no typeface or the glyph has no
     ///            outline.
     public func strokeImage(forGlyph glyphID: GlyphID) -> GlyphImage? {
-        return TRRendererCreateStrokeImage(core, glyphID).map { GlyphImage(owning: $0) }
+        return TRRendererCreateStrokeImage(trRenderer, glyphID).map { GlyphImage(owning: $0) }
     }
 
     /// Generates the path of specified glyph.
@@ -259,12 +263,12 @@ public final class Renderer {
     /// - Returns: The path of the glyph specified by `glyphID`, or `nil` if the glyph has no
     ///            outline, as in a bitmap font.
     public func glyphPath(for glyphID: GlyphID) -> CGPath? {
-        guard let corePath = TRRendererCreateGlyphPath(core, glyphID) else {
+        guard let trPath = TRRendererCreateGlyphPath(trRenderer, glyphID) else {
             return nil
         }
-        defer { TRPathRelease(corePath) }
+        defer { TRPathRelease(trPath) }
 
-        return CGPath.make(from: corePath, transform: nil)
+        return CGPath.make(from: trPath, transform: nil)
     }
 
     /// Calculates the ink box of specified glyph.
@@ -273,7 +277,7 @@ public final class Renderer {
     /// - Returns: A rectangle that tightly encloses the image of the specified glyph when it is
     ///            placed at its pen position.
     public func computeInkBox(forGlyph glyphID: GlyphID) -> CGRect {
-        return CGRect(TRRendererComputeGlyphInkBox(core, glyphID))
+        return CGRect(TRRendererComputeGlyphInkBox(trRenderer, glyphID))
     }
 
     /// Calculates the ink box of specified glyphs.
@@ -292,7 +296,7 @@ public final class Renderer {
             offsets,
             advances
         ) { (glyphIDs, offsets, advances, count) in
-            TRRendererComputeRunInkBox(core, glyphIDs, offsets, advances, count)
+            TRRendererComputeRunInkBox(trRenderer, glyphIDs, offsets, advances, count)
         }
 
         return CGRect(inkBox: box)
@@ -401,7 +405,7 @@ public final class Renderer {
     }
 
     private func cgColor(of color: TRColor) -> CGColor {
-        if let cached = drawingColor, cached.core == color {
+        if let cached = drawingColor, cached.trColor == color {
             return cached.color
         }
 
@@ -411,11 +415,11 @@ public final class Renderer {
         return cgColor
     }
 
-    private func drawGlyphImage(_ image: TRGlyphImageRef?, origin: TRPoint, scaleX: TRFloat,
+    private func drawGlyphImage(_ trGlyphImage: TRGlyphImageRef?, origin: TRPoint, scaleX: TRFloat,
                                 scaleY: TRFloat, color: TRColor, clip: UnsafePointer<TRRect>?) {
         guard let context = drawingContext,
-              let image = image,
-              let layer = GlyphLayers.layer(of: image) else {
+              let trGlyphImage = trGlyphImage,
+              let layer = GlyphLayers.layer(of: trGlyphImage) else {
             return
         }
 
@@ -447,11 +451,11 @@ public final class Renderer {
         context.fill(CGRect(rect))
     }
 
-    private func drawReplacement(of run: TRGlyphRunRef?, origin: TRPoint) {
+    private func drawReplacement(of trGlyphRun: TRGlyphRunRef?, origin: TRPoint) {
         guard let context = drawingContext,
-              let run = run,
-              let core = TRGlyphRunGetReplacement(run),
-              let replacement = drawingObjects.replacements[UnsafeRawPointer(core)] else {
+              let trGlyphRun = trGlyphRun,
+              let trReplacement = TRGlyphRunGetReplacement(trGlyphRun),
+              let replacement = drawingObjects.replacements[UnsafeRawPointer(trReplacement)] else {
             return
         }
 
@@ -509,7 +513,7 @@ public final class Renderer {
             let userData = Unmanaged.passUnretained(context).toOpaque()
 
             TRRendererEnumerateGlyphPlacements(
-                core,
+                trRenderer,
                 TRGlyphImageKind(kind),
                 glyphIDs,
                 offsets,
@@ -548,14 +552,14 @@ public final class Renderer {
               OS: RandomAccessCollection, OS.Index == Int, OS.Element == CGPoint,
               AS: RandomAccessCollection, AS.Index == Int, AS.Element == CGFloat {
         withDrawing(in: context) {
-            let isShadowed = (TRRendererIsRenderable(core) != 0 && shadowRadius > 0.0
+            let isShadowed = (TRRendererIsRenderable(trRenderer) != 0 && shadowRadius > 0.0
                               && shadowRadius.isFinite && shadowDx.isFinite && shadowDy.isFinite)
             if isShadowed {
                 beginShadow(
-                    radius: TRRendererGetShadowRadius(core),
-                    dx: TRRendererGetShadowDx(core),
-                    dy: TRRendererGetShadowDy(core),
-                    color: TRRendererGetShadowColor(core)
+                    radius: TRRendererGetShadowRadius(trRenderer),
+                    dx: TRRendererGetShadowDx(trRenderer),
+                    dy: TRRendererGetShadowDy(trRenderer),
+                    color: TRRendererGetShadowColor(trRenderer)
                 )
             }
 
@@ -604,7 +608,15 @@ public final class Renderer {
             var callbacks = CGPath.coreCallbacks
 
             let user = Unmanaged.passUnretained(path).toOpaque()
-            TRRendererEnumerateGlyphPaths(core, glyphIDs, offsets, advances, count, &callbacks, user)
+            TRRendererEnumerateGlyphPaths(
+                trRenderer,
+                glyphIDs,
+                offsets,
+                advances,
+                count,
+                &callbacks,
+                user
+            )
         }
 
         return path

@@ -33,7 +33,7 @@ final class ReplacementManager: Sendable {
 
     private struct Entry {
         weak var replacement: TextReplacement?
-        let core: TRReplacementRef
+        let trReplacement: TRReplacementRef
     }
 
     private struct State {
@@ -44,7 +44,7 @@ final class ReplacementManager: Sendable {
         // double, so an insertion takes constant time on average.
         mutating func sweep() {
             for (key, entry) in entries where entry.replacement == nil {
-                TRReplacementRelease(entry.core)
+                TRReplacementRelease(entry.trReplacement)
                 entries[key] = nil
             }
 
@@ -63,7 +63,7 @@ final class ReplacementManager: Sendable {
 
     /// Returns the replacement of Core for a replacement, making it if it was not made yet. It is
     /// valid as long as the object is alive.
-    func core(for replacement: TextReplacement) -> TRReplacementRef? {
+    func trReplacement(for replacement: TextReplacement) -> TRReplacementRef? {
         let isBlock = (replacement as? ViewAttachment)?.isBlock == true
         let key = Key(identifier: ObjectIdentifier(replacement), isBlock: isBlock)
 
@@ -71,10 +71,10 @@ final class ReplacementManager: Sendable {
             // An object that is gone can leave its identifier to a new one.
             if let entry = state.entries[key] {
                 if entry.replacement === replacement {
-                    return entry.core
+                    return entry.trReplacement
                 }
 
-                TRReplacementRelease(entry.core)
+                TRReplacementRelease(entry.trReplacement)
                 state.entries[key] = nil
             }
 
@@ -82,13 +82,13 @@ final class ReplacementManager: Sendable {
                 state.sweep()
             }
 
-            guard let core = replacement.makeCoreReplacement(isBlock: isBlock) else {
+            guard let trReplacement = replacement.makeTRReplacement(isBlock: isBlock) else {
                 return nil
             }
 
-            state.entries[key] = Entry(replacement: replacement, core: core)
+            state.entries[key] = Entry(replacement: replacement, trReplacement: trReplacement)
 
-            return core
+            return trReplacement
         }
     }
 }

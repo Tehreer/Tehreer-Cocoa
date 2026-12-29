@@ -54,12 +54,13 @@ extension CGPath {
     }
 
     /// Makes the path of Core Graphics from the path of Core.
-    static func make(from corePath: TRPathRef, transform: UnsafePointer<TRAffineTransform>? = nil) -> CGPath {
+    static func make(from trPath: TRPathRef,
+                     transform: UnsafePointer<TRAffineTransform>? = nil) -> CGPath {
         let path = CGMutablePath()
         let user = Unmanaged.passUnretained(path).toOpaque()
 
         var callbacks = coreCallbacks
-        _ = TRPathEnumerate(corePath, transform, &callbacks, user)
+        _ = TRPathEnumerate(trPath, transform, &callbacks, user)
 
         return path
     }

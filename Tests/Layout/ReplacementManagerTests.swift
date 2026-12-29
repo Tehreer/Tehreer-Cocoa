@@ -39,11 +39,11 @@ struct ReplacementManagerTests {
         let manager = ReplacementManager()
         let box = Box()
 
-        let core = manager.core(for: box)
+        let trReplacement = manager.trReplacement(for: box)
 
-        #expect(core != nil)
-        #expect(manager.core(for: box) == core)
-        #expect(manager.core(for: Box()) != core)
+        #expect(trReplacement != nil)
+        #expect(manager.trReplacement(for: box) == trReplacement)
+        #expect(manager.trReplacement(for: Box()) != trReplacement)
     }
 
     @Test func `an actor can be a replacement`() {
@@ -63,26 +63,26 @@ struct ReplacementManagerTests {
     @Test func `objects that are gone do not pile up`() {
         let manager = ReplacementManager()
         let kept = Box()
-        let core = manager.core(for: kept)
+        let trReplacement = manager.trReplacement(for: kept)
 
         for _ in 0 ..< 1000 {
-            _ = manager.core(for: Box())
+            _ = manager.trReplacement(for: Box())
         }
 
         #expect(manager.count <= ReplacementManager.minimumSweepCount)
-        #expect(manager.core(for: kept) == core)
+        #expect(manager.trReplacement(for: kept) == trReplacement)
     }
 
     @Test func `many threads get the same replacement`() {
         let manager = ReplacementManager()
         let box = Box()
         // The pointer is compared as its address, which can be sent to the other threads.
-        let address = manager.core(for: box).map { Int(bitPattern: $0) }
+        let address = manager.trReplacement(for: box).map { Int(bitPattern: $0) }
         let failures = FailureCounter()
 
         DispatchQueue.concurrentPerform(iterations: 400) { _ in
-            _ = manager.core(for: Box())
-            failures.record(manager.core(for: box).map { Int(bitPattern: $0) } == address)
+            _ = manager.trReplacement(for: Box())
+            failures.record(manager.trReplacement(for: box).map { Int(bitPattern: $0) } == address)
         }
 
         #expect(failures.value == 0)

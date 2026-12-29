@@ -24,31 +24,31 @@ import Foundation
 /// text-framing process performed by a typesetter.
 public struct ComposedFrame: Sendable {
     final class Storage: @unchecked Sendable {
-        let core: TRComposedFrameRef
+        let trComposedFrame: TRComposedFrameRef
         let string: String
         let objects: CoreTextObjects
         let lineCache = Lazy<[ComposedLine]>()
 
         /// Takes over the reference of the frame of Core.
-        init(core: TRComposedFrameRef, string: String, objects: CoreTextObjects) {
-            self.core = core
+        init(trComposedFrame: TRComposedFrameRef, string: String, objects: CoreTextObjects) {
+            self.trComposedFrame = trComposedFrame
             self.string = string
             self.objects = objects
         }
 
         deinit {
-            TRComposedFrameRelease(core)
+            TRComposedFrameRelease(trComposedFrame)
         }
     }
 
     private let storage: Storage
 
-    init(core: TRComposedFrameRef, string: String, objects: CoreTextObjects) {
-        self.storage = Storage(core: core, string: string, objects: objects)
+    init(trComposedFrame: TRComposedFrameRef, string: String, objects: CoreTextObjects) {
+        self.storage = Storage(trComposedFrame: trComposedFrame, string: string, objects: objects)
     }
 
-    var core: TRComposedFrameRef {
-        return storage.core
+    var trComposedFrame: TRComposedFrameRef {
+        return storage.trComposedFrame
     }
 
     var string: String {
@@ -61,7 +61,8 @@ public struct ComposedFrame: Sendable {
 
     /// The UTF-16 range of this frame in source string.
     public var codeUnitRange: Range<Int> {
-        return Int(TRComposedFrameGetStartIndex(core)) ..< Int(TRComposedFrameGetEndIndex(core))
+        return Int(TRComposedFrameGetStartIndex(trComposedFrame))
+            ..< Int(TRComposedFrameGetEndIndex(trComposedFrame))
     }
 
     /// The text of this frame, as a slice of the source string whose indices are valid in it.
@@ -75,20 +76,22 @@ public struct ComposedFrame: Sendable {
 
     /// The width of this frame.
     public var width: CGFloat {
-        return CGFloat(TRComposedFrameGetWidth(core))
+        return CGFloat(TRComposedFrameGetWidth(trComposedFrame))
     }
 
     /// The height of this frame.
     public var height: CGFloat {
-        return CGFloat(TRComposedFrameGetHeight(core))
+        return CGFloat(TRComposedFrameGetHeight(trComposedFrame))
     }
 
     /// The lines of this frame.
     public var lines: Lines {
         return Lines(storage.lineCache.get {
-            (0 ..< TRComposedFrameGetLineCount(core)).map {
+            (0 ..< TRComposedFrameGetLineCount(trComposedFrame)).map {
                 ComposedLine(
-                    core: TRComposedLineRetain(TRComposedFrameGetLine(core, $0)!),
+                    trComposedLine: TRComposedLineRetain(
+                        TRComposedFrameGetLine(trComposedFrame, $0)!
+                    ),
                     string: string,
                     objects: objects
                 )
@@ -103,7 +106,7 @@ public struct ComposedFrame: Sendable {
     public func indexOfLine(forCodeUnitAt index: Int) -> Int {
         precondition(index >= codeUnitRange.lowerBound && index <= codeUnitRange.upperBound, .indexOutOfRange)
 
-        let lineIndex = TRComposedFrameGetLineIndexForCodeUnit(core, TRUInteger(index))
+        let lineIndex = TRComposedFrameGetLineIndexForCodeUnit(trComposedFrame, TRUInteger(index))
 
         return lineIndex == TRUInteger.max ? -1 : Int(lineIndex)
     }
@@ -119,7 +122,7 @@ public struct ComposedFrame: Sendable {
 
         return Int(
             TRComposedFrameGetLineIndexAtPosition(
-                core, TRPoint(x: TRFloat(position.x), y: TRFloat(position.y))
+                trComposedFrame, TRPoint(x: TRFloat(position.x), y: TRFloat(position.y))
             )
         )
     }
@@ -135,7 +138,7 @@ public struct ComposedFrame: Sendable {
     ///            outside the runs of the line, or the frame has no lines.
     public func clusterStart(forCodeUnitAt position: CGPoint) -> Int? {
         let index = TRComposedFrameGetClusterStartAtPosition(
-            core,
+            trComposedFrame,
             TRPoint(x: TRFloat(position.x), y: TRFloat(position.y))
         )
 
@@ -156,7 +159,7 @@ public struct ComposedFrame: Sendable {
         let user = Unmanaged.passUnretained(selectionPath).toOpaque()
 
         _ = TRComposedFrameEnumerateSelection(
-            core,
+            trComposedFrame,
             TRUInteger(codeUnitRange.lowerBound),
             TRUInteger(codeUnitRange.count),
             { (user, rect, _) in
@@ -179,8 +182,8 @@ public struct ComposedFrame: Sendable {
     public func draw(with renderer: Renderer, in context: CGContext, at point: CGPoint) {
         renderer.withDrawing(in: context, objects: objects) {
             TRComposedFrameDraw(
-                core,
-                renderer.core,
+                trComposedFrame,
+                renderer.trRenderer,
                 TRPoint(x: TRFloat(point.x), y: TRFloat(point.y))
             )
         }

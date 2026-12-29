@@ -23,30 +23,30 @@ import UIKit
 /// A glyph run is a collection of consecutive glyphs sharing the same attributes and direction.
 public struct GlyphRun: Sendable {
     final class Storage: @unchecked Sendable {
-        let core: TRGlyphRunRef
+        let trGlyphRun: TRGlyphRunRef
         let string: String
         let objects: CoreTextObjects
 
         /// Retains the run of Core.
-        init(core: TRGlyphRunRef, string: String, objects: CoreTextObjects) {
-            self.core = TRGlyphRunRetain(core)
+        init(trGlyphRun: TRGlyphRunRef, string: String, objects: CoreTextObjects) {
+            self.trGlyphRun = TRGlyphRunRetain(trGlyphRun)
             self.string = string
             self.objects = objects
         }
 
         deinit {
-            TRGlyphRunRelease(core)
+            TRGlyphRunRelease(trGlyphRun)
         }
     }
 
     private let storage: Storage
 
-    init(core: TRGlyphRunRef, string: String, objects: CoreTextObjects) {
-        self.storage = Storage(core: core, string: string, objects: objects)
+    init(trGlyphRun: TRGlyphRunRef, string: String, objects: CoreTextObjects) {
+        self.storage = Storage(trGlyphRun: trGlyphRun, string: string, objects: objects)
     }
 
-    private var core: TRGlyphRunRef {
-        return storage.core
+    private var trGlyphRun: TRGlyphRunRef {
+        return storage.trGlyphRun
     }
 
     private var string: String {
@@ -59,12 +59,14 @@ public struct GlyphRun: Sendable {
 
     /// The replacement that this run is for, if its glyphs do not come from the text.
     var replacement: TextReplacement? {
-        return TRGlyphRunGetReplacement(core).flatMap { objects.replacements[UnsafeRawPointer($0)] }
+        return TRGlyphRunGetReplacement(trGlyphRun).flatMap {
+            objects.replacements[UnsafeRawPointer($0)]
+        }
     }
 
     /// The UTF-16 range of this run in source string.
     public var codeUnitRange: Range<Int> {
-        return Int(TRGlyphRunGetStartIndex(core)) ..< Int(TRGlyphRunGetEndIndex(core))
+        return Int(TRGlyphRunGetStartIndex(trGlyphRun)) ..< Int(TRGlyphRunGetEndIndex(trGlyphRun))
     }
 
     /// The text of this run, as a slice of the source string whose indices are valid in it.
@@ -90,7 +92,7 @@ public struct GlyphRun: Sendable {
     /// characters. In this case, the ligature would be divided into three equal parts and the first
     /// two parts would be clipped.
     public var startExtraLength: Int {
-        return Int(TRGlyphRunGetStartExtraLength(core))
+        return Int(TRGlyphRunGetStartExtraLength(trGlyphRun))
     }
 
     /// The extra excluded length at the end of the cluster map.
@@ -104,30 +106,30 @@ public struct GlyphRun: Sendable {
     /// characters. In this case, the ligature would be divided into three equal parts and the last
     /// two parts would be clipped.
     public var endExtraLength: Int {
-        return Int(TRGlyphRunGetEndExtraLength(core))
+        return Int(TRGlyphRunGetEndExtraLength(trGlyphRun))
     }
 
     /// The bidirectional level of this run.
     public var bidiLevel: UInt8 {
-        return TRGlyphRunGetBidiLevel(core)
+        return TRGlyphRunGetBidiLevel(trGlyphRun)
     }
 
     /// The writing direction of this run.
     public var writingDirection: WritingDirection {
-        return WritingDirection(coreValue: TRGlyphRunGetWritingDirection(core))
+        return WritingDirection(coreValue: TRGlyphRunGetWritingDirection(trGlyphRun))
     }
 
     /// A Boolean value that indicates whether the glyphs of this run go against the direction of
     /// the line, so that the first glyph is at the end of the run.
     public var isBackward: Bool {
-        return TRGlyphRunIsBackward(core) != 0
+        return TRGlyphRunIsBackward(trGlyphRun) != 0
     }
 
     /// The typeface of this run.
     public var typeface: Typeface {
         // The typeface was given by the text, or by its default attributes, and is kept by the
         // typesetter that made the line.
-        guard let typeface = objects.typefaces[TRGlyphRunGetTypeface(core)] else {
+        guard let typeface = objects.typefaces[TRGlyphRunGetTypeface(trGlyphRun)] else {
             fatalError("Typeface of the run is unknown")
         }
 
@@ -136,17 +138,17 @@ public struct GlyphRun: Sendable {
 
     /// The type size of this run.
     public var typeSize: CGFloat {
-        return CGFloat(TRGlyphRunGetTypeSize(core))
+        return CGFloat(TRGlyphRunGetTypeSize(trGlyphRun))
     }
 
     /// The horizontal scale factor of the glyphs of this run.
     public var scaleX: CGFloat {
-        return CGFloat(TRGlyphRunGetScaleX(core))
+        return CGFloat(TRGlyphRunGetScaleX(trGlyphRun))
     }
 
     /// The vertical scale factor of the glyphs of this run.
     public var scaleY: CGFloat {
-        return CGFloat(TRGlyphRunGetScaleY(core))
+        return CGFloat(TRGlyphRunGetScaleY(trGlyphRun))
     }
 
     /// The slant of the glyphs of this run: the distance that a point moves to the right for each
@@ -154,39 +156,39 @@ public struct GlyphRun: Sendable {
     /// `draw(with:in:)` slants the glyphs by it. To draw the glyphs with `Renderer.drawGlyphs`,
     /// add it to the `obliqueness` of the renderer.
     public var obliqueness: CGFloat {
-        return CGFloat(TRGlyphRunGetObliqueness(core))
+        return CGFloat(TRGlyphRunGetObliqueness(trGlyphRun))
     }
 
     /// The ascent of this run, which is the distance from the top of the run to the baseline. It is
     /// always either positive or zero.
     public var ascent: CGFloat {
-        return CGFloat(TRGlyphRunGetAscent(core))
+        return CGFloat(TRGlyphRunGetAscent(trGlyphRun))
     }
 
     /// The descent of this run, which is the distance from the baseline to the bottom of the run.
     /// It is always either positive or zero.
     public var descent: CGFloat {
-        return CGFloat(TRGlyphRunGetDescent(core))
+        return CGFloat(TRGlyphRunGetDescent(trGlyphRun))
     }
 
     /// The leading of this run, which is the distance that should be placed between two lines.
     public var leading: CGFloat {
-        return CGFloat(TRGlyphRunGetLeading(core))
+        return CGFloat(TRGlyphRunGetLeading(trGlyphRun))
     }
 
     /// The origin of this run in parent line.
     public var origin: CGPoint {
-        return CGPoint(TRGlyphRunGetOrigin(core))
+        return CGPoint(TRGlyphRunGetOrigin(trGlyphRun))
     }
 
     /// The typographic width of this run.
     public var width: CGFloat {
-        return CGFloat(TRGlyphRunGetWidth(core))
+        return CGFloat(TRGlyphRunGetWidth(trGlyphRun))
     }
 
     /// The typographic height of this run.
     public var height: CGFloat {
-        return CGFloat(TRGlyphRunGetHeight(core))
+        return CGFloat(TRGlyphRunGetHeight(trGlyphRun))
     }
 
     /// The foreground color of this run, or `nil` if the text does not set one, in which case the
@@ -194,24 +196,26 @@ public struct GlyphRun: Sendable {
     public var foregroundColor: UIColor? {
         var color: TRColor = 0
 
-        return TRGlyphRunGetForegroundColor(core, &color) != 0 ? UIColor(coreValue: color) : nil
+        return TRGlyphRunGetForegroundColor(trGlyphRun, &color) != 0
+            ? UIColor(coreValue: color) : nil
     }
 
     /// The background color of this run, or `nil` if the text does not set one.
     public var backgroundColor: UIColor? {
         var color: TRColor = 0
 
-        return TRGlyphRunGetBackgroundColor(core, &color) != 0 ? UIColor(coreValue: color) : nil
+        return TRGlyphRunGetBackgroundColor(trGlyphRun, &color) != 0
+            ? UIColor(coreValue: color) : nil
     }
 
     /// A Boolean value that indicates whether the text underlines this run.
     public var hasUnderline: Bool {
-        return TRGlyphRunHasUnderline(core) != 0
+        return TRGlyphRunHasUnderline(trGlyphRun) != 0
     }
 
     /// A Boolean value that indicates whether the text strikes this run through.
     public var hasStrikethrough: Bool {
-        return TRGlyphRunHasStrikethrough(core) != 0
+        return TRGlyphRunHasStrikethrough(trGlyphRun) != 0
     }
 
     /// The color of the underline and the strikethrough of this run, or `nil` if the text does not
@@ -219,12 +223,13 @@ public struct GlyphRun: Sendable {
     public var decorationColor: UIColor? {
         var color: TRColor = 0
 
-        return TRGlyphRunGetDecorationColor(core, &color) != 0 ? UIColor(coreValue: color) : nil
+        return TRGlyphRunGetDecorationColor(trGlyphRun, &color) != 0
+            ? UIColor(coreValue: color) : nil
     }
 
     /// The address that this run links to, or `nil` if it is not a link.
     public var link: URL? {
-        guard let attributes = TRGlyphRunGetAttributes(core) else {
+        guard let attributes = TRGlyphRunGetAttributes(trGlyphRun) else {
             return nil
         }
 
@@ -241,14 +246,14 @@ public struct GlyphRun: Sendable {
     }
 
     private var glyphCount: Int {
-        return Int(TRGlyphRunGetGlyphCount(core))
+        return Int(TRGlyphRunGetGlyphCount(trGlyphRun))
     }
 
     /// The glyph IDs of this run.
     public var glyphIDs: GlyphIDs {
         return GlyphIDs(
             owner: storage,
-            pointer: TRGlyphRunGetGlyphIDsPtr(core),
+            pointer: TRGlyphRunGetGlyphIDsPtr(trGlyphRun),
             count: glyphCount
         )
     }
@@ -257,7 +262,7 @@ public struct GlyphRun: Sendable {
     public var glyphOffsets: GlyphOffsets {
         return GlyphOffsets(
             owner: storage,
-            pointer: TRGlyphRunGetGlyphOffsetsPtr(core),
+            pointer: TRGlyphRunGetGlyphOffsetsPtr(trGlyphRun),
             count: glyphCount
         )
     }
@@ -266,7 +271,7 @@ public struct GlyphRun: Sendable {
     public var glyphAdvances: GlyphAdvances {
         return GlyphAdvances(
             owner: storage,
-            pointer: TRGlyphRunGetGlyphAdvancesPtr(core),
+            pointer: TRGlyphRunGetGlyphAdvancesPtr(trGlyphRun),
             count: glyphCount
         )
     }
@@ -275,8 +280,8 @@ public struct GlyphRun: Sendable {
     public var clusterMap: ClusterMap {
         return ClusterMap(
             owner: storage,
-            pointer: TRGlyphRunGetClusterMapPtr(core),
-            count: Int(TRGlyphRunGetClusterMapCount(core))
+            pointer: TRGlyphRunGetClusterMapPtr(trGlyphRun),
+            count: Int(TRGlyphRunGetClusterMapCount(trGlyphRun))
         )
     }
 
@@ -290,7 +295,7 @@ public struct GlyphRun: Sendable {
     public func clusterStart(forCodeUnitAt index: Int) -> Int {
         precondition(codeUnitRange.contains(index), .indexOutOfRange)
 
-        return Int(TRGlyphRunGetClusterStart(core, TRUInteger(index)))
+        return Int(TRGlyphRunGetClusterStart(trGlyphRun, TRUInteger(index)))
     }
 
     /// Returns the index after the last UTF-16 code unit of specified cluster in source string. In
@@ -303,7 +308,7 @@ public struct GlyphRun: Sendable {
     public func clusterEnd(forCodeUnitAt index: Int) -> Int {
         precondition(codeUnitRange.contains(index), .indexOutOfRange)
 
-        return Int(TRGlyphRunGetClusterEnd(core, TRUInteger(index)))
+        return Int(TRGlyphRunGetClusterEnd(trGlyphRun, TRUInteger(index)))
     }
 
     /// Returns the distance of specified character from the start of the run assumed at zero.
@@ -314,7 +319,7 @@ public struct GlyphRun: Sendable {
         precondition(index >= codeUnitRange.lowerBound && index <= codeUnitRange.upperBound, .indexOutOfRange)
 
         var distance: TRFloat = 0
-        _ = TRGlyphRunGetCodeUnitDistance(core, TRUInteger(index), &distance)
+        _ = TRGlyphRunGetCodeUnitDistance(trGlyphRun, TRUInteger(index), &distance)
 
         return CGFloat(distance)
     }
@@ -336,7 +341,7 @@ public struct GlyphRun: Sendable {
     ///               from zero origin.
     /// - Returns: The index of UTF-16 code unit in source string, nearest to the specified distance.
     public func indexOfCodeUnit(at distance: CGFloat) -> Int {
-        return Int(TRGlyphRunGetCodeUnitIndexAtDistance(core, TRFloat(distance)))
+        return Int(TRGlyphRunGetCodeUnitIndexAtDistance(trGlyphRun, TRFloat(distance)))
     }
 
     /// Calculates the ink box of this run. The ink box is a rectangle that encloses what is drawn
@@ -349,7 +354,7 @@ public struct GlyphRun: Sendable {
     ///                       are not the run's.
     /// - Returns: A rectangle that tightly encloses the glyphs of this run.
     public func computeInkBox(with renderer: Renderer) -> CGRect {
-        return CGRect(TRGlyphRunComputeInkBox(core, renderer.core))
+        return CGRect(TRGlyphRunComputeInkBox(trGlyphRun, renderer.trRenderer))
     }
 
     // MARK: Drawing
@@ -365,7 +370,7 @@ public struct GlyphRun: Sendable {
     ///   - context: The context in which to draw this run.
     public func draw(with renderer: Renderer, in context: CGContext) {
         renderer.withDrawing(in: context, objects: objects) {
-            TRGlyphRunDraw(core, renderer.core, TRPoint(x: 0.0, y: 0.0))
+            TRGlyphRunDraw(trGlyphRun, renderer.trRenderer, TRPoint(x: 0.0, y: 0.0))
         }
     }
 }
@@ -404,7 +409,7 @@ extension GlyphRun: Equatable {
     }
 
     private func hasSameLooks(as other: GlyphRun) -> Bool {
-        guard TRGlyphRunGetTypeface(core) == TRGlyphRunGetTypeface(other.core),
+        guard TRGlyphRunGetTypeface(trGlyphRun) == TRGlyphRunGetTypeface(other.trGlyphRun),
               typeSize == other.typeSize,
               scaleX == other.scaleX,
               scaleY == other.scaleY,

@@ -35,28 +35,28 @@ enum GlyphLayers {
     private static let rgbSpace = CGColorSpaceCreateDeviceRGB()
 
     /// Returns the layer of an image, which is made when it is asked for the first time.
-    static func layer(of image: TRGlyphImageRef) -> CGLayer? {
-        if let data = TRGlyphImageGetNativeData(image) {
+    static func layer(of trGlyphImage: TRGlyphImageRef) -> CGLayer? {
+        if let data = TRGlyphImageGetNativeData(trGlyphImage) {
             return Unmanaged<GlyphLayer>.fromOpaque(data).takeUnretainedValue().layer
         }
 
-        guard let layer = makeLayer(of: image) else {
+        guard let layer = makeLayer(of: trGlyphImage) else {
             return nil
         }
 
         let box = Unmanaged.passRetained(GlyphLayer(layer))
-        let isAttached = TRGlyphImageSetNativeData(image, box.toOpaque()) { (data) in
+        let isAttached = TRGlyphImageSetNativeData(trGlyphImage, box.toOpaque()) { (data) in
             Unmanaged<GlyphLayer>.fromOpaque(data!).release()
         }
 
         if isAttached != 0 {
             // The layer is a copy of the pixels, which the glyph cache has to count as well.
-            TRGlyphImageSetNativeByteCount(image, TRGlyphImageGetByteCount(image))
+            TRGlyphImageSetNativeByteCount(trGlyphImage, TRGlyphImageGetByteCount(trGlyphImage))
         } else {
             // Another thread attached its own layer first, which is used as it is.
             box.release()
 
-            if let data = TRGlyphImageGetNativeData(image) {
+            if let data = TRGlyphImageGetNativeData(trGlyphImage) {
                 return Unmanaged<GlyphLayer>.fromOpaque(data).takeUnretainedValue().layer
             }
         }
@@ -64,14 +64,15 @@ enum GlyphLayers {
         return layer
     }
 
-    private static func makeLayer(of image: TRGlyphImageRef) -> CGLayer? {
-        let width = Int(TRGlyphImageGetWidth(image))
-        let height = Int(TRGlyphImageGetHeight(image))
-        guard width > 0, height > 0, let pixels = TRGlyphImageGetPixelsPtr(image) else {
+    private static func makeLayer(of trGlyphImage: TRGlyphImageRef) -> CGLayer? {
+        let width = Int(TRGlyphImageGetWidth(trGlyphImage))
+        let height = Int(TRGlyphImageGetHeight(trGlyphImage))
+        guard width > 0, height > 0, let pixels = TRGlyphImageGetPixelsPtr(trGlyphImage) else {
             return nil
         }
 
-        let isAlpha = TRGlyphImageGetFormat(image) == TRGlyphImageFormat(TRGlyphImageFormatAlpha)
+        let isAlpha = TRGlyphImageGetFormat(trGlyphImage)
+            == TRGlyphImageFormat(TRGlyphImageFormatAlpha)
         let bytesPerPixel = isAlpha ? 1 : 4
 
         // The pixels stay with the image, and are only read while the layer is made.

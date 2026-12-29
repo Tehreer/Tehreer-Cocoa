@@ -25,37 +25,37 @@ import Foundation
 public struct BidiLine: Sendable {
     final class Storage: @unchecked Sendable {
         let buffer: BidiBuffer
-        let line: SBLineRef
+        let sbLine: SBLineRef
 
         /// Takes over the reference of the line of SheenBidi.
-        init(buffer: BidiBuffer, line: SBLineRef) {
+        init(buffer: BidiBuffer, sbLine: SBLineRef) {
             self.buffer = buffer
-            self.line = line
+            self.sbLine = sbLine
         }
 
         deinit {
-            SBLineRelease(line)
+            SBLineRelease(sbLine)
         }
     }
 
     private let storage: Storage
 
-    init(buffer: BidiBuffer, line: SBLineRef) {
-        self.storage = Storage(buffer: buffer, line: line)
+    init(buffer: BidiBuffer, sbLine: SBLineRef) {
+        self.storage = Storage(buffer: buffer, sbLine: sbLine)
     }
 
     var buffer: BidiBuffer {
         return storage.buffer
     }
 
-    var line: SBLineRef {
-        return storage.line
+    var sbLine: SBLineRef {
+        return storage.sbLine
     }
 
     /// The UTF-16 range of this line in source string.
     public var codeUnitRange: Range<Int> {
-        let offset = Int(SBLineGetOffset(line))
-        let length = Int(SBLineGetLength(line))
+        let offset = Int(SBLineGetOffset(sbLine))
+        let length = Int(SBLineGetLength(sbLine))
 
         return Range(uncheckedBounds: (offset, offset + length))
     }
@@ -107,8 +107,8 @@ extension BidiLine {
 
         init(_ owner: BidiLine) {
             self.owner = owner
-            self.pointer = SBLineGetRunsPtr(owner.line)
-            self.count = Int(SBLineGetRunCount(owner.line))
+            self.pointer = SBLineGetRunsPtr(owner.sbLine)
+            self.count = Int(SBLineGetRunCount(owner.sbLine))
         }
 
         /// The number of elements in the collection.
@@ -165,25 +165,25 @@ extension BidiLine {
         // A class, unlike the line: it owns a mirror locator that moves on with each element, and
         // a copy must not share it.
         private let owner: BidiLine
-        private let locator: SBMirrorLocatorRef
-        private let agent: UnsafePointer<SBMirrorAgent>
+        private let sbMirrorLocator: SBMirrorLocatorRef
+        private let sbMirrorAgent: UnsafePointer<SBMirrorAgent>
 
         init(_ owner: BidiLine) {
             self.owner = owner
-            self.locator = SBMirrorLocatorCreate()
-            self.agent = SBMirrorLocatorGetAgent(locator)
+            self.sbMirrorLocator = SBMirrorLocatorCreate()
+            self.sbMirrorAgent = SBMirrorLocatorGetAgent(sbMirrorLocator)
 
             let stringBuffer = UnsafeMutableRawPointer(mutating: owner.buffer.data)
-            SBMirrorLocatorLoadLine(locator, owner.line, stringBuffer)
+            SBMirrorLocatorLoadLine(sbMirrorLocator, owner.sbLine, stringBuffer)
         }
 
         deinit {
-            SBMirrorLocatorRelease(locator)
+            SBMirrorLocatorRelease(sbMirrorLocator)
         }
 
         /// Advances to the next element and returns it, or `nil` if no next element exists.
         public func next() -> BidiPair? {
-            if SBMirrorLocatorMoveNext(locator) != 0 {
+            if SBMirrorLocatorMoveNext(sbMirrorLocator) != 0 {
                 let bidiBuffer = owner.buffer
 
                 var codepointSequence = SBCodepointSequence(
@@ -191,11 +191,11 @@ extension BidiLine {
                     stringBuffer: UnsafeMutableRawPointer(mutating: bidiBuffer.data),
                     stringLength: SBUInteger(bidiBuffer.length))
 
-                var index = agent.pointee.index
+                var index = sbMirrorAgent.pointee.index
                 let source = SBCodepointSequenceGetCodepointAt(&codepointSequence, &index)
-                let mirror = agent.pointee.mirror
+                let mirror = sbMirrorAgent.pointee.mirror
 
-                return BidiPair(codeUnitIndex: Int(agent.pointee.index),
+                return BidiPair(codeUnitIndex: Int(sbMirrorAgent.pointee.index),
                                 actualCodePoint: UnicodeScalar(source)!,
                                 pairingCodePoint: UnicodeScalar(mirror)!)
             }

@@ -62,8 +62,8 @@ public final class FontFile {
         defaultTypefaces = []
 
         for index in 0 ..< fontStream.typefaceCount {
-            if let core = fontStream.coreTypeface(at: index) {
-                defaultTypefaces.append(Typeface(retaining: core))
+            if let trTypeface = fontStream.trTypeface(at: index) {
+                defaultTypefaces.append(Typeface(retaining: trTypeface))
             }
         }
     }

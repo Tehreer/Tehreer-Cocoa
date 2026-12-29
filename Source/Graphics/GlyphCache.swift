@@ -25,13 +25,13 @@ import Foundation
 /// stays alive until its last user lets go of it.
 public final class GlyphCache: @unchecked Sendable {
     /// The cache that renderers use by default. It has a capacity of 8 MB.
-    public static let `default` = GlyphCache(core: TRGlyphCacheGetDefault(), isOwned: false)
+    public static let `default` = GlyphCache(trGlyphCache: TRGlyphCacheGetDefault(), isOwned: false)
 
-    let core: TRGlyphCacheRef
+    let trGlyphCache: TRGlyphCacheRef
     private let isOwned: Bool
 
-    private init(core: TRGlyphCacheRef, isOwned: Bool) {
-        self.core = core
+    private init(trGlyphCache: TRGlyphCacheRef, isOwned: Bool) {
+        self.trGlyphCache = trGlyphCache
         self.isOwned = isOwned
     }
 
@@ -41,37 +41,37 @@ public final class GlyphCache: @unchecked Sendable {
     public convenience init?(capacity: Int) {
         precondition(capacity >= 0, "The capacity is negative")
 
-        guard let core = TRGlyphCacheCreate(TRUInteger(capacity)) else {
+        guard let trGlyphCache = TRGlyphCacheCreate(TRUInteger(capacity)) else {
             return nil
         }
 
-        self.init(core: core, isOwned: true)
+        self.init(trGlyphCache: trGlyphCache, isOwned: true)
     }
 
     deinit {
         if isOwned {
-            TRGlyphCacheRelease(core)
+            TRGlyphCacheRelease(trGlyphCache)
         }
     }
 
     /// The capacity of this cache in bytes. Glyphs are dropped if the new capacity is exceeded.
     public var capacity: Int {
-        get { return Int(TRGlyphCacheGetCapacity(core)) }
+        get { return Int(TRGlyphCacheGetCapacity(trGlyphCache)) }
         set {
             precondition(newValue >= 0, "The capacity is negative")
 
-            TRGlyphCacheSetCapacity(core, TRUInteger(newValue))
+            TRGlyphCacheSetCapacity(trGlyphCache, TRUInteger(newValue))
         }
     }
 
     /// The number of bytes that this cache holds at the moment, the layers of the glyphs that were
     /// drawn included.
     public var size: Int {
-        return Int(TRGlyphCacheGetSize(core))
+        return Int(TRGlyphCacheGetSize(trGlyphCache))
     }
 
     /// Drops all of the glyphs of this cache.
     public func clear() {
-        TRGlyphCacheClear(core)
+        TRGlyphCacheClear(trGlyphCache)
     }
 }

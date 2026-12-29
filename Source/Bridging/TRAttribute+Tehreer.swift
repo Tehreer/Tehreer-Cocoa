@@ -29,8 +29,8 @@ extension TRAttribute {
         assign(&value)
     }
 
-    static func typeface(_ typeface: TRTypefaceRef) -> TRAttribute {
-        return TRAttribute(type: Int(TRAttributeTypeface)) { $0.typeface = typeface }
+    static func typeface(_ trTypeface: TRTypefaceRef) -> TRAttribute {
+        return TRAttribute(type: Int(TRAttributeTypeface)) { $0.typeface = trTypeface }
     }
 
     static func typeSize(_ size: CGFloat) -> TRAttribute {
@@ -53,8 +53,8 @@ extension TRAttribute {
         return TRAttribute(type: Int(TRAttributeObliqueness)) { $0.obliqueness = TRFloat(skew) }
     }
 
-    static func replacement(_ replacement: TRReplacementRef) -> TRAttribute {
-        return TRAttribute(type: Int(TRAttributeReplacement)) { $0.replacement = replacement }
+    static func replacement(_ trReplacement: TRReplacementRef) -> TRAttribute {
+        return TRAttribute(type: Int(TRAttributeReplacement)) { $0.replacement = trReplacement }
     }
 
     static func foregroundColor(_ color: UIColor) -> TRAttribute {
@@ -81,8 +81,8 @@ extension TRAttribute {
         return TRAttribute(type: Int(TRAttributeLanguage)) { $0.language = tag.rawValue }
     }
 
-    static func fontFeatures(_ features: TRFontFeaturesRef) -> TRAttribute {
-        return TRAttribute(type: Int(TRAttributeFontFeatures)) { $0.fontFeatures = features }
+    static func fontFeatures(_ trFontFeatures: TRFontFeaturesRef) -> TRAttribute {
+        return TRAttribute(type: Int(TRAttributeFontFeatures)) { $0.fontFeatures = trFontFeatures }
     }
 
     /// The attribute of a link, which Core retains once it is set.
@@ -117,8 +117,8 @@ extension TRAttribute {
 
         switch attribute {
         case .typeface(let typeface):
-            objects.typefaces[typeface.core] = typeface
-            return (.typeface(typeface.core), nil)
+            objects.typefaces[typeface.trTypeface] = typeface
+            return (.typeface(typeface.trTypeface), nil)
         case .typeSize(let size):
             return (.typeSize(size), nil)
         case .scaleX(let scale):
@@ -130,12 +130,12 @@ extension TRAttribute {
         case .obliqueness(let skew):
             return (.obliqueness(skew), nil)
         case .replacement(let replacement):
-            guard let core = ReplacementManager.shared.core(for: replacement) else {
+            guard let trReplacement = ReplacementManager.shared.trReplacement(for: replacement) else {
                 return nil
             }
 
-            objects.replacements[UnsafeRawPointer(core)] = replacement
-            return (.replacement(core), nil)
+            objects.replacements[UnsafeRawPointer(trReplacement)] = replacement
+            return (.replacement(trReplacement), nil)
         case .foregroundColor(let color):
             return (.foregroundColor(color), nil)
         case .backgroundColor(let color):
@@ -153,7 +153,7 @@ extension TRAttribute {
                 return nil
             }
 
-            return (.fontFeatures(features.core), features)
+            return (.fontFeatures(features.trFontFeatures), features)
         case .link(let url):
             let address = url as NSURL
             return (.link(address), address)
@@ -197,7 +197,7 @@ extension TRAttribute {
 
 /// Font features of Core, which are released along with this.
 private final class FontFeaturesOwner {
-    let core: TRFontFeaturesRef
+    let trFontFeatures: TRFontFeaturesRef
 
     init?(_ features: [SFNTTag: Int]) {
         let items = features.map { TROpenTypeFeature(
@@ -205,15 +205,15 @@ private final class FontFeaturesOwner {
             value: UInt32(clamping: max($0.value, 0))
         ) }
 
-        guard let core = TRFontFeaturesCreate(items, TRUInteger(items.count)) else {
+        guard let trFontFeatures = TRFontFeaturesCreate(items, TRUInteger(items.count)) else {
             return nil
         }
 
-        self.core = core
+        self.trFontFeatures = trFontFeatures
     }
 
     deinit {
-        TRFontFeaturesRelease(core)
+        TRFontFeaturesRelease(trFontFeatures)
     }
 }
 

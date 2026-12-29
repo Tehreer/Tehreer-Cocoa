@@ -212,7 +212,7 @@ extension ViewTests {
             try await spin(0.5)
 
             // The same frame of Core, as an equal one could also come from a new layout.
-            #expect(textView.textFrame?.core == oldFrame.core)
+            #expect(textView.textFrame?.trComposedFrame == oldFrame.trComposedFrame)
         }
 
         @Test

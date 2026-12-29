@@ -22,7 +22,7 @@ import Foundation
 
 /// The `ShapingEngine` class represents text shaping engine.
 public final class ShapingEngine {
-    private let core: TRShapingEngineRef
+    private let trShapingEngine: TRShapingEngineRef
 
     // Core does not retain the typeface for the caller, so the engine keeps it alive.
     private var currentTypeface: Typeface?
@@ -32,11 +32,11 @@ public final class ShapingEngine {
 
     /// Creates a shaping engine.
     public init() {
-        core = TRShapingEngineCreate()
+        trShapingEngine = TRShapingEngineCreate()
     }
 
     deinit {
-        TRShapingEngineRelease(core)
+        TRShapingEngineRelease(trShapingEngine)
     }
 
     /// Returns the default writing direction of a script.
@@ -61,28 +61,28 @@ public final class ShapingEngine {
         get { return currentTypeface }
         set {
             currentTypeface = newValue
-            TRShapingEngineSetTypeface(core, newValue?.core)
+            TRShapingEngineSetTypeface(trShapingEngine, newValue?.trTypeface)
         }
     }
 
     /// The type size which this shaping engine will use for shaping text.
     public var typeSize: CGFloat {
-        get { return CGFloat(TRShapingEngineGetTypeSize(core)) }
-        set { TRShapingEngineSetTypeSize(core, TRFloat(newValue)) }
+        get { return CGFloat(TRShapingEngineGetTypeSize(trShapingEngine)) }
+        set { TRShapingEngineSetTypeSize(trShapingEngine, TRFloat(newValue)) }
     }
 
     /// The script tag which this shaping engine will use for shaping text. Its default value is
     /// `DFLT`.
     public var scriptTag: SFNTTag {
-        get { return SFNTTag(rawValue: TRShapingEngineGetScriptTag(core))! }
-        set { TRShapingEngineSetScriptTag(core, newValue.rawValue) }
+        get { return SFNTTag(rawValue: TRShapingEngineGetScriptTag(trShapingEngine))! }
+        set { TRShapingEngineSetScriptTag(trShapingEngine, newValue.rawValue) }
     }
 
     /// The language tag which this shaping engine will use for shaping text. Its default value is
     /// `dflt`.
     public var languageTag: SFNTTag {
-        get { return SFNTTag(rawValue: TRShapingEngineGetLanguageTag(core))! }
-        set { TRShapingEngineSetLanguageTag(core, newValue.rawValue) }
+        get { return SFNTTag(rawValue: TRShapingEngineGetLanguageTag(trShapingEngine))! }
+        set { TRShapingEngineSetLanguageTag(trShapingEngine, newValue.rawValue) }
     }
 
     /// The user-specified open type feature settings.
@@ -100,7 +100,11 @@ public final class ShapingEngine {
                 TROpenTypeFeature(tag: key.rawValue, value: UInt32(max(value, 0)))
             }
 
-            _ = TRShapingEngineSetOpenTypeFeatures(core, features, TRUInteger(features.count))
+            _ = TRShapingEngineSetOpenTypeFeatures(
+                trShapingEngine,
+                features,
+                TRUInteger(features.count)
+            )
         }
     }
 
@@ -112,8 +116,8 @@ public final class ShapingEngine {
     /// the direction of a bidirectional run as that may not reflect the script direction if
     /// overridden explicitly.
     public var writingDirection: WritingDirection {
-        get { return WritingDirection(coreValue: TRShapingEngineGetWritingDirection(core)) }
-        set { TRShapingEngineSetWritingDirection(core, newValue.coreValue) }
+        get { return WritingDirection(coreValue: TRShapingEngineGetWritingDirection(trShapingEngine)) }
+        set { TRShapingEngineSetWritingDirection(trShapingEngine, newValue.coreValue) }
     }
 
     /// The order in which this shaping engine will process the text. Its default value is
@@ -124,8 +128,8 @@ public final class ShapingEngine {
     /// as right-to-left, backward order will automatically read it as 'rac' without reordering the
     /// original text.
     public var shapingOrder: ShapingOrder {
-        get { return ShapingOrder(coreValue: TRShapingEngineGetShapingOrder(core)) }
-        set { TRShapingEngineSetShapingOrder(core, newValue.coreValue) }
+        get { return ShapingOrder(coreValue: TRShapingEngineGetShapingOrder(trShapingEngine)) }
+        set { TRShapingEngineSetShapingOrder(trShapingEngine, newValue.coreValue) }
     }
 
     /// Shapes the specified UTF-16 range of text into glyphs.
@@ -150,19 +154,23 @@ public final class ShapingEngine {
         let upperBound = view.index(lowerBound, offsetBy: codeUnitRange.count)
         let codeUnits = Array(view[lowerBound ..< upperBound])
 
-        let result = codeUnits.withUnsafeBufferPointer { (pointer) in
+        let trShapingResult = codeUnits.withUnsafeBufferPointer { (pointer) in
             TRShapingEngineCreateShapingResult(
-                core,
+                trShapingEngine,
                 pointer.baseAddress,
                 TRUInteger(pointer.count),
                 TRStringEncoding(TRStringEncodingUTF16)
             )
         }
 
-        guard let result = result else {
+        guard let trShapingResult = trShapingResult else {
             fatalError("Could not shape the text")
         }
 
-        return ShapingResult(core: result, string: string, codeUnitRange: codeUnitRange)
+        return ShapingResult(
+            trShapingResult: trShapingResult,
+            string: string,
+            codeUnitRange: codeUnitRange
+        )
     }
 }

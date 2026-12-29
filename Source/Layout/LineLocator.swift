@@ -31,7 +31,7 @@ import Foundation
 /// It is internal until the caret system shows which line queries belong in the API.
 // Unchecked because the locator of Core is immutable.
 final class LineLocator: @unchecked Sendable {
-    let core: TRLineLocatorRef
+    let trLineLocator: TRLineLocatorRef
 
     /// Creates a locator that finds the lines of a frame that are visible in a rectangle.
     ///
@@ -42,20 +42,23 @@ final class LineLocator: @unchecked Sendable {
     /// - Returns: A new line locator, or `nil` if it could not be created, as when the lines are
     ///            placed billions of units apart.
     init?(frame: ComposedFrame, renderer: Renderer) {
-        guard let core = TRLineLocatorCreate(frame.core, renderer.core) else {
+        guard let trLineLocator = TRLineLocatorCreate(
+            frame.trComposedFrame,
+            renderer.trRenderer
+        ) else {
             return nil
         }
 
-        self.core = core
+        self.trLineLocator = trLineLocator
     }
 
     deinit {
-        TRLineLocatorRelease(core)
+        TRLineLocatorRelease(trLineLocator)
     }
 
     /// The number of lines of the frame that this locator was made from.
     var lineCount: Int {
-        return Int(TRLineLocatorGetLineCount(core))
+        return Int(TRLineLocatorGetLineCount(trLineLocator))
     }
 
     /// Returns the box of a line, in the coordinates of the frame.
@@ -66,7 +69,7 @@ final class LineLocator: @unchecked Sendable {
         precondition(lineIndex >= 0 && lineIndex < lineCount, "Line index is out of range")
 
         var box = TRRect()
-        TRLineLocatorGetLineBox(core, TRUInteger(lineIndex), &box)
+        TRLineLocatorGetLineBox(trLineLocator, TRUInteger(lineIndex), &box)
 
         return CGRect(box)
     }
@@ -92,7 +95,7 @@ final class LineLocator: @unchecked Sendable {
 
             withUnsafeMutablePointer(to: &context) { (pointer) in
                 _ = TRLineLocatorEnumerateLines(
-                    core,
+                    trLineLocator,
                     rect.coreValue,
                     { (userData, lineIndex, stop) in
                         let body = userData!.assumingMemoryBound(to: ((Int, inout Bool) -> Void).self)
@@ -122,7 +125,7 @@ final class LineLocator: @unchecked Sendable {
         // The array is only touched through the pointer while the enumeration runs.
         withUnsafeMutablePointer(to: &indexes) { (pointer) in
             _ = TRLineLocatorEnumerateLines(
-                core,
+                trLineLocator,
                 rect.coreValue,
                 { (userData, lineIndex, _) in
                     userData!.assumingMemoryBound(to: [Int].self).pointee.append(Int(lineIndex))
@@ -138,7 +141,7 @@ final class LineLocator: @unchecked Sendable {
     /// - Parameter y: The vertical position in the coordinates of the frame.
     /// - Returns: The index of the line, or `nil` if no box reaches below the position.
     func indexOfFirstLine(below y: CGFloat) -> Int? {
-        let lineIndex = TRLineLocatorGetFirstLineIndexBelow(core, TRFloat(y))
+        let lineIndex = TRLineLocatorGetFirstLineIndexBelow(trLineLocator, TRFloat(y))
 
         // The macro `TRInvalidIndex` is a cast, which Swift does not import.
         return (lineIndex != TRUInteger.max ? Int(lineIndex) : nil)

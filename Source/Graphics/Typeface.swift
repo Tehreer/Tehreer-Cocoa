@@ -41,7 +41,7 @@ public typealias TypeFamilyID = Int
 // Unchecked because everything is set once in the initializers.
 public final class Typeface: @unchecked Sendable {
     /// The typeface of Core that answers everything about the font.
-    let core: TRTypefaceRef
+    let trTypeface: TRTypefaceRef
 
     private struct Names {
         var family: String
@@ -71,8 +71,8 @@ public final class Typeface: @unchecked Sendable {
     private let instanceColors: Lazy<[UIColor]?>
 
     /// Creates a typeface that retains the typeface of Core, so it can outlive its font file.
-    init(retaining core: TRTypefaceRef) {
-        self.core = TRTypefaceRetain(core)!
+    init(retaining trTypeface: TRTypefaceRef) {
+        self.trTypeface = TRTypefaceRetain(trTypeface)!
         self.shared = SharedProperties()
         self.instanceCoordinates = Lazy()
         self.instanceColors = Lazy()
@@ -81,33 +81,33 @@ public final class Typeface: @unchecked Sendable {
     /// Creates a typeface that takes over the reference of the typeface of Core, and shares the
     /// properties of the typeface that it is derived from.
     private init(
-        owning core: TRTypefaceRef,
+        owning trTypeface: TRTypefaceRef,
         sharing shared: SharedProperties,
         coordinates: Lazy<[CGFloat]?>,
         colors: Lazy<[UIColor]?>
     ) {
-        self.core = core
+        self.trTypeface = trTypeface
         self.shared = shared
         self.instanceCoordinates = coordinates
         self.instanceColors = colors
     }
 
     deinit {
-        TRTypefaceRelease(core)
+        TRTypefaceRelease(trTypeface)
     }
 
     // MARK: Variations
 
     /// A Boolean value that indicates whether the typeface supports OpenType font variations.
     public var isVariable: Bool {
-        return TRTypefaceIsVariable(core) != 0
+        return TRTypefaceIsVariable(trTypeface) != 0
     }
 
     /// The variation axes of this typeface, or `nil` if it is not variable.
     public var variationAxes: [VariationAxis]? {
         return shared.variationAxes.get {
-            let pointer = TRTypefaceGetVariationAxesPtr(core)
-            let count = Int(TRTypefaceGetVariationAxisCount(core))
+            let pointer = TRTypefaceGetVariationAxesPtr(trTypeface)
+            let count = Int(TRTypefaceGetVariationAxisCount(trTypeface))
 
             guard count > 0 else {
                 return nil
@@ -120,10 +120,10 @@ public final class Typeface: @unchecked Sendable {
     /// The named styles of this typeface, or `nil` if it is not variable or has none.
     public var namedStyles: [NamedStyle]? {
         return shared.namedStyles.get {
-            let pointer = TRTypefaceGetNamedStylesPtr(core)
-            let count = Int(TRTypefaceGetNamedStyleCount(core))
+            let pointer = TRTypefaceGetNamedStylesPtr(trTypeface)
+            let count = Int(TRTypefaceGetNamedStyleCount(trTypeface))
 
-            guard TRTypefaceGetVariationAxisCount(core) > 0 && count > 0 else {
+            guard TRTypefaceGetVariationAxisCount(trTypeface) > 0 && count > 0 else {
                 return nil
             }
 
@@ -145,17 +145,21 @@ public final class Typeface: @unchecked Sendable {
         }
 
         precondition(
-            coordinates.count == Int(TRTypefaceGetVariationAxisCount(core)),
+            coordinates.count == Int(TRTypefaceGetVariationAxisCount(trTypeface)),
             "The number of coordinates does not match the number of variation axes"
         )
 
         let floats = coordinates.map { TRFloat($0) }
-        guard let derivedCore = TRTypefaceCreateWithVariation(core, floats, TRUInteger(floats.count)) else {
+        guard let trInstance = TRTypefaceCreateWithVariation(
+            trTypeface,
+            floats,
+            TRUInteger(floats.count)
+        ) else {
             return nil
         }
 
         return Typeface(
-            owning: derivedCore,
+            owning: trInstance,
             sharing: shared,
             coordinates: Lazy<[CGFloat]?>(value: coordinates),
             colors: instanceColors
@@ -166,8 +170,8 @@ public final class Typeface: @unchecked Sendable {
     /// variation instance tells the ones that it was created with, as they were given.
     public var variationCoordinates: [CGFloat]? {
         return instanceCoordinates.get {
-            let pointer = TRTypefaceGetVariationCoordinatesPtr(core)
-            let count = Int(TRTypefaceGetVariationAxisCount(core))
+            let pointer = TRTypefaceGetVariationCoordinatesPtr(trTypeface)
+            let count = Int(TRTypefaceGetVariationAxisCount(trTypeface))
 
             guard count > 0 else {
                 return nil
@@ -182,8 +186,8 @@ public final class Typeface: @unchecked Sendable {
     /// The names of the palette entries of this typeface, or `nil` if it has no color palettes.
     public var paletteEntryNames: [String]? {
         return shared.paletteEntryNames.get {
-            let pointer = TRTypefaceGetPaletteEntriesPtr(core)
-            let count = Int(TRTypefaceGetPaletteEntryCount(core))
+            let pointer = TRTypefaceGetPaletteEntriesPtr(trTypeface)
+            let count = Int(TRTypefaceGetPaletteEntryCount(trTypeface))
 
             guard count > 0 else {
                 return nil
@@ -196,10 +200,10 @@ public final class Typeface: @unchecked Sendable {
     /// The predefined color palettes of this typeface, or `nil` if it has no color palettes.
     public var predefinedPalettes: [ColorPalette]? {
         return shared.predefinedPalettes.get {
-            let pointer = TRTypefaceGetPredefinedPalettesPtr(core)
-            let count = Int(TRTypefaceGetPredefinedPaletteCount(core))
+            let pointer = TRTypefaceGetPredefinedPalettesPtr(trTypeface)
+            let count = Int(TRTypefaceGetPredefinedPaletteCount(trTypeface))
 
-            guard TRTypefaceGetPaletteEntryCount(core) > 0 && count > 0 else {
+            guard TRTypefaceGetPaletteEntryCount(trTypeface) > 0 && count > 0 else {
                 return nil
             }
 
@@ -211,8 +215,8 @@ public final class Typeface: @unchecked Sendable {
     /// instance tells the ones that it was created with, as they were given.
     public var associatedColors: [UIColor]? {
         return instanceColors.get {
-            let pointer = TRTypefaceGetAssociatedColorsPtr(core)
-            let count = Int(TRTypefaceGetPaletteEntryCount(core))
+            let pointer = TRTypefaceGetAssociatedColorsPtr(trTypeface)
+            let count = Int(TRTypefaceGetPaletteEntryCount(trTypeface))
 
             guard count > 0 else {
                 return nil
@@ -231,7 +235,7 @@ public final class Typeface: @unchecked Sendable {
     /// - Returns: A color instance of this typeface with the specified colors array, or `nil` if
     ///            this typeface has no color palettes.
     public func colorInstance(forColors colors: [UIColor]) -> Typeface? {
-        let entryCount = Int(TRTypefaceGetPaletteEntryCount(core))
+        let entryCount = Int(TRTypefaceGetPaletteEntryCount(trTypeface))
         guard entryCount > 0 else {
             return nil
         }
@@ -242,12 +246,16 @@ public final class Typeface: @unchecked Sendable {
         )
 
         let values = colors.map { $0.coreValue }
-        guard let derivedCore = TRTypefaceCreateWithColors(core, values, TRUInteger(values.count)) else {
+        guard let trInstance = TRTypefaceCreateWithColors(
+            trTypeface,
+            values,
+            TRUInteger(values.count)
+        ) else {
             return nil
         }
 
         return Typeface(
-            owning: derivedCore,
+            owning: trInstance,
             sharing: shared,
             coordinates: instanceCoordinates,
             colors: Lazy<[UIColor]?>(value: colors)
@@ -259,9 +267,9 @@ public final class Typeface: @unchecked Sendable {
     private var lazyNames: Names {
         return names.get {
             Names(
-                family: String(TRTypefaceGetFamilyName(core)),
-                style: String(TRTypefaceGetStyleName(core)),
-                full: String(TRTypefaceGetFullName(core))
+                family: String(TRTypefaceGetFamilyName(trTypeface)),
+                style: String(TRTypefaceGetStyleName(trTypeface)),
+                full: String(TRTypefaceGetFullName(trTypeface))
             )
         }
     }
@@ -284,87 +292,87 @@ public final class Typeface: @unchecked Sendable {
     /// The typographic weight of this typeface. The weight value determines the thickness
     /// associated with a given character in a typeface.
     public var weight: Weight {
-        return Weight(coreValue: TRTypefaceGetWeight(core))
+        return Weight(coreValue: TRTypefaceGetWeight(trTypeface))
     }
 
     /// The typographic width of this typeface. The width value determines whether a typeface is
     /// expanded or condensed when it is displayed.
     public var width: Width {
-        return Width(coreValue: TRTypefaceGetWidth(core))
+        return Width(coreValue: TRTypefaceGetWidth(trTypeface))
     }
 
     /// The typographic slope of this typeface. The slope value determines whether a typeface is
     /// plain or slanted when it is displayed.
     public var slope: Slope {
-        return Slope(coreValue: TRTypefaceGetSlope(core))
+        return Slope(coreValue: TRTypefaceGetSlope(trTypeface))
     }
 
     // MARK: Metrics
 
     /// The number of font units per EM square for this typeface.
     public var unitsPerEm: Int {
-        return Int(TRTypefaceGetUnitsPerEM(core))
+        return Int(TRTypefaceGetUnitsPerEM(trTypeface))
     }
 
     /// The typographic ascender of this typeface expressed in font units.
     public var ascent: Int {
-        return Int(TRTypefaceGetAscent(core))
+        return Int(TRTypefaceGetAscent(trTypeface))
     }
 
     /// The typographic descender of this typeface expressed in font units.
     public var descent: Int {
-        return Int(TRTypefaceGetDescent(core))
+        return Int(TRTypefaceGetDescent(trTypeface))
     }
 
     /// The typographic leading of this typeface expressed in font units.
     public var leading: Int {
-        return Int(TRTypefaceGetLeading(core))
+        return Int(TRTypefaceGetLeading(trTypeface))
     }
 
     /// The number of glyphs in this typeface.
     public var glyphCount: Int {
-        return Int(TRTypefaceGetGlyphCount(core))
+        return Int(TRTypefaceGetGlyphCount(trTypeface))
     }
 
     /// The font bounding box expressed in font units. The box is large enough to contain any glyph
     /// from the font.
     public var boundingBox: CGRect {
-        return CGRect(TRTypefaceGetBoundingBox(core))
+        return CGRect(TRTypefaceGetBoundingBox(trTypeface))
     }
 
     /// The position, in font units, of the underline for this typeface.
     public var underlinePosition: Int {
-        return Int(TRTypefaceGetUnderlinePosition(core))
+        return Int(TRTypefaceGetUnderlinePosition(trTypeface))
     }
 
     /// The thickness, in font units, of the underline for this typeface.
     public var underlineThickness: Int {
-        return Int(TRTypefaceGetUnderlineThickness(core))
+        return Int(TRTypefaceGetUnderlineThickness(trTypeface))
     }
 
     /// The position, in font units, of the strikeout for this typeface.
     public var strikeoutPosition: Int {
-        return Int(TRTypefaceGetStrikeoutPosition(core))
+        return Int(TRTypefaceGetStrikeoutPosition(trTypeface))
     }
 
     /// The thickness, in font units, of the strikeout for this typeface.
     public var strikeoutThickness: Int {
-        return Int(TRTypefaceGetStrikeoutThickness(core))
+        return Int(TRTypefaceGetStrikeoutThickness(trTypeface))
     }
 
     /// A Boolean value that indicates whether the glyphs of this typeface have outlines. The glyphs
     /// of a typeface that is not scalable, such as a color emoji font with bitmaps only, have
     /// images at the sizes of its bitmap strikes.
     public var isScalable: Bool {
-        return TRTypefaceIsScalable(core) != 0
+        return TRTypefaceIsScalable(trTypeface) != 0
     }
 
     /// The sizes at which this typeface has the images of its glyphs, which is empty for a typeface
     /// that has none.
     public var bitmapStrikes: [BitmapStrike] {
         return shared.bitmapStrikes.get {
-            let pointer = TRTypefaceGetBitmapStrikesPtr(core)
-            let count = Int(TRTypefaceGetBitmapStrikeCount(core))
+            let pointer = TRTypefaceGetBitmapStrikesPtr(trTypeface)
+            let count = Int(TRTypefaceGetBitmapStrikeCount(trTypeface))
 
             return (0 ..< count).map {
                 BitmapStrike(
@@ -382,7 +390,7 @@ public final class Typeface: @unchecked Sendable {
     /// - Parameter tag: The tag of the table.
     /// - Returns: The size of the table in bytes, which is zero if no such table exists.
     public func sizeOfTable(_ tag: SFNTTag) -> Int {
-        return Int(TRTypefaceGetTableSize(core, tag.rawValue))
+        return Int(TRTypefaceGetTableSize(trTypeface, tag.rawValue))
     }
 
     /// Returns the data of the table specified by the tag.
@@ -413,7 +421,7 @@ public final class Typeface: @unchecked Sendable {
         var data = Data(count: length)
         let copied = data.withUnsafeMutableBytes { (bytes) in
             Int(TRTypefaceGetTableData(
-                core,
+                trTypeface,
                 tag.rawValue,
                 TRUInteger(offset),
                 bytes.baseAddress,
@@ -436,7 +444,7 @@ public final class Typeface: @unchecked Sendable {
     /// - Parameter codePoint: The code point for which the glyph id is obtained.
     /// - Returns: The glyph id for the specified code point.
     public func glyphID(forCodePoint codePoint: UTF32Char) -> GlyphID {
-        return TRTypefaceGetGlyphID(core, codePoint)
+        return TRTypefaceGetGlyphID(trTypeface, codePoint)
     }
 
     /// Returns the glyph id for the specified code point followed by a variation selector.
@@ -446,7 +454,7 @@ public final class Typeface: @unchecked Sendable {
     ///   - selector: The variation selector that follows the code point.
     /// - Returns: The glyph id of the variant, or zero if the typeface has no such variant.
     public func variantGlyphID(forCodePoint codePoint: UTF32Char, selector: UTF32Char) -> GlyphID {
-        return TRTypefaceGetVariantGlyphID(core, codePoint, selector)
+        return TRTypefaceGetVariantGlyphID(trTypeface, codePoint, selector)
     }
 
     /// Returns the name that the font gives to a glyph in its post table, or its charset if it is
@@ -456,7 +464,12 @@ public final class Typeface: @unchecked Sendable {
     /// - Returns: The name of the glyph, or `nil` if the font has none for it.
     public func glyphName(forGlyph glyphID: GlyphID) -> String? {
         var buffer = [CChar](repeating: 0, count: 256)
-        let length = Int(TRTypefaceGetGlyphName(core, glyphID, &buffer, TRUInteger(buffer.count)))
+        let length = Int(TRTypefaceGetGlyphName(
+            trTypeface,
+            glyphID,
+            &buffer,
+            TRUInteger(buffer.count)
+        ))
 
         return length > 0 ? String(coreCharacters: buffer, length: length) : nil
     }
@@ -469,7 +482,12 @@ public final class Typeface: @unchecked Sendable {
     ///   - vertical: The flag which indicates the type of advance, either horizontal or vertical.
     /// - Returns: The advance for the specified glyph.
     public func advance(forGlyph glyphID: GlyphID, typeSize: CGFloat, vertical: Bool) -> CGFloat {
-        return CGFloat(TRTypefaceGetGlyphAdvance(core, glyphID, TRFloat(typeSize), vertical ? 1 : 0))
+        return CGFloat(TRTypefaceGetGlyphAdvance(
+            trTypeface,
+            glyphID,
+            TRFloat(typeSize),
+            vertical ? 1 : 0
+        ))
     }
 
     /// Generates the path for the specified glyph.
@@ -481,10 +499,10 @@ public final class Typeface: @unchecked Sendable {
     ///                required.
     /// - Returns: The path for the specified glyph.
     public func path(forGlyph glyphID: GlyphID, typeSize: CGFloat, transform: CGAffineTransform?) -> CGPath? {
-        guard let corePath = TRTypefaceCreateGlyphPath(core, glyphID, TRFloat(typeSize)) else {
+        guard let trPath = TRTypefaceCreateGlyphPath(trTypeface, glyphID, TRFloat(typeSize)) else {
             return nil
         }
-        defer { TRPathRelease(corePath) }
+        defer { TRPathRelease(trPath) }
 
         // The path of Core points downward. The transform is meant for the upward path, so it
         // is applied between two flips.
@@ -495,6 +513,6 @@ public final class Typeface: @unchecked Sendable {
             matrix = flip.concatenating(transform).concatenating(flip).coreValue
         }
 
-        return CGPath.make(from: corePath, transform: &matrix)
+        return CGPath.make(from: trPath, transform: &matrix)
     }
 }

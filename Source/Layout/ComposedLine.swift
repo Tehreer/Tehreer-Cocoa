@@ -23,31 +23,31 @@ import Foundation
 /// Represents a line of text consisting of an array of `GlyphRun` values in visual order.
 public struct ComposedLine: Sendable {
     final class Storage: @unchecked Sendable {
-        let core: TRComposedLineRef
+        let trComposedLine: TRComposedLineRef
         let string: String
         let objects: CoreTextObjects
         let runCache = Lazy<[GlyphRun]>()
 
         /// Takes over the reference of the line of Core.
-        init(core: TRComposedLineRef, string: String, objects: CoreTextObjects) {
-            self.core = core
+        init(trComposedLine: TRComposedLineRef, string: String, objects: CoreTextObjects) {
+            self.trComposedLine = trComposedLine
             self.string = string
             self.objects = objects
         }
 
         deinit {
-            TRComposedLineRelease(core)
+            TRComposedLineRelease(trComposedLine)
         }
     }
 
     private let storage: Storage
 
-    init(core: TRComposedLineRef, string: String, objects: CoreTextObjects) {
-        self.storage = Storage(core: core, string: string, objects: objects)
+    init(trComposedLine: TRComposedLineRef, string: String, objects: CoreTextObjects) {
+        self.storage = Storage(trComposedLine: trComposedLine, string: string, objects: objects)
     }
 
-    var core: TRComposedLineRef {
-        return storage.core
+    var trComposedLine: TRComposedLineRef {
+        return storage.trComposedLine
     }
 
     private var string: String {
@@ -60,7 +60,8 @@ public struct ComposedLine: Sendable {
 
     /// The UTF-16 range of this line in source string.
     public var codeUnitRange: Range<Int> {
-        return Int(TRComposedLineGetStartIndex(core)) ..< Int(TRComposedLineGetEndIndex(core))
+        return Int(TRComposedLineGetStartIndex(trComposedLine))
+            ..< Int(TRComposedLineGetEndIndex(trComposedLine))
     }
 
     /// The text of this line, as a slice of the source string whose indices are valid in it.
@@ -74,61 +75,61 @@ public struct ComposedLine: Sendable {
 
     /// The paragraph level of this line.
     public var paragraphLevel: UInt8 {
-        return TRComposedLineGetParagraphLevel(core)
+        return TRComposedLineGetParagraphLevel(trComposedLine)
     }
 
     /// The origin of this line in parent frame.
     public var origin: CGPoint {
-        return CGPoint(TRComposedLineGetOrigin(core))
+        return CGPoint(TRComposedLineGetOrigin(trComposedLine))
     }
 
     /// The ascent of this line which is the maximum ascent from the baseline of all runs.
     public var ascent: CGFloat {
-        return CGFloat(TRComposedLineGetAscent(core))
+        return CGFloat(TRComposedLineGetAscent(trComposedLine))
     }
 
     /// The descent of this line which is the maximum descent from the baseline of all runs.
     public var descent: CGFloat {
-        return CGFloat(TRComposedLineGetDescent(core))
+        return CGFloat(TRComposedLineGetDescent(trComposedLine))
     }
 
     /// The leading of this line which is the maximum leading of all runs.
     public var leading: CGFloat {
-        return CGFloat(TRComposedLineGetLeading(core))
+        return CGFloat(TRComposedLineGetLeading(trComposedLine))
     }
 
     /// The typographic width of this line.
     public var width: CGFloat {
-        return CGFloat(TRComposedLineGetWidth(core))
+        return CGFloat(TRComposedLineGetWidth(trComposedLine))
     }
 
     /// The typographic height of this line.
     public var height: CGFloat {
-        return CGFloat(TRComposedLineGetHeight(core))
+        return CGFloat(TRComposedLineGetHeight(trComposedLine))
     }
 
     /// A Boolean value that indicates whether the text of this line is cut short, as by a
     /// truncation token.
     public var isTruncated: Bool {
-        return TRComposedLineIsTruncated(core) != 0
+        return TRComposedLineIsTruncated(trComposedLine) != 0
     }
 
     /// Whether this line is the line of a view that has a line of its own.
     var isBlock: Bool {
-        return TRComposedLineIsBlock(core) != 0
+        return TRComposedLineIsBlock(trComposedLine) != 0
     }
 
     /// The typographic extent corresponding to the trailing whitespace characters in this line.
     public var trailingWhitespaceExtent: CGFloat {
-        return CGFloat(TRComposedLineGetTrailingWhitespaceExtent(core))
+        return CGFloat(TRComposedLineGetTrailingWhitespaceExtent(trComposedLine))
     }
 
     /// The glyph runs of this line in visual order.
     public var runs: Runs {
         return Runs(storage.runCache.get {
-            (0 ..< TRComposedLineGetGlyphRunCount(core)).map {
+            (0 ..< TRComposedLineGetGlyphRunCount(trComposedLine)).map {
                 GlyphRun(
-                    core: TRComposedLineGetGlyphRun(core, $0)!,
+                    trGlyphRun: TRComposedLineGetGlyphRun(trComposedLine, $0)!,
                     string: string,
                     objects: objects
                 )
@@ -147,7 +148,7 @@ public struct ComposedLine: Sendable {
         precondition(index >= codeUnitRange.lowerBound && index <= codeUnitRange.upperBound, .indexOutOfRange)
 
         var distance: TRFloat = 0
-        _ = TRComposedLineGetCodeUnitDistance(core, TRUInteger(index), &distance)
+        _ = TRComposedLineGetCodeUnitDistance(trComposedLine, TRUInteger(index), &distance)
 
         return CGFloat(distance)
     }
@@ -172,7 +173,7 @@ public struct ComposedLine: Sendable {
 
         withUnsafeMutablePointer(to: &edges) { (pointer) in
             _ = TRComposedLineEnumerateVisualEdges(
-                core,
+                trComposedLine,
                 TRUInteger(clampedRange.lowerBound),
                 TRUInteger(clampedRange.count),
                 { (user, left, right, _) in
@@ -195,7 +196,7 @@ public struct ComposedLine: Sendable {
     /// - Returns: The index of UTF-16 code unit in source string, nearest to the specified
     ///            distance.
     public func indexOfCodeUnit(at distance: CGFloat) -> Int {
-        return Int(TRComposedLineGetCodeUnitIndexAtDistance(core, TRFloat(distance)))
+        return Int(TRComposedLineGetCodeUnitIndexAtDistance(trComposedLine, TRFloat(distance)))
     }
 
     /// Returns the index of the first UTF-16 code unit of the cluster that covers the specified
@@ -208,7 +209,7 @@ public struct ComposedLine: Sendable {
     ///            the right edge of the runs, it is NaN, it is on a truncation token, or the line
     ///            has no runs.
     public func clusterStart(forCodeUnitAt distance: CGFloat) -> Int? {
-        let index = TRComposedLineGetClusterStartAtDistance(core, TRFloat(distance))
+        let index = TRComposedLineGetClusterStartAtDistance(trComposedLine, TRFloat(distance))
 
         return index == TRUInteger.max ? nil : Int(index)
     }
@@ -224,7 +225,11 @@ public struct ComposedLine: Sendable {
     /// - Returns: A value which can be used to offset the current pen position for the flush
     ///            operation.
     public func penOffset(forFlushFactor flushFactor: CGFloat, flushExtent: CGFloat) -> CGFloat {
-        return CGFloat(TRComposedLineGetPenOffset(core, TRFloat(flushFactor), TRFloat(flushExtent)))
+        return CGFloat(TRComposedLineGetPenOffset(
+            trComposedLine,
+            TRFloat(flushFactor),
+            TRFloat(flushExtent)
+        ))
     }
 
     /// Calculates the ink box of this line, which is the smallest rectangle that encloses what is
@@ -237,7 +242,7 @@ public struct ComposedLine: Sendable {
     ///                       are not the runs'.
     /// - Returns: A rectangle that tightly encloses the glyphs of this line.
     public func computeInkBox(with renderer: Renderer) -> CGRect {
-        return CGRect(inkBox: TRComposedLineComputeInkBox(core, renderer.core))
+        return CGRect(inkBox: TRComposedLineComputeInkBox(trComposedLine, renderer.trRenderer))
     }
 
     /// Draws this line in the `context` with the specified renderer. The runs are drawn one after
@@ -251,12 +256,12 @@ public struct ComposedLine: Sendable {
         // The origin of the line is where it is placed in its frame. Here it is drawn at the
         // current position of the context, so the origin is taken back.
         let origin = TRPoint(
-            x: -TRComposedLineGetOrigin(core).x,
-            y: -TRComposedLineGetOrigin(core).y
+            x: -TRComposedLineGetOrigin(trComposedLine).x,
+            y: -TRComposedLineGetOrigin(trComposedLine).y
         )
 
         renderer.withDrawing(in: context, objects: objects) {
-            TRComposedLineDraw(core, renderer.core, origin)
+            TRComposedLineDraw(trComposedLine, renderer.trRenderer, origin)
         }
     }
 }

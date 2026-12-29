@@ -31,57 +31,57 @@ public struct GlyphImage: Sendable {
     }
 
     final class Storage: @unchecked Sendable {
-        let core: TRGlyphImageRef
+        let trGlyphImage: TRGlyphImageRef
 
         /// Takes over the reference of the image of Core.
-        init(owning core: TRGlyphImageRef) {
-            self.core = core
+        init(owning trGlyphImage: TRGlyphImageRef) {
+            self.trGlyphImage = trGlyphImage
         }
 
         deinit {
-            TRGlyphImageRelease(core)
+            TRGlyphImageRelease(trGlyphImage)
         }
     }
 
     private let storage: Storage
 
     /// Creates an image that takes over the reference of the image of Core.
-    init(owning core: TRGlyphImageRef) {
-        self.storage = Storage(owning: core)
+    init(owning trGlyphImage: TRGlyphImageRef) {
+        self.storage = Storage(owning: trGlyphImage)
     }
 
-    private var core: TRGlyphImageRef {
-        return storage.core
+    private var trGlyphImage: TRGlyphImageRef {
+        return storage.trGlyphImage
     }
 
     /// The format of the pixels of this image.
     public var format: Format {
-        return TRGlyphImageGetFormat(core) == TRGlyphImageFormat(TRGlyphImageFormatAlpha)
+        return TRGlyphImageGetFormat(trGlyphImage) == TRGlyphImageFormat(TRGlyphImageFormatAlpha)
             ? .alpha : .argb
     }
 
     /// The horizontal distance from the pen position to the left edge of this image.
     public var left: Int {
-        return Int(TRGlyphImageGetLeft(core))
+        return Int(TRGlyphImageGetLeft(trGlyphImage))
     }
 
     /// The vertical distance from the baseline to the top edge of this image.
     public var top: Int {
-        return Int(TRGlyphImageGetTop(core))
+        return Int(TRGlyphImageGetTop(trGlyphImage))
     }
 
     /// The width of this image in pixels.
     public var width: Int {
-        return Int(TRGlyphImageGetWidth(core))
+        return Int(TRGlyphImageGetWidth(trGlyphImage))
     }
 
     /// The height of this image in pixels.
     public var height: Int {
-        return Int(TRGlyphImageGetHeight(core))
+        return Int(TRGlyphImageGetHeight(trGlyphImage))
     }
 
     /// The layer that this image is drawn from. It is `nil` if the image has no pixels.
     public var layer: CGLayer? {
-        return GlyphLayers.layer(of: core)
+        return GlyphLayers.layer(of: trGlyphImage)
     }
 }
