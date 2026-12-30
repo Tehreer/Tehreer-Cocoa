@@ -74,7 +74,7 @@ Types stay classes where identity matters. A `Typeface` is a shared resource, an
 
 ### Threads
 
-Most Core objects never change once they are made, so they can be read from any thread. The compiler cannot see that, because all it has is a C pointer. That is why the storage classes are marked `@unchecked Sendable`. `Renderer` and `FrameResolver` are the exceptions: they are meant to be changed, so each thread should have its own.
+Most Core objects never change once they are made, so they can be read from any thread. The compiler cannot see that, because all it has is a C pointer. That is why the storage classes are marked `@unchecked Sendable`. The public types are plain `Sendable`, so that the compiler checks their properties. In `Typeface` and `GlyphCache`, which hold the pointer themselves, only the pointer is marked `nonisolated(unsafe)`. `ViewAttachment` has to stay unchecked, as Swift accepts nothing else for a class that can be subclassed. `Renderer` and `FrameResolver` are the exceptions: they are meant to be changed, so each thread should have its own.
 
 ## Nothing is converted until it is asked for
 

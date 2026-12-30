@@ -35,7 +35,7 @@ struct CoreTextObjects: @unchecked Sendable {
 /// Declare it with `var` to edit it. Copies can be used and edited from different threads, but
 /// one variable cannot, as with an `Array`: it must not be changed while another thread reads or
 /// changes it.
-public struct Typesetter: @unchecked Sendable {
+public struct Typesetter: Sendable {
     final class Storage: @unchecked Sendable {
         let trTypesetter: TRTypesetterRef
 

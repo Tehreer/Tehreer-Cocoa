@@ -23,11 +23,12 @@ import Foundation
 ///
 /// A cache can be used from multiple threads. A glyph that is dropped while it is still in use
 /// stays alive until its last user lets go of it.
-public final class GlyphCache: @unchecked Sendable {
+public final class GlyphCache: Sendable {
     /// The cache that renderers use by default. It has a capacity of 8 MB.
     public static let `default` = GlyphCache(trGlyphCache: TRGlyphCacheGetDefault(), isOwned: false)
 
-    let trGlyphCache: TRGlyphCacheRef
+    // The cache of Core guards itself with a lock.
+    nonisolated(unsafe) let trGlyphCache: TRGlyphCacheRef
     private let isOwned: Bool
 
     private init(trGlyphCache: TRGlyphCacheRef, isOwned: Bool) {

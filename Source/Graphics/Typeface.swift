@@ -38,10 +38,9 @@ public typealias TypeFamilyID = Int
 /// The variation and color instances of a typeface tell the same axes, named styles, palettes and
 /// bitmap strikes as it does, as those belong to the font. What a font does not have, such as the
 /// axes of a font that is not variable, is `nil`, not an empty array.
-// Unchecked because everything is set once in the initializers.
-public final class Typeface: @unchecked Sendable {
-    /// The typeface of Core that answers everything about the font.
-    let trTypeface: TRTypefaceRef
+public final class Typeface: Sendable {
+    /// The typeface of Core that answers everything about the font. It is immutable.
+    nonisolated(unsafe) let trTypeface: TRTypefaceRef
 
     private struct Names {
         var family: String
