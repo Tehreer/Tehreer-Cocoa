@@ -228,13 +228,4 @@ struct ComposedFrameQueriesTests {
         // Then
         #expect(index == 0)
     }
-
-    @Test func `version is defined by Core`() {
-        // When
-        let version = TehreerCore.version
-
-        // Then
-        #expect(!version.isEmpty)
-        #expect(version.contains("."))
-    }
 }

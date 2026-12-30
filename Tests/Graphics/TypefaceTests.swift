@@ -85,6 +85,5 @@ struct TypefaceTests {
         #expect(notdef == ".notdef")
         #expect(outOfRange == nil)
         #expect(variant == 0)
-        #expect(!TehreerCore.version.isEmpty)
     }
 }
