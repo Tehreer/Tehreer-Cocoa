@@ -175,17 +175,19 @@ public struct ScrollableText: View {
         return scrollableText
     }
 
-    /// Sets what happens when a link is tapped, with its URL and the range of code units that it
-    /// covers. It opens the URL by default.
-    public func onLinkTap(_ handler: @escaping (URL, Range<Int>) -> Void) -> Self {
+    /// Sets what happens when a link is tapped, with its URL and the range of UTF-16 code units
+    /// that it covers. It opens the URL by default.
+    public func onLinkTap(
+        _ handler: @escaping (_ url: URL, _ codeUnitRange: Range<Int>) -> Void
+    ) -> Self {
         var scrollableText = self
         scrollableText.linkHandler = handler
         return scrollableText
     }
 
-    /// Sets what happens when the text is tapped, with the index of the code unit under the
-    /// finger, or `nil` if there is no character there.
-    public func onTap(_ handler: @escaping (Int?) -> Void) -> Self {
+    /// Sets what happens when the text is tapped, with the index of the UTF-16 code unit
+    /// under the finger, or `nil` if there is no character there.
+    public func onTap(_ handler: @escaping (_ codeUnitIndex: Int?) -> Void) -> Self {
         var scrollableText = self
         scrollableText.tapHandler = handler
         return scrollableText

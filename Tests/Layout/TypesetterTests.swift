@@ -652,6 +652,25 @@ struct TypesetterTests {
         #expect(run.startExtraLength > 0 || run.endExtraLength > 0)
     }
 
+    @Test func `the cluster map of a split cluster begins before the run`() throws {
+        // Given
+        // The line starts at the combining mark, which is in the cluster of its base.
+        let typesetter = makeTypesetter("a\u{0301}b")
+        let line = typesetter.makeSimpleLine(codeUnitRange: 1 ..< 3)
+
+        // When
+        let run = try #require(line.runs.first)
+        let start = run.codeUnitRange.lowerBound
+        let mapIndexOfLast = 2 - start + run.startExtraLength
+        let glyphOfLast = run.clusterMap[mapIndexOfLast]
+
+        // Then
+        #expect(start == 1)
+        #expect(run.startExtraLength == 1)
+        #expect(run.clusterMap.count == run.codeUnitRange.count + 1)
+        #expect(run.glyphIDs[glyphOfLast] == 2)
+    }
+
     @Test func `draws split cluster in right to left run`() throws {
         // Given
         let string = "\u{05D0}\u{0301}\u{05D1}"

@@ -160,7 +160,7 @@ struct LazyText: View {
         let codeUnitIndex = manager.codeUnitIndex(atContentPoint: point)
 
         if let codeUnitIndex, manager.isLinkInteractionEnabled,
-           let link = manager.link(atCodeUnit: codeUnitIndex) {
+           let link = manager.link(forCodeUnitAt: codeUnitIndex) {
             onLinkTap?(link.url, link.codeUnitRange)
         }
 

@@ -61,8 +61,8 @@ struct TypesetterTextTests {
         // Then
         #expect(text.length == 3)
         #expect(text.string == "abc")
-        #expect(text.string(in: 1 ..< 3) == "bc")
-        #expect(text.string(in: 2 ..< 5) == nil)
+        #expect(text.string(inCodeUnitRange: 1 ..< 3) == "bc")
+        #expect(text.string(inCodeUnitRange: 2 ..< 5) == nil)
     }
 
     private func makeAttributedSource() -> NSAttributedString {
@@ -87,20 +87,22 @@ struct TypesetterTextTests {
         let text = Typesetter(text: source, defaultAttributes: [])
 
         // Then
-        let first = try #require(text.attributes(at: 0))
+        let first = try #require(text.attributes(forCodeUnitAt: 0))
         #expect(first.length == 3)
-        #expect(text.attribute(.typeface, at: 0) == .typeface(typeface))
-        #expect(text.attribute(.typeSize, at: 0) == .typeSize(20.0))
-        #expect(text.attribute(.foregroundColor, at: 0) == nil)
+        #expect(text.attribute(.typeface, forCodeUnitAt: 0) == .typeface(typeface))
+        #expect(text.attribute(.typeSize, forCodeUnitAt: 0) == .typeSize(20.0))
+        #expect(text.attribute(.foregroundColor, forCodeUnitAt: 0) == nil)
 
-        let second = try #require(text.attributes(at: 3))
+        let second = try #require(text.attributes(forCodeUnitAt: 3))
         #expect(second.length == 3)
-        #expect(text.attribute(.foregroundColor, at: 3) == .foregroundColor(.red))
-        #expect(text.attribute(.underline, at: 3) == .underline(true))
-        #expect(text.attribute(.fontFeatures, at: 3) == .fontFeatures([SFNTTag("liga"): 0]))
+        #expect(text.attribute(.foregroundColor, forCodeUnitAt: 3) == .foregroundColor(.red))
+        #expect(text.attribute(.underline, forCodeUnitAt: 3) == .underline(true))
+        #expect(
+            text.attribute(.fontFeatures, forCodeUnitAt: 3) == .fontFeatures([SFNTTag("liga"): 0])
+        )
 
-        #expect(text.attributes(at: 6) == nil)
-        #expect(text.attribute(.typeSize, at: 6) == nil)
+        #expect(text.attributes(forCodeUnitAt: 6) == nil)
+        #expect(text.attribute(.typeSize, forCodeUnitAt: 6) == nil)
     }
 
     @Test func `attributes are converted back with the keys that they came with`() {
@@ -135,14 +137,14 @@ struct TypesetterTextTests {
         // Given
         var text = Typesetter(defaultAttributes: [])
         text.append("abc")
-        try #require(text.attribute(attribute.name, at: 1) == nil)
+        try #require(text.attribute(attribute.name, forCodeUnitAt: 1) == nil)
 
         // When
-        let isSet = text.setAttribute(attribute, in: 0 ..< 3)
+        let isSet = text.setAttribute(attribute, inCodeUnitRange: 0 ..< 3)
 
         // Then
         #expect(isSet)
-        #expect(text.attribute(attribute.name, at: 1) == attribute)
+        #expect(text.attribute(attribute.name, forCodeUnitAt: 1) == attribute)
     }
 
     @Test(arguments: valuesToReadBack)
@@ -150,14 +152,14 @@ struct TypesetterTextTests {
         // Given
         var text = Typesetter(defaultAttributes: [])
         text.append("abc")
-        text.setAttribute(attribute, in: 0 ..< 3)
+        text.setAttribute(attribute, inCodeUnitRange: 0 ..< 3)
 
         // When
-        let isRemoved = text.removeAttribute(attribute.name, in: 0 ..< 3)
+        let isRemoved = text.removeAttribute(attribute.name, inCodeUnitRange: 0 ..< 3)
 
         // Then
         #expect(isRemoved)
-        #expect(text.attribute(attribute.name, at: 1) == nil)
+        #expect(text.attribute(attribute.name, forCodeUnitAt: 1) == nil)
     }
 
     @Test(arguments: valuesToReadBack)
@@ -167,7 +169,7 @@ struct TypesetterTextTests {
         text.append("abc")
 
         // When
-        let isSet = text.setAttribute(attribute, in: 0 ..< 9)
+        let isSet = text.setAttribute(attribute, inCodeUnitRange: 0 ..< 9)
 
         // Then
         #expect(!isSet)
@@ -185,12 +187,12 @@ struct TypesetterTextTests {
         var text = makeDecoratedText()
 
         // When
-        let isSet = text.setAttribute(.underline(false), in: 4 ..< 7)
+        let isSet = text.setAttribute(.underline(false), inCodeUnitRange: 4 ..< 7)
 
         // Then
         let runs = text.makeSimpleLine(codeUnitRange: 0 ..< 7).runs
         #expect(isSet)
-        #expect(text.attribute(.underline, at: 4) == .underline(false))
+        #expect(text.attribute(.underline, forCodeUnitAt: 4) == .underline(false))
         #expect(runs.map { $0.hasUnderline } == [true, false])
         #expect(runs.map { $0.hasStrikethrough } == [true, true])
     }
@@ -198,15 +200,15 @@ struct TypesetterTextTests {
     @Test func `a default decoration applies again after a false one is removed`() {
         // Given
         var text = makeDecoratedText()
-        text.setAttribute(.underline(false), in: 4 ..< 7)
+        text.setAttribute(.underline(false), inCodeUnitRange: 4 ..< 7)
 
         // When
-        let isRemoved = text.removeAttribute(.underline, in: 4 ..< 7)
+        let isRemoved = text.removeAttribute(.underline, inCodeUnitRange: 4 ..< 7)
 
         // Then
         let runs = text.makeSimpleLine(codeUnitRange: 0 ..< 7).runs
         #expect(isRemoved)
-        #expect(text.attribute(.underline, at: 4) == nil)
+        #expect(text.attribute(.underline, forCodeUnitAt: 4) == nil)
         #expect(!runs.contains { !$0.hasUnderline })
     }
 
@@ -239,7 +241,7 @@ struct TypesetterTextTests {
         let string = "abc abc abc abc abc abc\nabc abc"
         let plain = Typesetter(string: string, defaultAttributes: [.typeface(typeface)])
         var whole = plain
-        let isSet = whole.setAttribute(attribute, in: 0 ..< whole.length)
+        let isSet = whole.setAttribute(attribute, inCodeUnitRange: 0 ..< whole.length)
         try #require(isSet)
 
         // When
@@ -251,7 +253,7 @@ struct TypesetterTextTests {
 
         // Then
         #expect(defaulted != plain)
-        #expect(defaulted.attribute(attribute.name, at: 0) == nil)
+        #expect(defaulted.attribute(attribute.name, forCodeUnitAt: 0) == nil)
         #expect(defaultedFrame == frame(whole))
     }
 
@@ -259,7 +261,7 @@ struct TypesetterTextTests {
         // Given
         let upright = Typesetter(string: "abc", defaultAttributes: [.typeface(typeface)])
         var slanted = upright
-        slanted.setAttribute(.obliqueness(0.25), in: 0 ..< 3)
+        slanted.setAttribute(.obliqueness(0.25), inCodeUnitRange: 0 ..< 3)
 
         // When
         let line = slanted.makeSimpleLine(codeUnitRange: 0 ..< 3)
@@ -282,7 +284,7 @@ struct TypesetterTextTests {
 
         func line(linking address: URL) -> ComposedLine {
             var text = plain
-            text.setAttribute(.link(address), in: 3 ..< 6)
+            text.setAttribute(.link(address), inCodeUnitRange: 3 ..< 6)
             return text.makeSimpleLine(codeUnitRange: 0 ..< 6)
         }
 
@@ -350,10 +352,10 @@ struct TypesetterTextTests {
         let (base, changed) = try #require(change(of: name))
         var text = Typesetter(string: string, defaultAttributes: [.typeface(typeface)])
         if !base.isEmpty {
-            text.setAttributes(base, in: 0 ..< text.length)
+            text.setAttributes(base, inCodeUnitRange: 0 ..< text.length)
         }
         var other = text
-        let isSet = other.setAttribute(changed, in: 0 ..< other.length)
+        let isSet = other.setAttribute(changed, inCodeUnitRange: 0 ..< other.length)
         try #require(isSet)
 
         // When
@@ -433,7 +435,7 @@ struct TypesetterTextTests {
         // Then
         #expect(duration < 5.0)
         #expect(typesetter.length == 16000)
-        #expect(typesetter.attribute(.foregroundColor, at: 20) != nil)
+        #expect(typesetter.attribute(.foregroundColor, forCodeUnitAt: 20) != nil)
     }
 
     private func makeText(_ string: String) -> Typesetter {
@@ -450,12 +452,12 @@ struct TypesetterTextTests {
         // When
         text.beginEditing()
         let isAppended = text.append("abc")
-        let isInserted = text.insert("x", at: 1)
-        let isInsertedAfterEnd = text.insert("x", at: 9)
-        let isReplaced = text.replace(0 ..< 1, with: "yy")
+        let isInserted = text.insert("x", atCodeUnitIndex: 1)
+        let isInsertedAfterEnd = text.insert("x", atCodeUnitIndex: 9)
+        let isReplaced = text.replace(codeUnitRange: 0 ..< 1, with: "yy")
 
         // A batch takes attributes too, and no line can be made in it.
-        let isAttributeSet = text.setAttribute(.backgroundColor(.blue), in: 1 ..< 3)
+        let isAttributeSet = text.setAttribute(.backgroundColor(.blue), inCodeUnitRange: 1 ..< 3)
         text.endEditing()
 
         // Then
@@ -465,22 +467,22 @@ struct TypesetterTextTests {
         #expect(isReplaced)
         #expect(isAttributeSet)
         #expect(text.string == "yyxbc")
-        #expect(text.attribute(.backgroundColor, at: 1) == .backgroundColor(.blue))
+        #expect(text.attribute(.backgroundColor, forCodeUnitAt: 1) == .backgroundColor(.blue))
     }
 
     @Test func `an attribute that was set in a batch is removed`() {
         // Given
         var text = makeText("yyxbc")
         text.beginEditing()
-        text.setAttribute(.backgroundColor(.blue), in: 1 ..< 3)
+        text.setAttribute(.backgroundColor(.blue), inCodeUnitRange: 1 ..< 3)
         text.endEditing()
 
         // When
-        let isRemoved = text.removeAttribute(.backgroundColor, in: 1 ..< 3)
+        let isRemoved = text.removeAttribute(.backgroundColor, inCodeUnitRange: 1 ..< 3)
 
         // Then
         #expect(isRemoved)
-        #expect(text.attribute(.backgroundColor, at: 1) == nil)
+        #expect(text.attribute(.backgroundColor, forCodeUnitAt: 1) == nil)
     }
 
     @Test func `a part of the text is deleted`() {
@@ -488,7 +490,7 @@ struct TypesetterTextTests {
         var text = makeText("yyxbc")
 
         // When
-        let isDeleted = text.delete(in: 0 ..< 2)
+        let isDeleted = text.delete(inCodeUnitRange: 0 ..< 2)
 
         // Then
         #expect(isDeleted)
@@ -658,7 +660,7 @@ struct TypesetterTextTests {
         let other = makePartlyRedText()
 
         // When
-        text.setAttribute(.foregroundColor(.blue), in: 0 ..< 1)
+        text.setAttribute(.foregroundColor(.blue), inCodeUnitRange: 0 ..< 1)
 
         // Then
         #expect(text != other)
@@ -670,8 +672,8 @@ struct TypesetterTextTests {
         var other = makePartlyRedText()
 
         // When
-        text.setAttribute(.foregroundColor(.blue), in: 0 ..< 1)
-        other.setAttribute(.foregroundColor(.blue), in: 0 ..< 1)
+        text.setAttribute(.foregroundColor(.blue), inCodeUnitRange: 0 ..< 1)
+        other.setAttribute(.foregroundColor(.blue), inCodeUnitRange: 0 ..< 1)
 
         // Then
         #expect(text == other)
@@ -716,7 +718,7 @@ struct TypesetterTextTests {
 
     private func makeLinkedText() -> Typesetter {
         var text = Typesetter(string: "abc abc", defaultAttributes: [.typeface(typeface)])
-        text.setAttribute(.link(longURL), in: 4 ..< 7)
+        text.setAttribute(.link(longURL), inCodeUnitRange: 4 ..< 7)
 
         return text
     }
@@ -726,12 +728,12 @@ struct TypesetterTextTests {
         var text = Typesetter(string: "abc abc", defaultAttributes: [.typeface(typeface)])
 
         // When
-        let isSet = text.setAttribute(.link(longURL), in: 4 ..< 7)
+        let isSet = text.setAttribute(.link(longURL), inCodeUnitRange: 4 ..< 7)
 
         // Then
         #expect(isSet)
-        #expect(text.attribute(.link, at: 3) == nil)
-        #expect(text.attribute(.link, at: 4) == .link(longURL))
+        #expect(text.attribute(.link, forCodeUnitAt: 3) == nil)
+        #expect(text.attribute(.link, forCodeUnitAt: 4) == .link(longURL))
     }
 
     @Test func `a link moves with its text`() {
@@ -739,12 +741,12 @@ struct TypesetterTextTests {
         var text = makeLinkedText()
 
         // When
-        let isInserted = text.insert("cab ", at: 0)
+        let isInserted = text.insert("cab ", atCodeUnitIndex: 0)
 
         // Then
         #expect(isInserted)
-        #expect(text.attribute(.link, at: 7) == nil)
-        #expect(text.attribute(.link, at: 8) == .link(longURL))
+        #expect(text.attribute(.link, forCodeUnitAt: 7) == nil)
+        #expect(text.attribute(.link, forCodeUnitAt: 8) == .link(longURL))
     }
 
     @Test func `text that is typed right after a link is a part of it`() {
@@ -756,7 +758,7 @@ struct TypesetterTextTests {
 
         // Then
         #expect(isAppended)
-        #expect(text.attribute(.link, at: text.length - 1) == .link(longURL))
+        #expect(text.attribute(.link, forCodeUnitAt: text.length - 1) == .link(longURL))
     }
 
     @Test func `a link is removed`() {
@@ -764,11 +766,11 @@ struct TypesetterTextTests {
         var text = makeLinkedText()
 
         // When
-        let isRemoved = text.removeAttribute(.link, in: 0 ..< text.length)
+        let isRemoved = text.removeAttribute(.link, inCodeUnitRange: 0 ..< text.length)
 
         // Then
         #expect(isRemoved)
-        #expect(text.attribute(.link, at: 4) == nil)
+        #expect(text.attribute(.link, forCodeUnitAt: 4) == nil)
     }
 
     @Test func `links are compared by their URL`() throws {
@@ -777,7 +779,7 @@ struct TypesetterTextTests {
 
         func linked(_ address: String) throws -> Typesetter {
             var text = Typesetter(string: "abc", defaultAttributes: defaults)
-            text.setAttribute(.link(try #require(URL(string: address))), in: 0 ..< 3)
+            text.setAttribute(.link(try #require(URL(string: address))), inCodeUnitRange: 0 ..< 3)
             return text
         }
 
@@ -815,8 +817,8 @@ struct TypesetterTextTests {
         let text = Typesetter(text: source, defaultAttributes: [.typeface(typeface)])
 
         // Then
-        #expect(text.attribute(.link, at: 0) == .link(longURL))
-        #expect(text.attribute(.link, at: 3) == .link(longURL))
+        #expect(text.attribute(.link, forCodeUnitAt: 0) == .link(longURL))
+        #expect(text.attribute(.link, forCodeUnitAt: 3) == .link(longURL))
     }
 
     @Test func `a link is converted to an attributed string`() {
@@ -844,14 +846,17 @@ struct TypesetterTextTests {
         // Given
         let url = try #require(URL(string: "https://example.com/a-long-path"))
         var original: Typesetter? = Typesetter(string: "abc", defaultAttributes: [.typeface(typeface)])
-        original?.setAttribute(.link(try #require(URL(string: url.absoluteString))), in: 0 ..< 3)
+        original?.setAttribute(
+            .link(try #require(URL(string: url.absoluteString))),
+            inCodeUnitRange: 0 ..< 3
+        )
 
         // When
         let copy = try #require(original)
         original = nil
 
         // Then
-        #expect(copy.attribute(.link, at: 0) == .link(url))
+        #expect(copy.attribute(.link, forCodeUnitAt: 0) == .link(url))
     }
 
     private func makeReplacedText(_ box: Box) -> Typesetter {
@@ -872,7 +877,7 @@ struct TypesetterTextTests {
         let first = makeReplacedText(box)
         let same = makeReplacedText(box)
         var built = makeText("a\u{FFFC}b")
-        built.setAttribute(.replacement(box), in: 1 ..< 2)
+        built.setAttribute(.replacement(box), inCodeUnitRange: 1 ..< 2)
 
         // Then
         #expect(first == same)
@@ -885,7 +890,7 @@ struct TypesetterTextTests {
         var other = text
 
         // When
-        other.setAttribute(.replacement(Box()), in: 1 ..< 2)
+        other.setAttribute(.replacement(Box()), inCodeUnitRange: 1 ..< 2)
 
         // Then
         #expect(text != other)
@@ -901,9 +906,9 @@ struct TypesetterTextTests {
 
             let text = makeReplacedText(box)
             var built = makeText("a\u{FFFC}b")
-            built.setAttribute(.replacement(box), in: 1 ..< 2)
+            built.setAttribute(.replacement(box), inCodeUnitRange: 1 ..< 2)
             var other = built
-            other.setAttribute(.replacement(Box()), in: 1 ..< 2)
+            other.setAttribute(.replacement(Box()), inCodeUnitRange: 1 ..< 2)
 
             // The texts are compared, as that must not keep the replacement either.
             _ = text == built
@@ -942,12 +947,15 @@ struct TypesetterTextTests {
         let range = 0 ..< text.length
 
         // When
-        text.setAttributes([.foregroundColor(.red), .underline(true), .headIndent(20.0)], in: range)
+        text.setAttributes(
+            [.foregroundColor(.red), .underline(true), .headIndent(20.0)],
+            inCodeUnitRange: range
+        )
 
         // Then
         #expect(!text.storage.isEditing)
-        #expect(text.attribute(.foregroundColor, at: 0) == .foregroundColor(.red))
-        #expect(text.attribute(.headIndent, at: 0) == .headIndent(20.0))
+        #expect(text.attribute(.foregroundColor, forCodeUnitAt: 0) == .foregroundColor(.red))
+        #expect(text.attribute(.headIndent, forCodeUnitAt: 0) == .headIndent(20.0))
     }
 
     @Test func `a paragraph attribute is removed from the whole paragraph`() {
@@ -956,13 +964,16 @@ struct TypesetterTextTests {
 
         // Core removes a paragraph attribute from whole paragraphs only, so the range is all of it.
         let range = 0 ..< text.length
-        text.setAttributes([.foregroundColor(.red), .underline(true), .headIndent(20.0)], in: range)
+        text.setAttributes(
+            [.foregroundColor(.red), .underline(true), .headIndent(20.0)],
+            inCodeUnitRange: range
+        )
 
         // When
-        text.removeAttribute(.headIndent, in: range)
+        text.removeAttribute(.headIndent, inCodeUnitRange: range)
 
         // Then
-        #expect(text.attribute(.headIndent, at: 0) == nil)
+        #expect(text.attribute(.headIndent, forCodeUnitAt: 0) == nil)
     }
 
     @Test func `a batch of the caller stays open after attributes are set in it`() {
@@ -971,7 +982,10 @@ struct TypesetterTextTests {
         text.beginEditing()
 
         // When
-        text.setAttributes([.foregroundColor(.blue), .lineSpacing(4.0)], in: 0 ..< text.length)
+        text.setAttributes(
+            [.foregroundColor(.blue), .lineSpacing(4.0)],
+            inCodeUnitRange: 0 ..< text.length
+        )
 
         // Then
         #expect(text.storage.isEditing)
@@ -982,14 +996,17 @@ struct TypesetterTextTests {
         // Given
         var text = makeText(String(repeating: "abc ", count: 100))
         text.beginEditing()
-        text.setAttributes([.foregroundColor(.blue), .lineSpacing(4.0)], in: 0 ..< text.length)
+        text.setAttributes(
+            [.foregroundColor(.blue), .lineSpacing(4.0)],
+            inCodeUnitRange: 0 ..< text.length
+        )
 
         // When
         text.endEditing()
 
         // Then
         #expect(!text.storage.isEditing)
-        #expect(text.attribute(.foregroundColor, at: 0) == .foregroundColor(.blue))
+        #expect(text.attribute(.foregroundColor, forCodeUnitAt: 0) == .foregroundColor(.blue))
         #expect(text.makeSimpleLine(codeUnitRange: 0 ..< 10).codeUnitRange == 0 ..< 10)
     }
 
@@ -1028,9 +1045,9 @@ struct TypesetterTextTests {
         let text = Typesetter(text: source, defaultAttributes: [])
 
         // Then
-        #expect(text.attribute(.textAlignment, at: 0) == .textAlignment(.center))
-        #expect(text.attribute(.headIndent, at: 0) == .headIndent(20.0))
-        #expect(text.attribute(.lineSpacing, at: 0) == nil)
+        #expect(text.attribute(.textAlignment, forCodeUnitAt: 0) == .textAlignment(.center))
+        #expect(text.attribute(.headIndent, forCodeUnitAt: 0) == .headIndent(20.0))
+        #expect(text.attribute(.lineSpacing, forCodeUnitAt: 0) == nil)
     }
 
     @Test func `a paragraph style is converted back from attributes`() throws {
@@ -1052,10 +1069,18 @@ struct TypesetterTextTests {
         let text = Typesetter(string: "Hello, world\nbye", defaultAttributes: [])
 
         // When
-        let wordEnd = text.findBoundary(from: 0, type: .word, direction: .forward)
-        let wordStart = text.findBoundary(from: 12, type: .word, direction: .backward)
-        let paragraphStart = text.findBoundary(from: 14, type: .paragraph, direction: .backward)
-        let afterEnd = text.findBoundary(from: 16, type: .grapheme, direction: .forward)
+        let wordEnd = text.findBoundary(fromCodeUnitIndex: 0, type: .word, direction: .forward)
+        let wordStart = text.findBoundary(fromCodeUnitIndex: 12, type: .word, direction: .backward)
+        let paragraphStart = text.findBoundary(
+            fromCodeUnitIndex: 14,
+            type: .paragraph,
+            direction: .backward
+        )
+        let afterEnd = text.findBoundary(
+            fromCodeUnitIndex: 16,
+            type: .grapheme,
+            direction: .forward
+        )
 
         // Then
         #expect(wordEnd == 5)
@@ -1069,10 +1094,10 @@ struct TypesetterTextTests {
         let text = Typesetter(string: "Hello, world\nbye", defaultAttributes: [])
 
         // When
-        let word = text.boundaryRange(at: 1, type: .word)
-        let paragraph = text.boundaryRange(at: 12, type: .paragraph)
-        let atEnd = text.boundaryRange(at: 16, type: .word)
-        let outOfText = text.boundaryRange(at: 17, type: .word)
+        let word = text.boundaryRange(forCodeUnitAt: 1, type: .word)
+        let paragraph = text.boundaryRange(forCodeUnitAt: 12, type: .paragraph)
+        let atEnd = text.boundaryRange(forCodeUnitAt: 16, type: .word)
+        let outOfText = text.boundaryRange(forCodeUnitAt: 17, type: .word)
 
         // Then
         #expect(word == 0 ..< 5)
@@ -1091,7 +1116,7 @@ struct TypesetterTextTests {
 
         // Then
         #expect(text.string == "abc")
-        #expect(text.findBoundary(from: 0, type: .grapheme, direction: .forward) == 1)
+        #expect(text.findBoundary(fromCodeUnitIndex: 0, type: .grapheme, direction: .forward) == 1)
     }
 
     @Test func `the default attributes can be left out`() {

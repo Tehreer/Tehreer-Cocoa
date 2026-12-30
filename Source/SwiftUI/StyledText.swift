@@ -155,18 +155,18 @@ public struct StyledText: View {
         return styledText
     }
 
-    /// Sets what happens when the text is tapped, with the index of the code unit under the
-    /// finger, or `nil` if there is no character there.
-    public func onTap(_ handler: @escaping (Int?) -> Void) -> StyledText {
+    /// Sets what happens when the text is tapped, with the index of the UTF-16 code unit
+    /// under the finger, or `nil` if there is no character there.
+    public func onTap(_ handler: @escaping (_ codeUnitIndex: Int?) -> Void) -> StyledText {
         var styledText = self
         styledText.tapHandler = handler
         return styledText
     }
 
-    /// Sets what happens while the text is touched. It is called with the index of the code unit
-    /// under the finger when the finger goes down, and with `nil` when it goes away or the touch
-    /// is cancelled. The index is also `nil` if there is no character under the finger.
-    public func onTouch(_ handler: @escaping (Int?) -> Void) -> StyledText {
+    /// Sets what happens while the text is touched. It is called with the index of the UTF-16
+    /// code unit under the finger when the finger goes down, and with `nil` when it goes away or
+    /// the touch is cancelled. The index is also `nil` if there is no character under the finger.
+    public func onTouch(_ handler: @escaping (_ codeUnitIndex: Int?) -> Void) -> StyledText {
         var styledText = self
         styledText.touchHandler = handler
         return styledText

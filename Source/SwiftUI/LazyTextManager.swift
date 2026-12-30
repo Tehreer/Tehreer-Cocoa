@@ -416,7 +416,7 @@ final class LazyTextManager: ObservableObject {
     }
 
     /// Finds the link at a code unit, if the text has one there.
-    func link(atCodeUnit index: Int) -> (url: URL, codeUnitRange: Range<Int>)? {
+    func link(forCodeUnitAt index: Int) -> (url: URL, codeUnitRange: Range<Int>)? {
         // A typesetter that was given has the links itself. One that is made here is not ready until
         // `typesetter` is set, and its links are those of the string.
         let source = properties.typesetter?.attributedString

@@ -67,7 +67,7 @@ struct ReplacementManagerTests {
 
         // Then
         #expect(text == same)
-        #expect(text.attribute(.replacement, at: 1) == .replacement(box))
+        #expect(text.attribute(.replacement, forCodeUnitAt: 1) == .replacement(box))
     }
 
     @Test func `objects that are gone do not pile up`() {

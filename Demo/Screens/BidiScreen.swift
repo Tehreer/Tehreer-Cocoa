@@ -41,7 +41,7 @@ private enum Direction: String, CaseIterable, Identifiable {
 
 private struct RunInfo: Identifiable {
     let id: Int
-    let range: Range<Int>
+    let codeUnitRange: Range<Int>
     let level: Int
     let text: String
 
@@ -86,7 +86,7 @@ private func resolve(_ text: String, direction: Direction) -> [ParagraphInfo]? {
         func info(of run: BidiRun, index: Int) -> RunInfo {
             return RunInfo(
                 id: index,
-                range: run.codeUnitRange,
+                codeUnitRange: run.codeUnitRange,
                 level: Int(run.embeddingLevel),
                 text: String(run.substring)
             )
@@ -100,7 +100,7 @@ private func resolve(_ text: String, direction: Direction) -> [ParagraphInfo]? {
         var visual: [RunInfo] = []
         var mirrors: [MirrorInfo] = []
         if let line = paragraph.makeLine(codeUnitRange: paragraph.codeUnitRange) {
-            let numbers = Dictionary(uniqueKeysWithValues: logical.map { ($0.range.lowerBound, $0) })
+            let numbers = Dictionary(uniqueKeysWithValues: logical.map { ($0.codeUnitRange.lowerBound, $0) })
 
             for run in line.visualRuns {
                 visual.append(numbers[run.codeUnitRange.lowerBound] ?? info(of: run, index: 0))
@@ -166,7 +166,7 @@ struct BidiScreen: View {
                         ForEach(paragraph.logical) { run in
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("\(run.range.lowerBound) – \(run.range.upperBound - 1)  ·  level \(run.level)")
+                                    Text("\(run.codeUnitRange.lowerBound) – \(run.codeUnitRange.upperBound - 1)  ·  level \(run.level)")
                                         .font(.caption.monospaced())
                                         .foregroundStyle(.secondary)
 

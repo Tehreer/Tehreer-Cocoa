@@ -106,6 +106,10 @@ public struct ShapingResult: Equatable, Sendable {
     /// A collection of indexes, mapping each shaped UTF-16 code unit in source string to
     /// corresponding glyph.
     ///
+    /// The map begins at the first shaped code unit, not at the start of the source string. The
+    /// element of the code unit at `index` in source string is therefore at
+    /// `index - codeUnitRange.lowerBound`.
+    ///
     /// The map is produced according to following rules.
     ///
     /// 1. If a single code unit translates into multiple glyphs, then it maps to the first glyph in

@@ -85,7 +85,7 @@ public struct ScrollableTextProxy {
     /// nothing.
     ///
     /// - Parameters:
-    ///   - index: The index of a code unit in the text.
+    ///   - index: The index of a UTF-16 code unit in the text.
     ///   - animated: Whether to scroll smoothly.
     public func scrollTo(codeUnitAt index: Int, animated: Bool = false) {
         channel.send(.codeUnit(index, isAnimated: animated))

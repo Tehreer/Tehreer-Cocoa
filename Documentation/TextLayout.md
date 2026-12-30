@@ -44,10 +44,12 @@ You can leave the path at any point. A typesetter also makes single lines, for w
 The look of a text is described by `Attribute`, an enum with one case for each thing you can set:
 
 ```swift
-typesetter.setAttribute(.foregroundColor(.red), in: 0 ..< 4)
-typesetter.setAttributes([.underline(true), .decorationColor(.blue)], in: 5 ..< 9)
-typesetter.removeAttribute(.foregroundColor, in: 0 ..< 2)
+typesetter.setAttribute(.foregroundColor(.red), inCodeUnitRange: 0 ..< 4)
+typesetter.setAttributes([.underline(true), .decorationColor(.blue)], inCodeUnitRange: 5 ..< 9)
+typesetter.removeAttribute(.foregroundColor, inCodeUnitRange: 0 ..< 2)
 ```
+
+The ranges count UTF-16 code units, like every range in the library. The end of a string is therefore `string.utf16.count` and not `string.count`, which is smaller when the text has an emoji or a combining mark. [Bridging.md](Bridging.md) has more on positions in a text.
 
 `Attribute.Name` is the same list without the values, for reading or removing an attribute.
 
@@ -106,8 +108,8 @@ var typesetter = Typesetter(defaultAttributes: [.typeface(typeface), .typeSize(1
 
 typesetter.beginEditing()
 typesetter.append("Hello world")
-typesetter.setAttribute(.foregroundColor(.gray), in: 0 ..< 5)
-typesetter.setAttribute(.underline(true), in: 6 ..< 11)
+typesetter.setAttribute(.foregroundColor(.gray), inCodeUnitRange: 0 ..< 5)
+typesetter.setAttribute(.underline(true), inCodeUnitRange: 6 ..< 11)
 typesetter.endEditing()
 ```
 

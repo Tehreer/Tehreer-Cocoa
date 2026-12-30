@@ -177,7 +177,7 @@ public struct Typesetter: @unchecked Sendable {
                 list += Attribute.list(of: style)
             }
 
-            editable.setAttributes(list, in: range)
+            editable.setAttributes(list, inCodeUnitRange: range)
         }
 
         editable.endEditing()
@@ -198,23 +198,23 @@ public struct Typesetter: @unchecked Sendable {
 
     /// The string of this text.
     public var string: String {
-        return storage.stringCache.get { string(in: 0 ..< length) ?? "" }
+        return storage.stringCache.get { string(inCodeUnitRange: 0 ..< length) ?? "" }
     }
 
     /// Returns the string of a range of this text.
     ///
-    /// - Parameter range: The UTF-16 range in this text.
+    /// - Parameter codeUnitRange: The UTF-16 range in this text.
     /// - Returns: The string of the range, or `nil` if the range is not within the text.
-    public func string(in range: Range<Int>) -> String? {
-        guard range.lowerBound >= 0 && range.upperBound <= length else {
+    public func string(inCodeUnitRange codeUnitRange: Range<Int>) -> String? {
+        guard codeUnitRange.lowerBound >= 0 && codeUnitRange.upperBound <= length else {
             return nil
         }
 
-        var units = [UInt16](repeating: 0, count: range.count)
+        var units = [UInt16](repeating: 0, count: codeUnitRange.count)
         let isCopied = TRTypesetterGetCodeUnits(
             trTypesetter,
-            TRUInteger(range.lowerBound),
-            TRUInteger(range.count),
+            TRUInteger(codeUnitRange.lowerBound),
+            TRUInteger(codeUnitRange.count),
             &units
         )
 
@@ -226,7 +226,7 @@ public struct Typesetter: @unchecked Sendable {
     ///
     /// It does not carry everything: the language, the number of first indent lines and the
     /// default attributes are left out, and an underline or strikethrough is a single line. Read
-    /// `attributes(at:)` and `defaultAttributes` for the attributes of the text itself.
+    /// `attributes(forCodeUnitAt:)` and `defaultAttributes` for the attributes of the text itself.
     public var attributedString: NSAttributedString {
         return storage.attributedStringCache.get { makeAttributedString() }
     }
@@ -237,7 +237,7 @@ public struct Typesetter: @unchecked Sendable {
     /// - Returns: The attributes that the code unit has, along with the length of the run, starting
     ///            at the index, over which they stay the same. It is `nil` if the index is not
     ///            within the text.
-    public func attributes(at index: Int) -> (attributes: [Attribute], length: Int)? {
+    public func attributes(forCodeUnitAt index: Int) -> (attributes: [Attribute], length: Int)? {
         guard index >= 0 else {
             return nil
         }
@@ -266,8 +266,8 @@ public struct Typesetter: @unchecked Sendable {
     ///   - name: The attribute to look for.
     ///   - index: The index of a UTF-16 code unit.
     /// - Returns: The attribute with its value, or `nil` if the code unit does not have it.
-    public func attribute(_ name: Attribute.Name, at index: Int) -> Attribute? {
-        return attributes(at: index)?.attributes.first { $0.name == name }
+    public func attribute(_ name: Attribute.Name, forCodeUnitAt index: Int) -> Attribute? {
+        return attributes(forCodeUnitAt: index)?.attributes.first { $0.name == name }
     }
 
     private func makeAttribute(of item: TRAttribute) -> Attribute? {
@@ -342,7 +342,7 @@ public struct Typesetter: @unchecked Sendable {
     ///   - direction: The direction of the search.
     /// - Returns: The UTF-16 index of the boundary, or `nil` if there is none in that direction.
     public func findBoundary(
-        from index: Int,
+        fromCodeUnitIndex index: Int,
         type: BoundaryType,
         direction: BoundaryDirection
     ) -> Int? {
@@ -367,8 +367,9 @@ public struct Typesetter: @unchecked Sendable {
     ///   - index: The UTF-16 index that the segment contains, which may be the length of the text
     ///            and has an empty segment.
     ///   - type: The type of the boundary.
-    /// - Returns: The range of the segment, or `nil` if the index is past the end of the text.
-    public func boundaryRange(at index: Int, type: BoundaryType) -> Range<Int>? {
+    /// - Returns: The UTF-16 range of the segment, or `nil` if the index is past the end of the
+    ///            text.
+    public func boundaryRange(forCodeUnitAt index: Int, type: BoundaryType) -> Range<Int>? {
         guard index >= 0 else {
             return nil
         }
@@ -384,7 +385,7 @@ public struct Typesetter: @unchecked Sendable {
         let result = NSMutableAttributedString(string: string)
         var index = 0
 
-        while index < length, let run = attributes(at: index), run.length > 0 {
+        while index < length, let run = attributes(forCodeUnitAt: index), run.length > 0 {
             result.addAttributes(
                 Attribute.dictionary(from: run.attributes),
                 range: NSRange(location: index, length: run.length)
@@ -669,9 +670,12 @@ public struct Typesetter: @unchecked Sendable {
 
     /// Inserts the string at an index of this text.
     ///
+    /// - Parameters:
+    ///   - string: The string to insert.
+    ///   - index: The UTF-16 index to insert at, which may be the length of the text.
     /// - Returns: `true` if the string was inserted, `false` if the index is past the end.
     @discardableResult
-    public mutating func insert(_ string: String, at index: Int) -> Bool {
+    public mutating func insert(_ string: String, atCodeUnitIndex index: Int) -> Bool {
         guard index >= 0 else {
             return false
         }
@@ -688,10 +692,11 @@ public struct Typesetter: @unchecked Sendable {
 
     /// Deletes a range of this text.
     ///
+    /// - Parameter codeUnitRange: The UTF-16 range in this text.
     /// - Returns: `true` if the range was deleted, `false` if it is not within the text.
     @discardableResult
-    public mutating func delete(in range: Range<Int>) -> Bool {
-        guard range.lowerBound >= 0 else {
+    public mutating func delete(inCodeUnitRange codeUnitRange: Range<Int>) -> Bool {
+        guard codeUnitRange.lowerBound >= 0 else {
             return false
         }
 
@@ -699,17 +704,20 @@ public struct Typesetter: @unchecked Sendable {
 
         return edited(TRTypesetterDeleteCodeUnits(
             storage.trTypesetter,
-            TRUInteger(range.lowerBound),
-            TRUInteger(range.count)
+            TRUInteger(codeUnitRange.lowerBound),
+            TRUInteger(codeUnitRange.count)
         ) != 0)
     }
 
     /// Replaces a range of this text with the string.
     ///
+    /// - Parameters:
+    ///   - codeUnitRange: The UTF-16 range in this text.
+    ///   - string: The string to put in its place.
     /// - Returns: `true` if the range was replaced, `false` if it is not within the text.
     @discardableResult
-    public mutating func replace(_ range: Range<Int>, with string: String) -> Bool {
-        guard range.lowerBound >= 0 else {
+    public mutating func replace(codeUnitRange: Range<Int>, with string: String) -> Bool {
+        guard codeUnitRange.lowerBound >= 0 else {
             return false
         }
 
@@ -718,8 +726,8 @@ public struct Typesetter: @unchecked Sendable {
         return edited(withUnits(string) {
             TRTypesetterReplaceCodeUnits(
                 storage.trTypesetter,
-                TRUInteger(range.lowerBound),
-                TRUInteger(range.count),
+                TRUInteger(codeUnitRange.lowerBound),
+                TRUInteger(codeUnitRange.count),
                 $0,
                 $1
             ) != 0
@@ -763,20 +771,33 @@ public struct Typesetter: @unchecked Sendable {
     /// Sets an attribute on a range of this text. A paragraph attribute applies to the whole
     /// paragraphs that the range touches.
     ///
+    /// - Parameters:
+    ///   - attribute: The attribute to set.
+    ///   - codeUnitRange: The UTF-16 range in this text.
     /// - Returns: `true` if the attribute was set, `false` if the range is not within the text.
     @discardableResult
-    public mutating func setAttribute(_ attribute: Attribute, in range: Range<Int>) -> Bool {
-        guard range.lowerBound >= 0 else {
+    public mutating func setAttribute(
+        _ attribute: Attribute,
+        inCodeUnitRange codeUnitRange: Range<Int>
+    ) -> Bool {
+        guard codeUnitRange.lowerBound >= 0 else {
             return false
         }
 
         makeEditable()
 
-        return edited(set(attribute, in: range))
+        return edited(set(attribute, in: codeUnitRange))
     }
 
-    /// Sets the attributes on a range of this text, as `setAttribute(_:in:)` does.
-    public mutating func setAttributes(_ attributes: [Attribute], in range: Range<Int>) {
+    /// Sets the attributes on a range of this text, as `setAttribute(_:inCodeUnitRange:)` does.
+    ///
+    /// - Parameters:
+    ///   - attributes: The attributes to set.
+    ///   - codeUnitRange: The UTF-16 range in this text.
+    public mutating func setAttributes(
+        _ attributes: [Attribute],
+        inCodeUnitRange codeUnitRange: Range<Int>
+    ) {
         guard !attributes.isEmpty else {
             return
         }
@@ -788,17 +809,23 @@ public struct Typesetter: @unchecked Sendable {
         defer { endGroup(isStarted) }
 
         for attribute in attributes {
-            setAttribute(attribute, in: range)
+            setAttribute(attribute, inCodeUnitRange: codeUnitRange)
         }
     }
 
     /// Removes an attribute from a range of this text. A paragraph attribute is only removed from
     /// the paragraphs that lie wholly within the range.
     ///
+    /// - Parameters:
+    ///   - name: The attribute to remove.
+    ///   - codeUnitRange: The UTF-16 range in this text.
     /// - Returns: `true` if the attribute was removed, `false` if the range is not within the text.
     @discardableResult
-    public mutating func removeAttribute(_ name: Attribute.Name, in range: Range<Int>) -> Bool {
-        guard range.lowerBound >= 0 else {
+    public mutating func removeAttribute(
+        _ name: Attribute.Name,
+        inCodeUnitRange codeUnitRange: Range<Int>
+    ) -> Bool {
+        guard codeUnitRange.lowerBound >= 0 else {
             return false
         }
 
@@ -806,8 +833,8 @@ public struct Typesetter: @unchecked Sendable {
 
         return edited(TRTypesetterRemoveAttribute(
             storage.trTypesetter,
-            TRUInteger(range.lowerBound),
-            TRUInteger(range.count),
+            TRUInteger(codeUnitRange.lowerBound),
+            TRUInteger(codeUnitRange.count),
             TRAttributeType(name.coreType)
         ) != 0)
     }

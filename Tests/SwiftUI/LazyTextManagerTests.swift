@@ -25,9 +25,12 @@ struct LazyTextManagerTests {
 
     private func typesetter(linking range: Range<Int>) -> Typesetter {
         var typesetter = Typesetter(string: "abc abc abc", defaultAttributes: [.typeface(typeface)])
-        typesetter.setAttribute(.link(url), in: range)
+        typesetter.setAttribute(.link(url), inCodeUnitRange: range)
         // A change of another attribute splits the run, but not the link.
-        typesetter.setAttribute(.typeSize(20.0), in: range.lowerBound ..< range.lowerBound + 1)
+        typesetter.setAttribute(
+            .typeSize(20.0),
+            inCodeUnitRange: range.lowerBound ..< range.lowerBound + 1
+        )
 
         return typesetter
     }
@@ -55,9 +58,9 @@ struct LazyTextManagerTests {
         let manager = try await manager { $0.typesetter = self.typesetter(linking: 4 ..< 7) }
 
         // When
-        let link = try #require(manager.link(atCodeUnit: 5))
-        let before = manager.link(atCodeUnit: 0)
-        let after = manager.link(atCodeUnit: 11)
+        let link = try #require(manager.link(forCodeUnitAt: 5))
+        let before = manager.link(forCodeUnitAt: 0)
+        let after = manager.link(forCodeUnitAt: 11)
 
         // Then
         #expect(link.url == url)
@@ -78,8 +81,8 @@ struct LazyTextManagerTests {
         }
 
         // When
-        let link = try #require(manager.link(atCodeUnit: 9))
-        let before = manager.link(atCodeUnit: 5)
+        let link = try #require(manager.link(forCodeUnitAt: 9))
+        let before = manager.link(forCodeUnitAt: 5)
 
         // Then
         #expect(link.url == url)
@@ -99,7 +102,7 @@ struct LazyTextManagerTests {
         manager.updateProperties(properties)
 
         // Then
-        #expect(manager.link(atCodeUnit: 5) == nil)
-        #expect(manager.link(atCodeUnit: 1)?.codeUnitRange == 0 ..< 3)
+        #expect(manager.link(forCodeUnitAt: 5) == nil)
+        #expect(manager.link(forCodeUnitAt: 1)?.codeUnitRange == 0 ..< 3)
     }
 }

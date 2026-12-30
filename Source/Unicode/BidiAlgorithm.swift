@@ -89,7 +89,7 @@ public final class BidiAlgorithm {
     /// Returns the boundary of the first paragraph within the specified UTF-16 range.
     ///
     /// The boundary of the paragraph occurs after a character whose bidirectional type is Paragraph
-    /// Separator (B), or the `codeUnitRange.upperLimit` if no such character exists before it. The
+    /// Separator (B), or the `codeUnitRange.upperBound` if no such character exists before it. The
     /// exception to this rule is when a Carriage Return (CR) is followed by a Line Feed (LF). Both
     /// CR and LF are paragraph separators, but in that case, the boundary of the paragraph is
     /// considered after LF character.

@@ -81,7 +81,8 @@ public struct GlyphRun: Sendable {
         return string.substring(forUTF16Range: codeUnitRange)
     }
 
-    /// The extra excluded length at the start of the cluster map.
+    /// The extra excluded length at the start of the cluster map, in UTF-16 code units. It is zero
+    /// unless this run starts in the middle of a cluster.
     ///
     /// If the first cluster of this run begins within the extra range, then its rendering will be
     /// clipped from the start. The amount of clipping would be equal to the perceived trailing
@@ -95,7 +96,8 @@ public struct GlyphRun: Sendable {
         return Int(TRGlyphRunGetStartExtraLength(trGlyphRun))
     }
 
-    /// The extra excluded length at the end of the cluster map.
+    /// The extra excluded length at the end of the cluster map, in UTF-16 code units. It is zero
+    /// unless this run ends in the middle of a cluster.
     ///
     /// If the last cluster of this run finishes within the excluded range, then its rendering will
     /// be clipped from the end. The amount of clipping would be equal to the perceived leading
@@ -276,7 +278,12 @@ public struct GlyphRun: Sendable {
         )
     }
 
-    /// The indexes, mapping each code unit of this run to corresponding glyph.
+    /// The indexes, mapping each UTF-16 code unit of the clusters of this run to corresponding
+    /// glyph.
+    ///
+    /// The map begins at the first code unit of the first cluster, not at the start of the source
+    /// string. The element of the code unit at `index` in source string is therefore at
+    /// `index - codeUnitRange.lowerBound + startExtraLength`.
     public var clusterMap: ClusterMap {
         return ClusterMap(
             owner: storage,
@@ -560,7 +567,8 @@ extension GlyphRun {
         }
     }
 
-    /// A collection of indexes, mapping each code unit of a glyph run to corresponding glyph.
+    /// A collection of indexes, mapping each UTF-16 code unit of the clusters of a glyph run to
+    /// corresponding glyph.
     public struct ClusterMap: RandomAccessCollection {
         private let owner: Storage
         private let pointer: UnsafePointer<TRUInteger>?

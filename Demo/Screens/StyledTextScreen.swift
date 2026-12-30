@@ -20,7 +20,7 @@ import TehreerCocoa
 private let articleReference = URL(string: "https://ur.wikipedia.org/wiki/OpenType")!
 
 private struct Link {
-    let range: Range<Int>
+    let codeUnitRange: Range<Int>
     let url: URL
 }
 
@@ -47,7 +47,7 @@ private struct Article {
             if let href = segment["href"] as? String, let url = URL(string: href) {
                 attributes[.link] = url
                 links.append(Link(
-                    range: text.length ..< text.length + string.utf16.count,
+                    codeUnitRange: text.length ..< text.length + string.utf16.count,
                     url: url
                 ))
             }
@@ -101,11 +101,11 @@ struct StyledTextScreen: View {
                             .lineHeightMultiplier(1.3)
                             .highlights(pressed.map { [TextHighlight(codeUnitRange: $0)] } ?? [])
                             .highlightColor(Color.accentColor.opacity(0.18))
-                            .onTouch { index in
-                                pressed = link(at: index)?.range
+                            .onTouch { codeUnitIndex in
+                                pressed = link(forCodeUnitAt: codeUnitIndex)?.codeUnitRange
                             }
-                            .onTap { index in
-                                if let link = link(at: index) {
+                            .onTap { codeUnitIndex in
+                                if let link = link(forCodeUnitAt: codeUnitIndex) {
                                     openURL(link.url)
                                 }
                             }
@@ -126,12 +126,12 @@ struct StyledTextScreen: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func link(at index: Int?) -> Link? {
+    private func link(forCodeUnitAt index: Int?) -> Link? {
         guard let index else {
             return nil
         }
 
-        return article.links.first { $0.range.contains(index) }
+        return article.links.first { $0.codeUnitRange.contains(index) }
     }
 }
 

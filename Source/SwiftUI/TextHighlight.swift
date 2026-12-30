@@ -28,6 +28,11 @@ public struct TextHighlight: Equatable, Sendable {
     /// The color of this highlight, or `nil` to use the `highlightColor` of the text.
     public var color: Color?
 
+    /// Creates a highlight.
+    ///
+    /// - Parameters:
+    ///   - codeUnitRange: The range of UTF-16 code units to cover.
+    ///   - color: The color of the highlight, or `nil` to use the `highlightColor` of the text.
     public init(codeUnitRange: Range<Int>, color: Color? = nil) {
         precondition(codeUnitRange.lowerBound >= 0, "Bad range: \(codeUnitRange)")
 

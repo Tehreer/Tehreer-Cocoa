@@ -30,7 +30,8 @@ public struct TextScrollMetrics: Equatable, Sendable {
     /// The height of the text with its padding.
     public var contentHeight: CGFloat
 
-    /// The index of the first code unit that is visible, or `nil` until the text is laid out.
+    /// The index of the first UTF-16 code unit that is visible, or `nil` until the text is laid
+    /// out.
     public var firstVisibleCodeUnitIndex: Int?
 
     /// The farthest `offset` that the text allows, which is `0` when it fits the view.

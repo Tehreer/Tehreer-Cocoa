@@ -33,7 +33,7 @@ private class RecordingDelegate: TTextViewDelegate {
     func textView(
         _ textView: TTextView,
         shouldInteractWith url: URL,
-        in codeUnitRange: Range<Int>
+        inCodeUnitRange codeUnitRange: Range<Int>
     ) -> Bool {
         urls.append(url)
         return false
@@ -418,7 +418,7 @@ extension ViewTests {
                 string: urduText(2),
                 defaultAttributes: [.typeface(TTextViewFixture.typeface), .typeSize(16.0)]
             )
-            typesetter.setAttribute(.link(url), in: 5 ..< 17)
+            typesetter.setAttribute(.link(url), inCodeUnitRange: 5 ..< 17)
 
             textView.typesetter = typesetter
             try await awaitFrame()

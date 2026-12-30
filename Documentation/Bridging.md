@@ -98,6 +98,8 @@ When a font lacks one of the optional features, the answer is `nil` and not an e
 
 Every position in the library is an `Int` that counts UTF-16 code units, and every range is a `Range<Int>` named `codeUnitRange`. This is how Core counts, and it is also what `NSString` and `NSRange` use.
 
+The name of a method or the label of its parameter always says so, as in `makeFrame(codeUnitRange:)`, `setAttribute(_:inCodeUnitRange:)`, `selectionRects(forCodeUnitRange:)`, `attributes(forCodeUnitAt:)` and `indexOfCodeUnit(at:)`. A plain `in:` or `at:` would hide the unit where the range is written, which is where `string.count` gets passed by mistake.
+
 Swift strings have their own idea of a position, `String.Index`, and mixing the two is an old source of trouble. An index that was taken from one string compiles just as well with another, and then points to the wrong place. The library therefore takes no `String.Index` at all. If you have a range that came from Swift, convert it once:
 
 ```swift

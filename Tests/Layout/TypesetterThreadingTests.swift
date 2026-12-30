@@ -34,8 +34,8 @@ private func read(_ text: Typesetter) -> Int {
     let length = text.length
     var total = text.string.utf16.count + text.attributedString.length
 
-    total += text.attributes(at: 0)?.length ?? 0
-    total += text.findBoundary(from: 1, type: .word, direction: .forward) ?? 0
+    total += text.attributes(forCodeUnitAt: 0)?.length ?? 0
+    total += text.findBoundary(fromCodeUnitIndex: 1, type: .word, direction: .forward) ?? 0
     total += text.makeSimpleLine(codeUnitRange: 0 ..< min(length, 20)).codeUnitRange.count
 
     return total
@@ -80,9 +80,12 @@ struct TypesetterThreadingTests {
             DispatchQueue.concurrentPerform(iterations: iterations) { index in
                 var copy = shared
                 copy.append("x")
-                copy.setAttributes([.foregroundColor(.blue), .underline(true)], in: 0 ..< 3)
+                copy.setAttributes(
+                    [.foregroundColor(.blue), .underline(true)],
+                    inCodeUnitRange: 0 ..< 3
+                )
                 copy.beginEditing()
-                copy.insert("y", at: index % 10)
+                copy.insert("y", atCodeUnitIndex: index % 10)
                 copy.endEditing()
 
                 wrong.record(copy.length == 202 && shared.length == 200 && read(copy) > 0)
@@ -122,7 +125,7 @@ struct TypesetterThreadingTests {
             }
 
             text.append(index % 2 == 0 ? "x" : "yz")
-            text.setAttribute(.foregroundColor(.red), in: 0 ..< 2)
+            text.setAttribute(.foregroundColor(.red), inCodeUnitRange: 0 ..< 2)
         }
 
         group.wait()

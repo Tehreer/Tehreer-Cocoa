@@ -21,7 +21,7 @@ import UIKit
 @MainActor
 public protocol TTextViewDelegate: AnyObject {
     /// Asks the delegate whether the link should be opened. It is called when the finger is lifted
-    /// from a link, which is a character range with a `.link` attribute.
+    /// from a link, which is a range of the text with a `.link` attribute.
     ///
     /// - Parameters:
     ///   - textView: The text view containing the link.
@@ -29,7 +29,11 @@ public protocol TTextViewDelegate: AnyObject {
     ///   - codeUnitRange: The UTF-16 range of the link in the source string.
     /// - Returns: `true` if the text view should open the URL. Return `false` after handling the
     ///            tap, to keep it from being opened.
-    func textView(_ textView: TTextView, shouldInteractWith url: URL, in codeUnitRange: Range<Int>) -> Bool
+    func textView(
+        _ textView: TTextView,
+        shouldInteractWith url: URL,
+        inCodeUnitRange codeUnitRange: Range<Int>
+    ) -> Bool
 
     /// Tells the delegate that a replacement, such as an inline image, is tapped. A replacement
     /// has no default action, and a link under it is not tappable. The text of a `ViewAttachment`
@@ -40,15 +44,27 @@ public protocol TTextViewDelegate: AnyObject {
     ///   - replacement: The replacement that was tapped.
     ///   - codeUnitRange: The UTF-16 range of the replacement in the source string.
     /// - Returns: The return value is not used.
-    func textView(_ textView: TTextView, shouldInteractWith replacement: TextReplacement, in codeUnitRange: Range<Int>) -> Bool
+    func textView(
+        _ textView: TTextView,
+        shouldInteractWith replacement: TextReplacement,
+        inCodeUnitRange codeUnitRange: Range<Int>
+    ) -> Bool
 }
 
 public extension TTextViewDelegate {
-    func textView(_ textView: TTextView, shouldInteractWith url: URL, in codeUnitRange: Range<Int>) -> Bool {
+    func textView(
+        _ textView: TTextView,
+        shouldInteractWith url: URL,
+        inCodeUnitRange codeUnitRange: Range<Int>
+    ) -> Bool {
         return true
     }
 
-    func textView(_ textView: TTextView, shouldInteractWith replacement: TextReplacement, in codeUnitRange: Range<Int>) -> Bool {
+    func textView(
+        _ textView: TTextView,
+        shouldInteractWith replacement: TextReplacement,
+        inCodeUnitRange codeUnitRange: Range<Int>
+    ) -> Bool {
         return true
     }
 }
@@ -290,9 +306,17 @@ extension TextContainer {
 
         switch target {
         case .replacement(let replacement, let range):
-            _ = textView.textViewDelegate?.textView(textView, shouldInteractWith: replacement, in: range)
+            _ = textView.textViewDelegate?.textView(
+                textView,
+                shouldInteractWith: replacement,
+                inCodeUnitRange: range
+            )
         case .link(let url, let range):
-            if textView.textViewDelegate?.textView(textView, shouldInteractWith: url, in: range) ?? true {
+            if textView.textViewDelegate?.textView(
+                textView,
+                shouldInteractWith: url,
+                inCodeUnitRange: range
+            ) ?? true {
                 UIApplication.shared.open(url)
             }
         }

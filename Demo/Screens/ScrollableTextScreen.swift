@@ -23,7 +23,7 @@ private let defaultTextSize = 36.0
 
 private struct Surah {
     let text: NSAttributedString
-    let ranges: [Range<Int>]
+    let codeUnitRanges: [Range<Int>]
 
     /// The verses one after another: a line break after the first verse and two spaces after the
     /// others, with the colors of their words applied in order.
@@ -32,13 +32,13 @@ private struct Surah {
         let ayahs = try! JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [[String: Any]]
 
         let surah = NSMutableAttributedString()
-        var ranges: [Range<Int>] = []
+        var codeUnitRanges: [Range<Int>] = []
 
         for (index, ayah) in ayahs.enumerated() {
             let offset = surah.length
             let string = ayah["text"] as! String
             surah.append(NSAttributedString(string: string))
-            ranges.append(offset ..< surah.length)
+            codeUnitRanges.append(offset ..< surah.length)
 
             for attribute in ayah["attributes"] as! [[String: Any]] {
                 let start = attribute["start"] as! Int
@@ -56,7 +56,7 @@ private struct Surah {
         }
 
         self.text = surah
-        self.ranges = ranges
+        self.codeUnitRanges = codeUnitRanges
     }
 }
 
@@ -109,9 +109,9 @@ struct ScrollableTextScreen: View {
                     .contentPadding(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                     .highlights(highlights)
                     .highlightColor(Color.accentColor.opacity(0.3))
-                    .onTap { index in
-                        let verse = index.flatMap { index in
-                            surah.ranges.firstIndex { $0.contains(index) }
+                    .onTap { codeUnitIndex in
+                        let verse = codeUnitIndex.flatMap { index in
+                            surah.codeUnitRanges.firstIndex { $0.contains(index) }
                         }
 
                         selected = (verse == nil || verse == selected) ? nil : verse
@@ -128,7 +128,7 @@ struct ScrollableTextScreen: View {
                     ForEach([1, 25, 50, 75, 100], id: \.self) { verse in
                         Button("Verse \(verse)") {
                             proxy.scrollTo(
-                                codeUnitAt: surah.ranges[verse].lowerBound,
+                                codeUnitAt: surah.codeUnitRanges[verse].lowerBound,
                                 animated: true
                             )
                         }
@@ -139,7 +139,7 @@ struct ScrollableTextScreen: View {
     }
 
     private var highlights: [TextHighlight] {
-        return selected.map { [TextHighlight(codeUnitRange: surah.ranges[$0])] } ?? []
+        return selected.map { [TextHighlight(codeUnitRange: surah.codeUnitRanges[$0])] } ?? []
     }
 }
 
