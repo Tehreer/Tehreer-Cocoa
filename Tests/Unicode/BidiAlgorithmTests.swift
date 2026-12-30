@@ -19,14 +19,39 @@ import Testing
 
 /// Tests of the bidirectional algorithm.
 struct BidiAlgorithmTests {
+    @Test func `string is the one that it was created with`() throws {
+        // Given
+        let string = "a\u{1F44D} \u{0627}\u{064E}"
+
+        // When
+        let algorithm = try #require(BidiAlgorithm(string: string))
+
+        // Then
+        #expect(algorithm.string == string)
+    }
+
     @Test func `bidi classes`() throws {
         // Given
         let algorithm = try #require(BidiAlgorithm(string: "a\u{0627}1"))
 
         // When
-        let classes = Array(algorithm.characterBidiClasses)
+        let classes = Array(algorithm.bidiClasses)
 
         // Then
         #expect(classes == [.leftToRight, .arabicLetter, .europeanNumber])
+    }
+
+    @Test func `there is a bidi class for each code unit`() throws {
+        // Given
+        let string = "a\u{1F44D}\u{0627}"
+        let algorithm = try #require(BidiAlgorithm(string: string))
+
+        // When
+        let classes = algorithm.bidiClasses
+
+        // Then
+        #expect(classes.count == string.utf16.count)
+        #expect(classes[0] == .leftToRight)
+        #expect(classes[3] == .arabicLetter)
     }
 }

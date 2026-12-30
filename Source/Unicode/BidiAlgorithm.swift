@@ -76,10 +76,14 @@ public final class BidiAlgorithm {
         SBAlgorithmRelease(sbAlgorithm)
     }
 
-    /// The bidirectional classes of the characters of the string, represented by UTF-16 code unit
-    /// indices. They are read from SheenBidi when they are asked for.
-    public var characterBidiClasses: CharacterBidiClasses {
-        return CharacterBidiClasses(self)
+    /// The string that this object was created with.
+    public var string: String {
+        return buffer.string
+    }
+
+    /// The bidirectional classes of the code units of the string, one for each UTF-16 code unit.
+    public var bidiClasses: BidiClasses {
+        return BidiClasses(self)
     }
 
     /// Returns the boundary of the first paragraph within the specified UTF-16 range.
@@ -155,12 +159,12 @@ public final class BidiAlgorithm {
     }
 }
 
-// MARK: - CharacterBidiClasses
+// MARK: - BidiClasses
 
 extension BidiAlgorithm {
-    /// A collection of the bidirectional classes of a string, represented by UTF-16 code unit
-    /// indices.
-    public struct CharacterBidiClasses: RandomAccessCollection {
+    /// A collection of the bidirectional classes of the code units of a string, whose indices are
+    /// those of the UTF-16 code units.
+    public struct BidiClasses: RandomAccessCollection {
         private let owner: BidiAlgorithm
 
         init(_ owner: BidiAlgorithm) {
