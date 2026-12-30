@@ -175,7 +175,7 @@ Default values are the ones of Core. The stroke radius, for instance, is 0.5 on 
 
 - **Typefaces come from font files.** `Typeface` has no initializer that takes a path. Create a `FontFile` and pick from its `typefaces`. A variable font with named styles gives one typeface for each style.
 - **Tags may contain spaces.** An OpenType tag always has four characters, and shorter names are padded, as in `"URD "`.
-- **Reading past the end of a font table is not an error.** `dataOfTable(_:offset:length:)` returns fewer bytes near the end of a table and `nil` after it. The classes in `Source/SFNT/Tables` fill in the fields that older versions of a table do not have.
+- **Reading past the end of a font table is not an error.** `dataOfTable(_:offset:length:)` returns fewer bytes near the end of a table and `nil` after it.
 - **Obliqueness is a ratio, not an angle.** It tells how far a point moves to the right for each unit above the baseline.
 - **A glyph image gives no access to its pixels.** `GlyphImage` has a `layer` that is ready to be drawn. For an outline, use `glyphPath(for:)`, or `generatePath(glyphIDs:offsets:advances:)` for a whole run.
 - **An unusual weight reads as `.regular`.** A font may declare any number as its weight, such as 350 or 950, while `Typeface.weight` knows only the hundreds from `.thin` to `.heavy` and falls back to `.regular` for the rest. The `wght` axis of a variable font is not affected, as Core rounds it to the nearest named weight. Matching is not affected either, because Core compares the numbers themselves.

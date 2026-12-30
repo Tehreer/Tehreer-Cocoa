@@ -47,12 +47,12 @@ Source/
   Graphics/    Typeface, FontFile, FontStream, TypefaceManager, TypeFamily, Renderer, GlyphImage, GlyphCache, GlyphLayers,
                VariationAxis, NamedStyle, ColorPalette, BitmapStrike, Type{Weight,Width,Slope}
   Layout/      Typesetter (struct over a storage class), BoundaryType, FrameResolver, ComposedFrame/Line, GlyphRun, TextReplacement, ...
-  SFNT/        ShapingEngine, ShapingResult, SFNTTag, Tables/ (Head, Hhea, Maxp, OS2, Post, Name)
+  SFNT/        ShapingEngine, ShapingResult, SFNTTag, ShapingOrder, WritingDirection
   Unicode/     SheenBidi wrappers (Bidi*, Script, CodePoint, BidiClass, GeneralCategory)
   Utilities/   Mutex, Locked, Lazy, CoreBacked
   Views/ SwiftUI/   UI only
 Tests/         Swift Testing, uses the fixture fonts of Core (TestFonts.path → Libraries/TehreerCore/Tests/Fonts).
-               A test file is in the folder that its source file has in Source/ (Graphics, Layout, SFNT/Tables, ...);
+               A test file is in the folder that its source file has in Source/ (Graphics, Layout, SFNT, ...);
                the helpers that all of them share are at the top
 ```
 
@@ -73,7 +73,7 @@ xcodebuild build -project Demo/Demo.xcodeproj -scheme TehreerDemo -destination '
 ```
 - Run long jobs in the background with output to a file; keep derived data in a temporary directory and delete it afterwards. A "Restarting after unexpected exit" line means a crash; read the lines before it.
 - Never `pkill -f "xcodebuild test"` from a command containing that text (it kills its own shell).
-- Tests: `RendererTests`, `TypesetterTests`, `TypesetterTextTests`, `DrawTests` (pixel counts on a bitmap), `TypefaceManagerTests` (unregister in `deinit`; the manager is process-global), `TypefaceTests`, `FontFileTests`, `SFNTTableTests`, `TTextView*Tests` (nested in `ViewTests`), `LazyTextManagerTests` (the SwiftUI `ScrollableText`), `ReplacementManagerTests`. Fixtures are the fonts of Core. Add a test for every bridged capability, next to the neighbouring one.
+- Tests: `RendererTests`, `TypesetterTests`, `TypesetterTextTests`, `DrawTests` (pixel counts on a bitmap), `TypefaceManagerTests` (unregister in `deinit`; the manager is process-global), `TypefaceTests`, `FontFileTests`, `TTextView*Tests` (nested in `ViewTests`), `LazyTextManagerTests` (the SwiftUI `ScrollableText`), `ReplacementManagerTests`. Fixtures are the fonts of Core. Add a test for every bridged capability, next to the neighbouring one.
 - Writing tests (Swift Testing, not XCTest):
   - The name is a sentence in backticks: ``@Test func `a link is found under its text`()``. Run one with ``-only-testing:'TehreerCocoaTests/TypefaceTests/`glyph names`()'``; a view suite is `TehreerCocoaTests/ViewTests/TTextViewTests`.
   - The body has the sections `// Given`, `// When` and `// Then`, once each and in this order. `// Given` is left out when there is nothing to set up. A second scenario or a next step is another test, whose `// Given` brings the state about; setup that tests share goes in a private helper. Only a loop over inputs has `// When` and `// Then` inside it.
