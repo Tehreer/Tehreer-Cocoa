@@ -131,16 +131,19 @@ struct LineCanvas: View {
     }
 
     private func drawLine(with renderer: Renderer, in context: CGContext) {
+        let lineOrigin = textLine.origin
         let offset = CGPoint(
-            x: textLine.origin.x - lineBox.minX + Self.pixelPadding,
-            y: textLine.origin.y - lineBox.minY + Self.pixelPadding
+            x: lineOrigin.x - lineBox.minX + Self.pixelPadding,
+            y: lineOrigin.y - lineBox.minY + Self.pixelPadding
         )
 
         context.interpolationQuality = .none
         context.setShouldAntialias(false)
         context.setBlendMode(.normal)
 
+        // The context is moved to the baseline, where the renderer aligns it to a pixel, so the
+        // origin of the line is taken back.
         context.translateBy(x: offset.x, y: offset.y)
-        textLine.draw(with: renderer, in: context)
+        textLine.draw(with: renderer, in: context, at: CGPoint(x: -lineOrigin.x, y: -lineOrigin.y))
     }
 }

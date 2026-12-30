@@ -554,7 +554,6 @@ struct TypesetterTests {
         final class Box: TextReplacement {
             var ascent: CGFloat { 3000.0 }
             var descent: CGFloat { 100.0 }
-            var leading: CGFloat { 0.0 }
             var width: CGFloat { 700.0 }
             func draw(in context: CGContext) { }
         }
@@ -630,10 +629,7 @@ struct TypesetterTests {
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
             ))
             for line in lines {
-                context.saveGState()
-                context.translateBy(x: 20.0, y: 50.0)
-                line.draw(with: renderer, in: context)
-                context.restoreGState()
+                line.draw(with: renderer, in: context, at: CGPoint(x: 20.0, y: 50.0))
             }
         }
 

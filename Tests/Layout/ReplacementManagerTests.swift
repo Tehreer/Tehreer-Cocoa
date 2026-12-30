@@ -21,7 +21,6 @@ import UIKit
 private final class Box: TextReplacement {
     var ascent: CGFloat { 10.0 }
     var descent: CGFloat { 2.0 }
-    var leading: CGFloat { 0.0 }
     var width: CGFloat { 30.0 }
     func draw(in context: CGContext) { }
 }
@@ -29,7 +28,6 @@ private final class Box: TextReplacement {
 private actor ActorBox: TextReplacement {
     nonisolated var ascent: CGFloat { 10.0 }
     nonisolated var descent: CGFloat { 2.0 }
-    nonisolated var leading: CGFloat { 0.0 }
     nonisolated var width: CGFloat { 30.0 }
     nonisolated func draw(in context: CGContext) { }
 }

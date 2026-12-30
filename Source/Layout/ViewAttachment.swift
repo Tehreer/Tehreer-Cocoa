@@ -238,7 +238,6 @@ open class ViewAttachment: TextReplacement, @unchecked Sendable {
     /// is worked out again for every frame, see `computeRoom(layoutWidth:)`.
     public var ascent: CGFloat { computeRoom(layoutWidth: 0.0).ascent }
     public var descent: CGFloat { computeRoom(layoutWidth: 0.0).descent }
-    public var leading: CGFloat { .zero }
 
     /// Nothing is drawn - the room is filled by `view`.
     public func draw(in context: CGContext) {}

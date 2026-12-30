@@ -252,16 +252,15 @@ public struct ComposedLine: Sendable {
     /// - Parameters:
     ///   - renderer: The renderer with which to draw the line.
     ///   - context: The context in which to draw the line.
-    public func draw(with renderer: Renderer, in context: CGContext) {
-        // The origin of the line is where it is placed in its frame. Here it is drawn at the
-        // current position of the context, so the origin is taken back.
-        let origin = TRPoint(
-            x: -TRComposedLineGetOrigin(trComposedLine).x,
-            y: -TRComposedLineGetOrigin(trComposedLine).y
-        )
-
+    ///   - point: The position at which to draw the frame of the line. The `origin` of the line is
+    ///            added to it.
+    public func draw(with renderer: Renderer, in context: CGContext, at point: CGPoint) {
         renderer.withDrawing(in: context, objects: objects) {
-            TRComposedLineDraw(trComposedLine, renderer.trRenderer, origin)
+            TRComposedLineDraw(
+                trComposedLine,
+                renderer.trRenderer,
+                TRPoint(x: TRFloat(point.x), y: TRFloat(point.y))
+            )
         }
     }
 }

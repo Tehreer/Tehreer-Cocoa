@@ -25,7 +25,6 @@ import CoreGraphics
 public protocol TextReplacement: AnyObject, Sendable {
     var ascent: CGFloat { get }
     var descent: CGFloat { get }
-    var leading: CGFloat { get }
 
     var width: CGFloat { get }
 

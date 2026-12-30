@@ -66,8 +66,10 @@ class LineView: UIView {
             y: lineOrigin.y - superOrigin.y
         )
 
+        // The context is moved to the baseline, where the renderer aligns it to a pixel, so the
+        // origin of the line is taken back.
         context.translateBy(x: offset.x, y: offset.y)
-        line.draw(with: renderer, in: context)
+        line.draw(with: renderer, in: context, at: CGPoint(x: -lineOrigin.x, y: -lineOrigin.y))
     }
 
     override func draw(_ rect: CGRect) {

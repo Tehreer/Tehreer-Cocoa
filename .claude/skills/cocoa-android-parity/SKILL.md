@@ -25,7 +25,6 @@ To check after a change:
 - What Android throws for is `nil`, `false` or `0` here when the caller can expect it, and a failed precondition when it is a mistake. `Typeface.variationInstance(forCoordinates:)` and `colorInstance(forColors:)` return `nil` for a typeface without axes or palettes, and fail a precondition for a wrong count. `TypefaceManager.tag(of:)` and `familyID(of:)` return `0` for a typeface that is not registered.
 - Coordinates and colors are `[CGFloat]` and `[UIColor]`, where Android has `FloatArray` and `IntArray`.
 - Font features are dictionaries of tags, where Android has a `FontFeature` type.
-- `TextReplacement` declares a `leading`, which nothing reads; Android has none.
 - Methods that make an object are named `make…`, as Swift names them, where Android has `create…`.
 - `Script.openTypeTag` is not offered, because `SBScriptGetOpenTypeTag` is deprecated (`Script.unicodeTag` instead).
 - The SwiftUI views use modifiers, callbacks and a reader proxy, where the Compose functions use state objects that the caller holds. `StyledText` has highlights here only.

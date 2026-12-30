@@ -23,7 +23,6 @@ private let typeface = FontFile(path: TestFonts.path("Roboto-Regular.abc.ttf"))!
 private final class Box: TextReplacement {
     var ascent: CGFloat { 10.0 }
     var descent: CGFloat { 2.0 }
-    var leading: CGFloat { 0.0 }
     var width: CGFloat { 30.0 }
     func draw(in context: CGContext) { }
 }

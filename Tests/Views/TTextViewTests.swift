@@ -21,7 +21,6 @@ import UIKit
 private final class Box: TextReplacement {
     var ascent: CGFloat { 20.0 }
     var descent: CGFloat { 0.0 }
-    var leading: CGFloat { 0.0 }
     var width: CGFloat { 30.0 }
 
     func draw(in context: CGContext) {}

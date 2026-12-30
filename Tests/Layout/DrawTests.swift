@@ -114,8 +114,7 @@ struct DrawTests {
 
         // When
         let pixels = try draw { (context) in
-            context.translateBy(x: 10.0, y: line.ascent + 10.0)
-            line.draw(with: renderer, in: context)
+            line.draw(with: renderer, in: context, at: CGPoint(x: 10.0, y: line.ascent + 10.0))
         }
 
         // Then
@@ -137,12 +136,14 @@ struct DrawTests {
 
         // When
         let first = try draw { (context) in
-            context.translateBy(x: 10.0, y: plain.ascent + 10.0)
-            plain.draw(with: renderer, in: context)
+            plain.draw(with: renderer, in: context, at: CGPoint(x: 10.0, y: plain.ascent + 10.0))
         }
         let second = try draw { (context) in
-            context.translateBy(x: 10.0, y: underlined.ascent + 10.0)
-            underlined.draw(with: renderer, in: context)
+            underlined.draw(
+                with: renderer,
+                in: context,
+                at: CGPoint(x: 10.0, y: underlined.ascent + 10.0)
+            )
         }
         let box = plain.computeInkBox(with: renderer)
         let runBox = plain.runs[0].computeInkBox(with: renderer)
@@ -177,12 +178,64 @@ struct DrawTests {
         #expect(inkCount(pixels) > 0)
     }
 
+    @Test func `the lines of a frame are drawn at their origins from the point`() throws {
+        // Given
+        let resolver = FrameResolver()
+        resolver.typesetter = makeTypesetter()
+        resolver.frameWidth = 100.0
+        resolver.frameHeight = 1000.0
+
+        let frame = try #require(resolver.makeFrame(codeUnitRange: 0 ..< 3))
+        try #require(frame.lines.count > 1)
+
+        let renderer = makeRenderer()
+        let point = CGPoint(x: 10.0, y: 10.0)
+
+        // When
+        let whole = try draw { (context) in
+            frame.draw(with: renderer, in: context, at: point)
+        }
+        let separate = try draw { (context) in
+            for line in frame.lines {
+                line.draw(with: renderer, in: context, at: point)
+            }
+        }
+
+        // Then
+        #expect(inkCount(whole) > 0)
+        #expect(whole == separate)
+    }
+
+    @Test func `a run is drawn at the point without its origin`() throws {
+        // Given
+        let line = makeTypesetter().makeSimpleLine(codeUnitRange: 0 ..< 3)
+        let run = line.runs[0]
+        let renderer = makeRenderer()
+        let point = CGPoint(x: 10.0, y: line.ascent + 10.0)
+
+        // When
+        let first = try draw { (context) in
+            run.draw(with: renderer, in: context, at: point)
+        }
+        let second = try draw { (context) in
+            context.translateBy(x: point.x, y: point.y)
+            run.draw(with: renderer, in: context, at: .zero)
+        }
+        let whole = try draw { (context) in
+            line.draw(with: renderer, in: context, at: point)
+        }
+
+        // Then
+        #expect(inkCount(first) > 0)
+        #expect(first == second)
+        #expect(first == whole)
+    }
+
     private func drawLine(with renderer: Renderer) throws -> [UInt8] {
         let line = makeTypesetter().makeSimpleLine(codeUnitRange: 0 ..< 3)
 
         return try draw { (context) in
-            context.translateBy(x: 10.0, y: line.ascent + 10.0)
-            line.draw(with: renderer, in: context)
+            line.draw(with: renderer, in: context, at: CGPoint(x: 10.0, y: line.ascent + 10.0))
         }
     }
 
@@ -250,8 +303,7 @@ struct DrawTests {
 
         // When
         let pixels = try draw { (context) in
-            context.translateBy(x: 10.0, y: line.ascent + 10.0)
-            line.draw(with: renderer, in: context)
+            line.draw(with: renderer, in: context, at: CGPoint(x: 10.0, y: line.ascent + 10.0))
         }
 
         // Then
@@ -366,7 +418,7 @@ struct DrawTests {
 
             for size in 1 ... 30 {
                 renderer.typeSize = CGFloat(size * 4)
-                line.draw(with: renderer, in: context)
+                line.draw(with: renderer, in: context, at: .zero)
                 renderer.drawGlyphs(
                     in: context,
                     glyphIDs: [1, 2, 3],

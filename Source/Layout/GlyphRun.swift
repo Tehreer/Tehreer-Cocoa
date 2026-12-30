@@ -375,9 +375,15 @@ public struct GlyphRun: Sendable {
     /// - Parameters:
     ///   - renderer: The renderer with which to draw this run.
     ///   - context: The context in which to draw this run.
-    public func draw(with renderer: Renderer, in context: CGContext) {
+    ///   - point: The position at which the run starts on its baseline. The `origin` of the run is
+    ///            not added to it.
+    public func draw(with renderer: Renderer, in context: CGContext, at point: CGPoint) {
         renderer.withDrawing(in: context, objects: objects) {
-            TRGlyphRunDraw(trGlyphRun, renderer.trRenderer, TRPoint(x: 0.0, y: 0.0))
+            TRGlyphRunDraw(
+                trGlyphRun,
+                renderer.trRenderer,
+                TRPoint(x: TRFloat(point.x), y: TRFloat(point.y))
+            )
         }
     }
 }

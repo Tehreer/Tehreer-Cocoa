@@ -173,7 +173,7 @@ public struct ComposedFrame: Sendable {
     }
 
     /// Draws this frame in the `context` with the specified renderer, line by line in the order of
-    /// the text, as `ComposedLine.draw(with:in:)` does. Selections and carets are not drawn.
+    /// the text, as `ComposedLine.draw(with:in:at:)` does. Selections and carets are not drawn.
     ///
     /// - Parameters:
     ///   - renderer: The renderer with which to draw the frame.

@@ -170,7 +170,7 @@ These run for every glyph, so they do as little as possible. The last color is r
 
 `GlyphRun.draw`, `ComposedLine.draw` and `ComposedFrame.draw` all go through `Renderer.withDrawing`. It switches the context to whole device pixels for a moment, because glyph images look sharp only when they line up with the pixels. This is also why `renderScale` should match the scale of the screen.
 
-A line is drawn at the current position of the context and not at its place in the frame. Move the context to where you want the baseline to start.
+All three take a point. For a frame it is the top left corner. For a line it is the corner of its frame too, and the `origin` of the line is added to it, so the lines of a frame can be drawn one by one at the same point. For a run it is where the run starts on its baseline, and its `origin` is not added.
 
 The images come from a `GlyphCache`, which keeps recently used glyphs up to a number of bytes. All renderers share `GlyphCache.default` unless you give them another.
 

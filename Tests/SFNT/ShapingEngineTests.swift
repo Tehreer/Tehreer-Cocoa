@@ -44,7 +44,7 @@ struct ShapingEngineTests {
         #expect(engine.languageTag == "dflt")
         #expect(engine.writingDirection == .leftToRight)
         #expect(engine.shapingOrder == .forward)
-        #expect(engine.openTypeFeatures.isEmpty)
+        #expect(engine.fontFeatures.isEmpty)
     }
 
     @Test func `properties are read back as they were set`() throws {
@@ -60,7 +60,7 @@ struct ShapingEngineTests {
         engine.languageTag = "URD "
         engine.writingDirection = .rightToLeft
         engine.shapingOrder = .backward
-        engine.openTypeFeatures = ["liga": 0, "kern": 1]
+        engine.fontFeatures = ["liga": 0, "kern": 1]
 
         // Then
         #expect(engine.typeface === typeface)
@@ -69,7 +69,7 @@ struct ShapingEngineTests {
         #expect(engine.languageTag == "URD ")
         #expect(engine.writingDirection == .rightToLeft)
         #expect(engine.shapingOrder == .backward)
-        #expect(engine.openTypeFeatures == ["liga": 0, "kern": 1])
+        #expect(engine.fontFeatures == ["liga": 0, "kern": 1])
     }
 
     @Test func `language tag of a language name`() {
@@ -334,7 +334,7 @@ struct ShapingEngineTests {
     @Test func features() throws {
         // Given
         let engine = try makeEngine()
-        engine.openTypeFeatures = ["kern": 0, "liga": 1]
+        engine.fontFeatures = ["kern": 0, "liga": 1]
 
         // When
         let result = engine.shape(string: "abc", codeUnitRange: 0 ..< 3)
