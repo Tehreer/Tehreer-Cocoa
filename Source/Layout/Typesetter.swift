@@ -396,21 +396,15 @@ public struct Typesetter: Sendable {
         return result
     }
 
-    private static func makeFeatures(of trFontFeatures: TRFontFeaturesRef?) -> [SFNTTag: Int] {
-        guard let trFontFeatures = trFontFeatures,
-              let items = TRFontFeaturesGetItemsPtr(trFontFeatures) else {
-            return [:]
+    private static func makeFeatures(of trFontFeatures: TRFontFeaturesRef?) -> Set<FontFeature> {
+        guard let trFontFeatures = trFontFeatures else {
+            return []
         }
 
-        var result: [SFNTTag: Int] = [:]
-        for item in UnsafeBufferPointer(
-            start: items,
-            count: Int(TRFontFeaturesGetCount(trFontFeatures))
-        ) {
-            result[SFNTTag(rawValue: item.tag)!] = Int(item.value)
-        }
-
-        return result
+        return Set(
+            coreValues: TRFontFeaturesGetItemsPtr(trFontFeatures),
+            count: TRFontFeaturesGetCount(trFontFeatures)
+        )
     }
 
     private func makeLine(_ trComposedLine: TRComposedLineRef?) -> ComposedLine {

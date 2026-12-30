@@ -60,7 +60,9 @@ struct ShapingEngineTests {
         engine.languageTag = "URD "
         engine.writingDirection = .rightToLeft
         engine.shapingOrder = .backward
-        engine.fontFeatures = ["liga": 0, "kern": 1]
+        engine.fontFeatures = [
+            FontFeature(tag: "liga", value: 0), FontFeature(tag: "kern", value: 1)
+        ]
 
         // Then
         #expect(engine.typeface === typeface)
@@ -69,7 +71,11 @@ struct ShapingEngineTests {
         #expect(engine.languageTag == "URD ")
         #expect(engine.writingDirection == .rightToLeft)
         #expect(engine.shapingOrder == .backward)
-        #expect(engine.fontFeatures == ["liga": 0, "kern": 1])
+        #expect(
+            engine.fontFeatures == [
+                FontFeature(tag: "liga", value: 0), FontFeature(tag: "kern", value: 1)
+            ]
+        )
     }
 
     @Test func `language tag of a language name`() {
@@ -334,12 +340,80 @@ struct ShapingEngineTests {
     @Test func features() throws {
         // Given
         let engine = try makeEngine()
-        engine.fontFeatures = ["kern": 0, "liga": 1]
+        engine.fontFeatures = [
+            FontFeature(tag: "kern", value: 0), FontFeature(tag: "liga", value: 1)
+        ]
 
         // When
         let result = engine.shape(string: "abc", codeUnitRange: 0 ..< 3)
 
         // Then
         #expect(Array(result.glyphIDs) == [1, 2, 3])
+    }
+
+    @Test func `font features are removed by an empty set`() throws {
+        // Given
+        let engine = try makeEngine()
+        engine.fontFeatures = [FontFeature(tag: "liga", value: 0)]
+
+        // When
+        engine.fontFeatures = []
+
+        // Then
+        #expect(engine.fontFeatures.isEmpty)
+    }
+
+    @Test func `values of font features are kept within the limits`() throws {
+        // Given
+        let engine = try makeEngine()
+
+        // When
+        engine.fontFeatures = [
+            FontFeature(tag: "liga", value: -1), FontFeature(tag: "salt", value: Int.max)
+        ]
+
+        // Then
+        #expect(
+            engine.fontFeatures == [
+                FontFeature(tag: "liga", value: 0),
+                FontFeature(tag: "salt", value: Int(UInt32.max))
+            ]
+        )
+    }
+
+    /// The glyphs of a word whose first letter has another form at the start of a word.
+    private func makeUrduGlyphs(_ features: Set<FontFeature>) throws -> [GlyphID] {
+        let fontFile = try #require(FontFile(path: TestFonts.path("NotoNastaliqUrdu-Regular.ttf")))
+        let engine = ShapingEngine()
+        engine.typeface = fontFile.typefaces[0]
+        engine.scriptTag = "arab"
+        engine.writingDirection = .rightToLeft
+        engine.fontFeatures = features
+
+        return Array(engine.shape(string: "بب", codeUnitRange: 0 ..< 2).glyphIDs)
+    }
+
+    @Test func `a font feature is turned off`() throws {
+        // Given
+        let usual = try makeUrduGlyphs([])
+
+        // When
+        let glyphs = try makeUrduGlyphs([FontFeature(tag: "init", value: 0)])
+
+        // Then
+        #expect(glyphs != usual)
+    }
+
+    @Test func `the greatest value of a font feature is used`() throws {
+        // Given
+        let usual = try makeUrduGlyphs([])
+
+        // When
+        let glyphs = try makeUrduGlyphs([
+            FontFeature(tag: "init", value: 1), FontFeature(tag: "init", value: 0)
+        ])
+
+        // Then
+        #expect(glyphs == usual)
     }
 }

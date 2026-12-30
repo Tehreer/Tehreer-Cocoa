@@ -315,7 +315,7 @@ struct DrawTests {
 
     @Test func `font features and language`() {
         // Given
-        let features: [SFNTTag: Int] = ["liga": 0]
+        let features: Set = [FontFeature(tag: "liga", value: 0)]
         let text = NSAttributedString(
             string: "abc",
             attributes: [.fontFeatures: features, .language: "ur-PK"]
@@ -332,6 +332,7 @@ struct DrawTests {
 
         // Then
         #expect(line.runs.count == 1)
+        #expect(typesetter.attribute(.fontFeatures, forCodeUnitAt: 0) == .fontFeatures(features))
         #expect(urdu == "URD ")
         #expect(unnamed == "dflt")
     }

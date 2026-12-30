@@ -52,8 +52,9 @@ public enum Attribute: Sendable {
     /// The OpenType language tag of the text, which `ShapingEngine.languageTag(forName:)` makes
     /// from a name in the form of BCP 47.
     case language(SFNTTag)
-    /// The OpenType feature settings. A value of zero turns a feature off.
-    case fontFeatures([SFNTTag: Int])
+    /// The OpenType feature settings. If there are many values for the same feature, the greatest
+    /// one is used.
+    case fontFeatures(Set<FontFeature>)
     /// The address that the text links to.
     case link(URL)
     /// The alignment of the lines. This and the ones below apply to whole paragraphs.

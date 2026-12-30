@@ -148,8 +148,8 @@ extension TRAttribute {
             return (.decorationColor(color), nil)
         case .language(let tag):
             return (.language(tag), nil)
-        case .fontFeatures(let dictionary):
-            guard let features = FontFeaturesOwner(dictionary) else {
+        case .fontFeatures(let settings):
+            guard let features = FontFeaturesOwner(settings) else {
                 return nil
             }
 
@@ -199,11 +199,8 @@ extension TRAttribute {
 private final class FontFeaturesOwner {
     let trFontFeatures: TRFontFeaturesRef
 
-    init?(_ features: [SFNTTag: Int]) {
-        let items = features.map { TROpenTypeFeature(
-            tag: $0.key.rawValue,
-            value: UInt32(clamping: max($0.value, 0))
-        ) }
+    init?(_ features: Set<FontFeature>) {
+        let items = features.coreValues
 
         guard let trFontFeatures = TRFontFeaturesCreate(items, TRUInteger(items.count)) else {
             return nil

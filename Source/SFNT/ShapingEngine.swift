@@ -27,9 +27,6 @@ public final class ShapingEngine {
     // Core does not retain the typeface for the caller, so the engine keeps it alive.
     private var currentTypeface: Typeface?
 
-    // Core keeps a copy of the features, but they are read back as a dictionary only on demand.
-    private var currentFontFeatures: [SFNTTag: Int] = [:]
-
     /// Creates a shaping engine.
     public init() {
         trShapingEngine = TRShapingEngineCreate()
@@ -90,15 +87,17 @@ public final class ShapingEngine {
     /// If the value of a feature is set to zero, it would be disabled provided that it is not a
     /// required feature of the chosen script. If the value of a feature is greater than zero, it
     /// would be enabled. In case of an alternate feature, this value would be used to pick the
-    /// alternate glyph at this position.
-    public var fontFeatures: [SFNTTag: Int] {
-        get { return currentFontFeatures }
+    /// alternate glyph at this position. If there are many values for the same feature, the
+    /// greatest one is used.
+    public var fontFeatures: Set<FontFeature> {
+        get {
+            return Set(
+                coreValues: TRShapingEngineGetOpenTypeFeaturesPtr(trShapingEngine),
+                count: TRShapingEngineGetOpenTypeFeatureCount(trShapingEngine)
+            )
+        }
         set {
-            currentFontFeatures = newValue
-
-            let features = newValue.map { (key, value) in
-                TROpenTypeFeature(tag: key.rawValue, value: UInt32(max(value, 0)))
-            }
+            let features = newValue.coreValues
 
             _ = TRShapingEngineSetOpenTypeFeatures(
                 trShapingEngine,

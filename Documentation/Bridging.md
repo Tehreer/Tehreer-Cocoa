@@ -151,6 +151,7 @@ The conversions between C and Swift types live in `Source/Bridging`, with one fi
 | `CGPath+Tehreer` | Glyph outlines |
 | `Renderer+Tehreer`, `Typeface+Tehreer` | The enums nested in these types, such as `Renderer.DrawStyle` and `Typeface.Weight` |
 | `BreakMode+Tehreer`, `TextAlignment+Tehreer`, … | One enum each |
+| `FontFeature+Tehreer` | Font features, which are sorted on the way to Core, as it compares them in their order and a Swift set has none |
 | `TRAttribute+Tehreer` | Text attributes and their values |
 | `TRCustomAttributeInfo+Tehreer` | The registration of `.link` |
 | `TextReplacement+Tehreer` | The callbacks through which Core asks a replacement for its room |

@@ -19,6 +19,7 @@ import UIKit
 @testable import TehreerCocoa
 
 private let typeface = FontFile(path: TestFonts.path("Roboto-Regular.abc.ttf"))!.typefaces[0]
+private let features: Set = [FontFeature(tag: "liga", value: 0), FontFeature(tag: "salt", value: 2)]
 
 private final class Box: TextReplacement {
     var ascent: CGFloat { 10.0 }
@@ -31,7 +32,7 @@ private let valuesToReadBack: [Attribute] = [
     .typeface(typeface), .typeSize(12.0), .scaleX(1.5), .scaleY(2.0), .baselineOffset(3.0),
     .obliqueness(0.25), .replacement(Box()), .foregroundColor(.red), .backgroundColor(.blue),
     .underline(true), .strikethrough(true), .decorationColor(.green),
-    .language(SFNTTag("URD ")), .fontFeatures([SFNTTag("liga"): 0]),
+    .language(SFNTTag("URD ")), .fontFeatures(features),
     .link(URL(string: "https://example.com")!), .textAlignment(.trailing),
     .firstLineHeadIndent(4.0), .headIndent(5.0), .tailIndent(-6.0), .firstIndentLineCount(2),
     .paragraphSpacingBefore(7.0), .paragraphSpacing(8.0), .lineHeightMultiple(1.25),
@@ -41,7 +42,7 @@ private let valuesToReadBack: [Attribute] = [
 private let valuesToUseAsDefaults: [Attribute] = [
     .typeSize(24.0), .scaleX(1.5), .scaleY(2.0), .baselineOffset(3.0), .obliqueness(0.25),
     .foregroundColor(.red), .backgroundColor(.blue), .underline(true), .strikethrough(true),
-    .decorationColor(.green), .language(SFNTTag("URD ")), .fontFeatures([SFNTTag("liga"): 0]),
+    .decorationColor(.green), .language(SFNTTag("URD ")), .fontFeatures(features),
     .link(URL(string: "https://example.com/a-long-path")!), .textAlignment(.center),
     .firstLineHeadIndent(4.0), .headIndent(5.0), .tailIndent(-6.0), .firstIndentLineCount(2),
     .paragraphSpacingBefore(7.0), .paragraphSpacing(8.0), .lineHeightMultiple(1.25),
@@ -71,7 +72,7 @@ struct TypesetterTextTests {
             range: NSRange(location: 0, length: 6)
         )
         source.addAttributes(
-            [.foregroundColor: UIColor.red, .underlineStyle: 1, .fontFeatures: [SFNTTag("liga"): 0]],
+            [.foregroundColor: UIColor.red, .underlineStyle: 1, .fontFeatures: features],
             range: NSRange(location: 3, length: 3)
         )
 
@@ -96,9 +97,7 @@ struct TypesetterTextTests {
         #expect(second.length == 3)
         #expect(text.attribute(.foregroundColor, forCodeUnitAt: 3) == .foregroundColor(.red))
         #expect(text.attribute(.underline, forCodeUnitAt: 3) == .underline(true))
-        #expect(
-            text.attribute(.fontFeatures, forCodeUnitAt: 3) == .fontFeatures([SFNTTag("liga"): 0])
-        )
+        #expect(text.attribute(.fontFeatures, forCodeUnitAt: 3) == .fontFeatures(features))
 
         #expect(text.attributes(forCodeUnitAt: 6) == nil)
         #expect(text.attribute(.typeSize, forCodeUnitAt: 6) == nil)
@@ -118,6 +117,31 @@ struct TypesetterTextTests {
             (result.attribute(.foregroundColor, at: 3, effectiveRange: nil) as? UIColor) == .red
         )
         #expect((result.attribute(.underlineStyle, at: 3, effectiveRange: nil) as? Int) == 1)
+        #expect(
+            (result.attribute(.fontFeatures, at: 3, effectiveRange: nil) as? Set<FontFeature>)
+                == features
+        )
+    }
+
+    @Test func `equal font features do not split the text`() throws {
+        // Given
+        let tags: [SFNTTag] = ["calt", "clig", "kern", "liga", "salt", "smcp", "ss01", "tnum"]
+        let first = Set(tags.map { FontFeature(tag: $0, value: 1) })
+        // A set of another capacity gives its elements in another order.
+        var second = Set<FontFeature>(minimumCapacity: 1000)
+        second.formUnion(first)
+        try #require(first == second)
+        try #require(Array(first) != Array(second))
+
+        var text = Typesetter(defaultAttributes: [])
+        text.append("abcabc")
+        text.setAttribute(.fontFeatures(first), inCodeUnitRange: 0 ..< 3)
+
+        // When
+        text.setAttribute(.fontFeatures(second), inCodeUnitRange: 3 ..< 6)
+
+        // Then
+        #expect(text.attributes(forCodeUnitAt: 0)?.length == 6)
     }
 
     @Test func `the values to read back are of every attribute`() {

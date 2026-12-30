@@ -36,9 +36,8 @@ extension NSAttributedString.Key {
     /// BCP 47, e.g. `ur-PK`. Use this attribute to make the font pick the forms of that language,
     /// as for the Han characters of Japanese or Chinese, or the dotted and dotless i of Turkish.
     public static let language = NSAttributedString.Key("TLanguage")
-    /// The value of this attribute is a `[SFNTTag: Int]` dictionary of OpenType feature settings.
-    /// Use this attribute to apply features such as `smcp` for small capitals or `tnum` for tabular
-    /// figures on top of the defaults of the font. A value of zero turns a feature off, and a value
-    /// of two or more picks an alternate of the features that have some.
+    /// The value of this attribute is a `Set<FontFeature>` of OpenType feature settings. Use this
+    /// attribute to apply features such as `smcp` for small capitals or `tnum` for tabular figures
+    /// on top of the defaults of the font. A value of any other type is ignored.
     public static let fontFeatures = NSAttributedString.Key("TFontFeatures")
 }

@@ -77,6 +77,8 @@ The conversion understands these keys and drops all others:
 | `.language` | `.language`, from a name such as `ur-PK` |
 | `.paragraphStyle` | The alignment, and any indents, spacing and line heights that are not zero |
 
+The value of `.fontFeatures` is a `Set<FontFeature>`, such as `[FontFeature(tag: "liga", value: 0)] as Set`. An array or a dictionary is dropped without a warning, since the compiler does not check the values of an attributed string.
+
 On the way back, the language, the number of first indent lines and the default attributes are left out, as they have no counterpart.
 
 ### Replacements
