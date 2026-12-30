@@ -17,14 +17,14 @@
 import Foundation
 
 struct Mutex: Sendable {
-    private let semaphore = DispatchSemaphore(value: 1)
+    private let mutex = NSLock()
 
     func lock() {
-        semaphore.wait()
+        mutex.lock()
     }
 
     func unlock() {
-        semaphore.signal()
+        mutex.unlock()
     }
 
     @discardableResult
