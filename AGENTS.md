@@ -1,35 +1,59 @@
 # Tehreer-Cocoa
 
-The Cocoa repo is [Tehreer-Cocoa](https://github.com/Tehreer/Tehreer-Cocoa) (SwiftPM package `TehreerCocoa`, iOS 12+, Swift 6.2 language mode). `Libraries/TehreerCore` is a git submodule of [Tehreer-Core](https://github.com/Tehreer/Tehreer-Core) and is compiled as a unity build (`Source/Tehreer.c`, `TR_CONFIG_UNITY`, `SB_CONFIG_EXPERIMENTAL_TEXT_API`) by the `Tehreer` target in `Package.swift`. The sibling wrapper is [Tehreer-Android](https://github.com/Tehreer/Tehreer-Android); the two public APIs are kept on par.
+[Tehreer-Cocoa](https://github.com/Tehreer/Tehreer-Cocoa) is the Swift wrapper of [Tehreer-Core](https://github.com/Tehreer/Tehreer-Core): the SwiftPM package `TehreerCocoa` for iOS 12 and later, in Swift 6.2 language mode. Its public API is kept on par with [Tehreer-Android](https://github.com/Tehreer/Tehreer-Android).
 
-## Docs and skills
+Core is the git submodule `Libraries/TehreerCore`. The `Tehreer` target of `Package.swift` compiles it as a unity build (`Source/Tehreer.c`, with `TR_CONFIG_UNITY` and `SB_CONFIG_EXPERIMENTAL_TEXT_API`).
 
-Read the doc before working in its area; each is loaded only when needed.
+## Guides and skills
 
-- Adding or changing a Swift class, value type or `<Type>+Tehreer.swift` extension over a Core object (handles, lifetimes, laziness, mapping rules): [Documentation/Bridging.md](Documentation/Bridging.md).
-- `Typesetter`, text attributes, `TypefaceManager`, `FrameResolver`, glyph buffers, `Renderer`, drawing: [Documentation/TextLayout.md](Documentation/TextLayout.md).
-- The views (`TLabel`, `TTextView`, `StyledText`, `ScrollableText`), `ViewAttachment` and the demo app: [Documentation/ViewsDemo.md](Documentation/ViewsDemo.md).
-- Skills (`.claude/skills/`): `cocoa-core-sync` when the Core API changed and the wrapper has to follow; `cocoa-android-parity` to compare the public API with Tehreer-Android.
+Read the guide of an area before working in it.
+
+| Area | Guide |
+|------|-------|
+| Swift types over Core objects: handles, lifetimes, laziness, conversions | [Bridging.md](Documentation/Bridging.md) |
+| `Typesetter`, attributes, `TypefaceManager`, `FrameResolver`, glyph buffers, `Renderer`, drawing | [TextLayout.md](Documentation/TextLayout.md) |
+| `TLabel`, `TTextView`, `StyledText`, `ScrollableText`, `ViewAttachment`, the demo app | [ViewsDemo.md](Documentation/ViewsDemo.md) |
+
+Two skills are in `.claude/skills/`:
+
+- `cocoa-core-sync`: follow a change of the Core API.
+- `cocoa-android-parity`: compare the public API with Tehreer-Android.
 
 ## Principles
 
-1. **Core owns the logic.** Layout, shaping, matching, drawing math, run backgrounds and decorations, cluster/caret math, typeface registry and CSS style matching live in Core. Swift never re-implements them. If Cocoa needs a rule Core lacks, add it to Core (with tests there), then bridge it.
-2. **The bridge is thin.** A Swift member converts arguments, calls one `TR*` function, converts the result. No algorithms, no mirrored state, except what Core cannot give (`Documentation/Bridging.md`, "What the wrapper remembers").
-3. **Swift keeps Apple/Swift terminology, not Core's.** `CGFloat`, `CGRect`, `UIColor`, `NSAttributedString`, `CGContext`, `Range<Int>`, `String.Index`, `TypefaceTag = Int` / `TypeFamilyID = Int` (Core's integers, no mapping), `drawStyle`, `strokeRadius`. Core words are mirrored when they say something new (`computeInkBox`, `isScalable`, `bitmapStrikes`), not when they are only C idiom (`GetStartIndex/GetEndIndex` → `codeUnitRange`).
-4. **API compatibility is not sacred.** Break Swift API when it lets the wrapper follow Core more directly; say so in the summary.
-5. **Conversions are lazy.** Never convert Core data into Swift arrays/objects in an initializer. Read from Core when the property is asked for, or build once on first use, thread safely (`Documentation/Bridging.md`, "Nothing is converted until it is asked for").
-6. **Apple-only concerns stay in Swift:** `NSAttributedString` ↔ attributes, `CGContext` painting through the draw callbacks, shadows, `TextReplacement`/`ViewAttachment` drawing, UIKit/SwiftUI views (`TLabel`, `TTextView`, `StyledText`, …).
-7. **Names follow Core where Core says it better.** `DrawStyle` (not rendering style), `strokeRadius` (not width), ink box, `isScalable`. Keep the same default values as Core (stroke radius 0.5) so no scaling code is needed.
-8. **No deprecated API, Swift 6.2 clean.** The build must show no warnings from `Source/` (`xcodebuild … | grep warning: | grep -v Libraries/`). Replace a deprecated call (`String(cString: array)`, `SBScriptGetOpenTypeTag`) instead of silencing it.
+1. **Core owns the logic.** Layout, shaping, drawing math, run backgrounds, decorations, cluster and caret math, the typeface registry and CSS style matching live in Core. Swift never implements them again. A rule that Core lacks is added to Core, with tests there, and then bridged.
+2. **The bridge is thin.** A Swift member converts its arguments, calls one `TR*` function and converts the result. It has no algorithms, and keeps no state except what Core cannot give back ("What the wrapper remembers" in `Bridging.md`).
+3. **Conversions are lazy.** An initializer never converts Core data into Swift arrays or objects. A property reads from Core when it is asked for, or builds its value once on first use, thread safely ("Nothing is converted until it is asked for" in `Bridging.md`).
+4. **The API speaks Swift.** It uses `CGFloat`, `CGRect`, `UIColor`, `NSAttributedString`, `CGContext`, `Range<Int>` and `String.Index`. The identifiers `TypefaceTag` and `TypeFamilyID` are the integers of Core, as `Int`.
+5. **Names follow Core where they say more**, as in `DrawStyle`, `strokeRadius`, `computeInkBox`, `isScalable` and `bitmapStrikes`, but not where they are only C idiom: `GetStartIndex` and `GetEndIndex` become `codeUnitRange`. Default values are those of Core, so that nothing has to be scaled.
+6. **Apple-only concerns stay in Swift**: the conversion of `NSAttributedString`, painting on a `CGContext` through the draw callbacks, shadows, the drawing of `TextReplacement` and `ViewAttachment`, and the UIKit and SwiftUI views.
+7. **API compatibility is not sacred.** Break the Swift API when it lets the wrapper follow Core more directly, and say so in the summary.
+8. **No warnings, no deprecated API.** `Source/` and `Tests/` build without warnings. A deprecated call is replaced, not silenced.
 
-## Code style of the wrapper
+## Layout
 
-- **Copyright header.** A newly introduced file says `Copyright (C) 2026 Muhammad Tayyab Akram`. A file that already existed and is touched gets a range from its first year to 2026 (`2019-2026`; a single old year becomes `2019-2026`; a file first written in 2026 stays `2026`). Check with `git status`: new/untracked files have one year, modified files end with `-2026`.
-- **Public documentation.** The doc comment of a public declaration describes what a caller can
-  observe. It does not mention Core, storage, sharing, caching, laziness or temporary buffers; those
-  belong in the guides of `Documentation/` and in the comments of internal code.
-- **No dots in file names** besides the extension: `Renderer+Tehreer.swift`, not `Renderer.RenderingStyle+Tehreer.swift`. Put the conversions of nested types in the file of their outer type (`Typeface+Tehreer.swift` has `Weight`, `Width`, `Slope`).
-- **Calls break only when they do not fit in 100 columns.** A call that fits stays on one line, however many arguments it has. A call that does not fit uses the modern style: the line ends with the opening parenthesis, every argument has a line of its own (indented 4 more than the line that holds the call), and the closing parenthesis starts a line with the indentation of the call:
+```
+Source/
+  Bridging/    conversions between C and Swift, one <Type>+Tehreer.swift for each extended type
+  Graphics/    typefaces, font files, the typeface manager, the renderer, the glyph cache
+  Layout/      the typesetter, attributes, frames, lines, glyph runs, replacements
+  SFNT/        the shaping engine and its result, tags, font features
+  Unicode/     wrappers of SheenBidi: bidi, scripts, character properties
+  Utilities/   locks, lazy values, helpers of ranges and strings
+  Views/       UIKit views
+  SwiftUI/     SwiftUI views
+Tests/         the folders of Source/, with the shared helpers at the top
+Demo/          the demo app
+```
+
+- A file that touches `TR*` has `internal import Tehreer`, and one that touches SheenBidi has `internal import SheenBidi`. A Core type never appears in a public or `@inlinable` signature.
+- File names have no dot besides the extension: `Renderer+Tehreer.swift`. The conversions of nested types go in the file of their outer type, so `Typeface+Tehreer.swift` has `Weight`, `Width` and `Slope`.
+
+## Code style
+
+- **Copyright header.** A new file says `Copyright (C) <current year> Muhammad Tayyab Akram`. When an older file is touched, its header becomes the range from its first year to the current one, `<first year>-<current year>`.
+- **Public documentation** describes what a caller can observe. It does not mention Core, storage, sharing, caching, laziness or temporary buffers, which belong in the guides and in the comments of internal code.
+- **Calls break only when their line does not fit in 100 columns.** A call that fits stays on one line, however many arguments it has. Otherwise every argument gets a line of its own:
   ```swift
   let frame = TRFrameResolverCreateFrame(
       core,
@@ -37,51 +61,55 @@ Read the doc before working in its area; each is loaded only when needed.
       TRUInteger(codeUnitRange.count)
   )
   ```
-  Calls with a single argument, declarations, patterns (`case .foo(let a, let b)`), attributes, strings and comments are not rewritten. Nested calls are judged on their own line after the outer one is broken. The check is the line length of the whole line (text before the call, the call joined with `, `, text after it), not the call alone.
-
-## Layout
-
-```
-Source/
-  Bridging/    one file per EXTENDED type, named <Type>+Tehreer.swift (see `Documentation/Bridging.md`)
-  Graphics/    Typeface, FontFile, FontStream, TypefaceManager, TypeFamily, Renderer, GlyphImage, GlyphCache, GlyphLayers,
-               VariationAxis, NamedStyle, ColorPalette, BitmapStrike, Type{Weight,Width,Slope}
-  Layout/      Typesetter (struct over a storage class), BoundaryType, FrameResolver, ComposedFrame/Line, GlyphRun, TextReplacement, ...
-  SFNT/        ShapingEngine, ShapingResult, SFNTTag, ShapingOrder, WritingDirection
-  Unicode/     SheenBidi wrappers (Bidi*, Script, CodePoint, BidiClass, GeneralCategory)
-  Utilities/   Mutex, Locked, Lazy, CoreBacked
-  Views/ SwiftUI/   UI only
-Tests/         Swift Testing, uses the fixture fonts of Core (TestFonts.path → Libraries/TehreerCore/Tests/Fonts).
-               A test file is in the folder that its source file has in Source/ (Graphics, Layout, SFNT, ...);
-               the helpers that all of them share are at the top
-```
-
-Every file that touches `TR*` has `internal import Tehreer` (SheenBidi: `internal import SheenBidi`). Core types must never appear in a public or `@inlinable` signature; keep them in `private`/internal members.
+  Nested calls are judged again after the outer one is broken. Calls with a single argument, declarations, patterns, attributes, strings and comments are left as they are.
 
 ## Build, test and commit
 
-Build (`swift build` fails on macOS: no UIKit):
+`swift build` fails on macOS, which has no UIKit. Use `xcodebuild`, with the derived data in a temporary directory that is deleted afterwards.
+
+Build the library:
 
 ```bash
-xcodebuild build -scheme TehreerCocoa -destination 'generic/platform=iOS Simulator' -derivedDataPath <scratch>
+xcodebuild build -scheme TehreerCocoa -destination 'generic/platform=iOS Simulator' -derivedDataPath <scratch> > build.log 2>&1
+grep warning: build.log | grep -v Libraries/
 ```
 
+Run the tests:
+
 ```bash
-xcodebuild test -scheme TehreerCocoa -destination 'platform=iOS Simulator,id=<iPhone sim id>' -derivedDataPath <scratch> > log 2>&1
-grep -E "error:|✘|Test run with|TEST (SUCCEEDED|FAILED)|Restarting" log
+xcodebuild test -scheme TehreerCocoa -destination 'platform=iOS Simulator,id=<iPhone sim id>' -derivedDataPath <scratch> > test.log 2>&1
+grep -E "error:|✘|Test run with|TEST (SUCCEEDED|FAILED)|Restarting" test.log
+```
+
+Build the demo:
+
+```bash
 xcodebuild build -project Demo/Demo.xcodeproj -scheme TehreerDemo -destination 'generic/platform=iOS Simulator' -derivedDataPath <scratch2> CODE_SIGNING_ALLOWED=NO
 ```
-- Run long jobs in the background with output to a file; keep derived data in a temporary directory and delete it afterwards. A "Restarting after unexpected exit" line means a crash; read the lines before it.
-- Never `pkill -f "xcodebuild test"` from a command containing that text (it kills its own shell).
-- Tests: `RendererTests`, `TypesetterTests`, `TypesetterTextTests`, `DrawTests` (pixel counts on a bitmap), `TypefaceManagerTests` (unregister in `deinit`; the manager is process-global), `TypefaceTests`, `FontFileTests`, `TTextView*Tests` (nested in `ViewTests`), `LazyTextManagerTests` (the SwiftUI `ScrollableText`), `ReplacementManagerTests`. Fixtures are the fonts of Core. Add a test for every bridged capability, next to the neighbouring one.
-- Writing tests (Swift Testing, not XCTest):
-  - The name is a sentence in backticks: ``@Test func `a link is found under its text`()``. Run one with ``-only-testing:'TehreerCocoaTests/TypefaceTests/`glyph names`()'``; a view suite is `TehreerCocoaTests/ViewTests/TTextViewTests`.
-  - The body has the sections `// Given`, `// When` and `// Then`, once each and in this order. `// Given` is left out when there is nothing to set up. A second scenario or a next step is another test, whose `// Given` brings the state about; setup that tests share goes in a private helper. Only a loop over inputs has `// When` and `// Then` inside it.
-  - An action is made under `// When` and its result is kept in a constant; `// Then` only checks. A condition that the setup relies on is a `try #require` under `// Given`, not an `#expect`.
-  - Suites run in parallel in one process. A suite that touches process-global state is `.serialized`, and a suite that shows a view is nested in `ViewTests`, which is.
-  - Wait by suspending (`TTextViewFixture.wait`, `Task.sleep`), never by running a run loop: the test is a job of the main queue, so nothing else that is on the queue would run.
-  - Threads that a test makes itself record into a `FailureCounter`; an `#expect` that fails there is not reported for the test.
-  - Compare with a tolerance through `expectClose`, and convert literal arithmetic, as in `#expect(line.width == CGFloat(1114.0 + 1149.0))`. The macro takes the arithmetic as `Double`: `==` then fails for equal values, and a call that has it as an argument, `#expect(contains(x, 1.0 + 2.0))`, **checks nothing**.
-  - The result of a mutating call is kept first, `let isAppended = text.append("c")`, as the macro cannot make the call by itself.
-  - The build of the tests must have no warnings either. "Result of call is unused" in an `#expect` means that it checks nothing.
-- Commit only when asked; tag `[lib]`/`[test]`; stage explicit files (not `.build/`).
+
+- Run long jobs in the background, with their output in a file.
+- Run one test with ``-only-testing:'TehreerCocoaTests/TypefaceTests/`glyph names`()'``, and a view suite with `-only-testing:TehreerCocoaTests/ViewTests/TTextViewTests`.
+- "Restarting after unexpected exit" means a crash. Read the lines before it.
+- Never run `pkill -f "xcodebuild test"` from a command that contains that text, as it kills its own shell.
+
+### Writing tests
+
+Every bridged capability has a test, next to the neighbouring one. The tests use Swift Testing, not XCTest, and the fixture fonts of Core (`TestFonts.path`).
+
+- **Name.** A sentence in backticks: ``@Test func `a link is found under its text`()``.
+- **Structure.** `// Given`, `// When` and `// Then`, once each and in this order.
+  - `// Given` is left out when there is nothing to set up. A condition that it relies on is a `try #require`.
+  - `// When` makes the action and keeps its result in a constant. `// Then` only checks. For a mutating call this is a must, as `#expect` cannot make it: `let isAppended = text.append("c")`.
+  - A second scenario is another test, and shared setup goes in a private helper. Only a loop over inputs has `// When` and `// Then` inside it.
+- **Shared state.** Suites run in parallel in one process. A suite that touches process-global state is `.serialized`, one that shows a view is nested in `ViewTests`, and one that registers typefaces unregisters them in `deinit`.
+- **Waiting.** Suspend with `TTextViewFixture.wait` or `Task.sleep`. Never run a run loop: the test is a job of the main queue, so nothing else on the queue would run.
+- **Threads.** A thread that a test makes records into a `FailureCounter`, as an `#expect` that fails there is not reported.
+- **Checks that check nothing.** These mistakes compile:
+  - Literal arithmetic is taken as `Double`. Convert it, as in `#expect(line.width == CGFloat(1114.0 + 1149.0))`: without that, `==` fails for equal values, and a call such as `#expect(contains(x, 1.0 + 2.0))` checks nothing.
+  - "Result of call is unused" in an `#expect` means that it checks nothing.
+- **Tolerance.** Compare with one through `expectClose`.
+
+### Commits
+
+- Commit only when asked, and stage explicit files.
+- Prefix the subject with `[lib]`, `[test]`, `[demo]` or `[ci]` only when every file of the commit is in that area. Any other commit has no prefix.
